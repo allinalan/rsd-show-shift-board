@@ -353,11 +353,11 @@ begin
 end $$;
 revoke all on function coverage_request(jsonb) from public;
 -- Since 2026-11-30 (finding A3) this old entry point is NOT executable by anon or authenticated once
--- coverage-revoke-anon.sql (step 3) has run; SUNNY uses coverage_request_v2 below. Do not re-run an older copy of this file.
+-- coverage-revoke-anon.sql (release step 5) has run; SUNNY uses coverage_request_v2 below. Do not re-run an older copy of this file.
 revoke execute on function coverage_request(jsonb) from anon, authenticated;
 
 -- ---------- shift coverage v2: a verified caller on behalf of a verified rep (2026-11-30, finding A3) ----------
--- Applied in order by supabase/coverage-principal.sql (steps 1-2) and coverage-revoke-anon.sql (step 3).
+-- Applied in order by supabase/coverage-principal.sql (release steps 1-2) and coverage-revoke-anon.sql (step 5); tested by supabase/tests/run-db-tests.sh.
 create table if not exists coverage_callers (
   name text primary key check (name ~ '^[a-z][a-z0-9-]{1,30}$'),
   secret_hash text not null check (secret_hash ~ '^[0-9a-f]{64}$'),
@@ -365,7 +365,7 @@ create table if not exists coverage_callers (
   created_at timestamptz not null default now()
 );
 alter table coverage_callers enable row level security;              -- no policies: nobody reads or writes it through the API
-revoke all on table coverage_callers from public, anon, authenticated;
+revoke all on table coverage_callers from public, anon, authenticated, service_role;   -- only postgres (the owner) touches it
 
 create or replace function coverage_request_v2(p jsonb, caller_secret text) returns jsonb
 language plpgsql security definer set search_path = public as $$
@@ -378,8 +378,12 @@ declare
 begin
   -- who is asking (finding A3, 2026-11-30): a known caller (the sha256 of its secret is a row of the caller table) on
   -- behalf of a rep it verified (p.principal = 'link:<sha256 of that rep's link>'). Anything else records nothing.
-  select c.name into caller from coverage_callers c
-   where c.active and c.secret_hash = encode(sha256(convert_to(coalesce(caller_secret, ''), 'UTF8')), 'hex');
+  -- The DB cannot see the rep's link: it trusts the caller for "this principal is this requester" (SUNNY checks that
+  -- before it calls) and records both, so every request is attributable to the caller and the link that asked.
+  if length(coalesce(caller_secret, '')) >= 32 then                    -- a short secret is never accepted, even if its hash is a row
+    select c.name into caller from coverage_callers c
+     where c.active and c.secret_hash = encode(sha256(convert_to(caller_secret, 'UTF8')), 'hex');
+  end if;
   if caller is null then
     return jsonb_build_object('ok', false, 'why', 'Request coverage isn''t available right now. Text a coordinator.', 'code', 'caller');
   end if;
@@ -439,8 +443,11 @@ begin
     'moved', '[]'::jsonb, 'createdAt', to_jsonb(now()), 'updatedAt', to_jsonb(now())));
   return jsonb_build_object('ok', true, 'id', new_id);
 end $$;
-revoke all on function coverage_request_v2(jsonb, text) from public;
-grant execute on function coverage_request_v2(jsonb, text) to anon;   -- the caller secret is checked inside; no table access comes with it
+-- Supabase's default privileges grant EXECUTE on every new function in public to anon, authenticated AND service_role
+-- (read from the live catalog 2026-11-30; executed on a live mirror: without this line authenticated could call v2).
+-- Take all of it back, then give it to anon only (SUNNY's key). The caller secret is checked inside; no table access comes with it.
+revoke all on function coverage_request_v2(jsonb, text) from public, anon, authenticated, service_role;
+grant execute on function coverage_request_v2(jsonb, text) to anon;
 
 
 -- ---------- realtime ----------

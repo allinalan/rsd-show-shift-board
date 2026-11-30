@@ -1,13 +1,17 @@
--- Coverage requests bound to a verified principal: STEP 1 of 3 (portfolio hardening Stage 2, finding A3, 2026-11-30).
+-- Coverage requests bound to a verified principal: STEP 1 of the release (portfolio hardening, finding A3, 2026-11-30).
 -- Before: coverage_request(p) is EXECUTE-able by anon and takes the requester as free text; anyone with the public key
 -- can file a request in any rep's name (the mini then texts the named rep after approval).
--- Order (each step read back before the next):
---   1. this file: the caller table and coverage_request_v2. The old function is untouched, so nothing breaks yet.
---   2. Alan makes SUNNY's caller secret, stores ONLY its sha256 here (the insert below, by hand), sets
---      SUNNY_COVERAGE_SECRET in Vercel, and SUNNY's v2 caller is deployed (sunny-bot hardening/s2-coverage-principal).
---   3. coverage-revoke-anon.sql: the old function loses anon/authenticated EXECUTE.
--- Rollback at any step KEEPS the protection: switch coverage off (settings division.coverage.on = false) or set the
--- caller row inactive; never re-grant coverage_request(jsonb) to anon.
+-- Release order (each step read back before the next; exact SQL and expected read-backs in the A3 release runbook):
+--   1. this file, as postgres: the caller table and coverage_request_v2. The old function is untouched, nothing breaks.
+--   2. Alan makes SUNNY's caller secret on his own machine, stores ONLY its sha256 here (insert below), and sets the
+--      secret as SUNNY_COVERAGE_SECRET in Vercel.
+--   3. sunny-bot hardening/s2-coverage-principal is deployed (SUNNY calls v2 with the secret and the rep's link).
+--   4. one real request through v2 is read back in the coverage table (principal 'sunny:link:...').
+--   5. coverage-revoke-anon.sql: the old function loses anon/authenticated EXECUTE.
+--   6. read back the grants (coverage-revoke-anon.sql has the query and the expected rows).
+-- Rollback at any step KEEPS the protection: coverage-rollback-pause.sql (the caller row inactive) or
+-- coverage-rollback-disable.sql (v2 revoked); never re-grant coverage_request(jsonb) to anon.
+-- Executed on a local mirror of the live project with every step and rollback tested: supabase/tests/run-db-tests.sh.
 
 create table if not exists coverage_callers (
   name text primary key check (name ~ '^[a-z][a-z0-9-]{1,30}$'),
@@ -16,7 +20,7 @@ create table if not exists coverage_callers (
   created_at timestamptz not null default now()
 );
 alter table coverage_callers enable row level security;              -- no policies: nobody reads or writes it through the API
-revoke all on table coverage_callers from public, anon, authenticated;
+revoke all on table coverage_callers from public, anon, authenticated, service_role;   -- only postgres (the owner) touches it
 
 create or replace function coverage_request_v2(p jsonb, caller_secret text) returns jsonb
 language plpgsql security definer set search_path = public as $$
@@ -29,8 +33,12 @@ declare
 begin
   -- who is asking (finding A3, 2026-11-30): a known caller (the sha256 of its secret is a row of the caller table) on
   -- behalf of a rep it verified (p.principal = 'link:<sha256 of that rep's link>'). Anything else records nothing.
-  select c.name into caller from coverage_callers c
-   where c.active and c.secret_hash = encode(sha256(convert_to(coalesce(caller_secret, ''), 'UTF8')), 'hex');
+  -- The DB cannot see the rep's link: it trusts the caller for "this principal is this requester" (SUNNY checks that
+  -- before it calls) and records both, so every request is attributable to the caller and the link that asked.
+  if length(coalesce(caller_secret, '')) >= 32 then                    -- a short secret is never accepted, even if its hash is a row
+    select c.name into caller from coverage_callers c
+     where c.active and c.secret_hash = encode(sha256(convert_to(caller_secret, 'UTF8')), 'hex');
+  end if;
   if caller is null then
     return jsonb_build_object('ok', false, 'why', 'Request coverage isn''t available right now. Text a coordinator.', 'code', 'caller');
   end if;
@@ -90,12 +98,14 @@ begin
     'moved', '[]'::jsonb, 'createdAt', to_jsonb(now()), 'updatedAt', to_jsonb(now())));
   return jsonb_build_object('ok', true, 'id', new_id);
 end $$;
-revoke all on function coverage_request_v2(jsonb, text) from public;
-grant execute on function coverage_request_v2(jsonb, text) to anon;   -- the caller secret is checked inside; no table access comes with it
+-- Supabase's default privileges grant EXECUTE on every new function in public to anon, authenticated AND service_role
+-- (read from the live catalog 2026-11-30; executed on a live mirror: without this line authenticated could call v2).
+-- Take all of it back, then give it to anon only (SUNNY's key). The caller secret is checked inside; no table access comes with it.
+revoke all on function coverage_request_v2(jsonb, text) from public, anon, authenticated, service_role;
+grant execute on function coverage_request_v2(jsonb, text) to anon;
 
--- step 2, by hand (never commit a real hash or secret):
+-- step 2, by hand (never commit a real hash or secret; the secret itself never goes into SQL, a log or a chat):
 --   insert into coverage_callers (name, secret_hash) values ('sunny', '<sha256 hex of the secret>');
--- read back:
+--   The name must be exactly 'sunny': it becomes the request's `via`, which the mini copies as before.
+-- read back (expected: sunny | t | 64):
 --   select name, active, length(secret_hash) from coverage_callers;
---   select routine_name, grantee, privilege_type from information_schema.routine_privileges
---    where routine_name like 'coverage_request%' order by 1, 2;
