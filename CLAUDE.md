@@ -655,3 +655,14 @@ reads or writes it; the tab shows once `main` carries it.
 
 The full spec and clarifications log lives in the RSD Events Team Cowork project
 (`claude/show-shift-board-spec.md`); a copy belongs in `docs/spec.md` once Alan brings it over.
+
+## Coverage requests: a verified caller for a verified rep (2026-11-30, portfolio hardening finding A3)
+`coverage_request(p)` was executable by anon and took the requester as free text. Its replacement,
+`coverage_request_v2(p, caller_secret)`, records a request only when the sha256 of `caller_secret` is an active row of
+`coverage_callers` (closed to the API) and `p.principal` is `link:<sha256 of the rep's link>` that SUNNY verified; the
+row keeps `via` = the caller and `principal`. All of v1's rules are kept (switch, requesters, roster, 1-8 future
+shifts, no duplicate slot, 3 open per requester, 30 an hour, the advisory lock). Rollout, each step read back first:
+1. `supabase/coverage-principal.sql` (table + v2; v1 untouched); 2. Alan inserts the secret's HASH and sets
+`SUNNY_COVERAGE_SECRET` in Vercel, SUNNY's v2 caller is deployed; 3. `supabase/coverage-revoke-anon.sql`.
+Rollback keeps the protection: coverage off in settings or the caller row inactive, never a re-grant of v1 to anon.
+The mini's `coverage.js` reads `requester`, `cover`, `slots`, `via` as before (it ignores `principal`).
