@@ -1,0 +1,529 @@
+{
+ "_about": "Catalog fingerprint of the live board project (cfmkxoynjexesciriuzg), read 2026-11-30 with supabase/tests/fingerprint.sql (catalog only, no rows). ALMA relay functions in the same project are left out (not part of this repo). run-db-tests.sh checks the local mirror against it.",
+ "default_acl": [
+  {
+   "acl": [
+    "postgres=rwU/postgres",
+    "anon=rwU/postgres",
+    "authenticated=rwU/postgres",
+    "service_role=rwU/postgres"
+   ],
+   "objtype": "S",
+   "role": "postgres"
+  },
+  {
+   "acl": [
+    "postgres=X/postgres",
+    "anon=X/postgres",
+    "authenticated=X/postgres",
+    "service_role=X/postgres"
+   ],
+   "objtype": "f",
+   "role": "postgres"
+  },
+  {
+   "acl": [
+    "postgres=arwdDxtm/postgres",
+    "anon=arwdDxtm/postgres",
+    "authenticated=arwdDxtm/postgres",
+    "service_role=arwdDxtm/postgres"
+   ],
+   "objtype": "r",
+   "role": "postgres"
+  },
+  {
+   "acl": [
+    "postgres=rwU/supabase_admin",
+    "anon=rwU/supabase_admin",
+    "authenticated=rwU/supabase_admin",
+    "service_role=rwU/supabase_admin"
+   ],
+   "objtype": "S",
+   "role": "supabase_admin"
+  },
+  {
+   "acl": [
+    "postgres=X/supabase_admin",
+    "anon=X/supabase_admin",
+    "authenticated=X/supabase_admin",
+    "service_role=X/supabase_admin"
+   ],
+   "objtype": "f",
+   "role": "supabase_admin"
+  },
+  {
+   "acl": [
+    "postgres=arwdDxtm/supabase_admin",
+    "anon=arwdDxtm/supabase_admin",
+    "authenticated=arwdDxtm/supabase_admin",
+    "service_role=arwdDxtm/supabase_admin"
+   ],
+   "objtype": "r",
+   "role": "supabase_admin"
+  }
+ ],
+ "event_triggers": [
+  {
+   "enabled": "O",
+   "event": "ddl_command_end",
+   "fn": "rls_auto_enable",
+   "name": "ensure_rls",
+   "tags": [
+    "CREATE TABLE",
+    "CREATE TABLE AS",
+    "SELECT INTO"
+   ]
+  }
+ ],
+ "functions": {
+  "auth.email()": {
+   "acl": [
+    "=X/supabase_auth_admin",
+    "supabase_auth_admin=X/supabase_auth_admin",
+    "dashboard_user=X/supabase_auth_admin"
+   ],
+   "config": null,
+   "def_md5": "bf3569f4ae1c7e250e74daf51d0311c7",
+   "owner": "supabase_auth_admin",
+   "secdef": false
+  },
+  "auth.jwt()": {
+   "acl": [
+    "=X/supabase_auth_admin",
+    "postgres=X/supabase_auth_admin",
+    "supabase_auth_admin=X/supabase_auth_admin",
+    "dashboard_user=X/supabase_auth_admin"
+   ],
+   "config": null,
+   "def_md5": "20054548ba2003f61a6bcb472175700b",
+   "owner": "supabase_auth_admin",
+   "secdef": false
+  },
+  "auth.role()": {
+   "acl": [
+    "=X/supabase_auth_admin",
+    "supabase_auth_admin=X/supabase_auth_admin",
+    "dashboard_user=X/supabase_auth_admin"
+   ],
+   "config": null,
+   "def_md5": "8a3e05459e07e0633d43c6fba2a2cdf4",
+   "owner": "supabase_auth_admin",
+   "secdef": false
+  },
+  "auth.uid()": {
+   "acl": [
+    "=X/supabase_auth_admin",
+    "supabase_auth_admin=X/supabase_auth_admin",
+    "dashboard_user=X/supabase_auth_admin"
+   ],
+   "config": null,
+   "def_md5": "ea3b41bf29e2ad573067939329aa088e",
+   "owner": "supabase_auth_admin",
+   "secdef": false
+  },
+  "public.coverage_request(p jsonb)": {
+   "acl": [
+    "postgres=X/postgres",
+    "anon=X/postgres",
+    "authenticated=X/postgres",
+    "service_role=X/postgres"
+   ],
+   "config": [
+    "search_path=public"
+   ],
+   "def_md5": "59206498dd51c91babeaabfbd5a69a55",
+   "owner": "postgres",
+   "secdef": true
+  },
+  "public.is_editor()": {
+   "acl": [
+    "=X/postgres",
+    "postgres=X/postgres",
+    "anon=X/postgres",
+    "authenticated=X/postgres",
+    "service_role=X/postgres"
+   ],
+   "config": [
+    "search_path=public"
+   ],
+   "def_md5": "76ad4fde91f081ab04fdb5615191eb99",
+   "owner": "postgres",
+   "secdef": true
+  },
+  "public.is_owner()": {
+   "acl": [
+    "=X/postgres",
+    "postgres=X/postgres",
+    "anon=X/postgres",
+    "authenticated=X/postgres",
+    "service_role=X/postgres"
+   ],
+   "config": [
+    "search_path=public"
+   ],
+   "def_md5": "6bd98abaff78a2990778bba92a3ba73d",
+   "owner": "postgres",
+   "secdef": true
+  },
+  "public.log_change()": {
+   "acl": [
+    "=X/postgres",
+    "postgres=X/postgres",
+    "anon=X/postgres",
+    "authenticated=X/postgres",
+    "service_role=X/postgres"
+   ],
+   "config": [
+    "search_path=public"
+   ],
+   "def_md5": "5152233a67688eb0cd7bf5cb447df431",
+   "owner": "postgres",
+   "secdef": true
+  },
+  "public.merge_doc(tbl text, doc_id text, patch jsonb, actor text)": {
+   "acl": [
+    "=X/postgres",
+    "postgres=X/postgres",
+    "anon=X/postgres",
+    "authenticated=X/postgres",
+    "service_role=X/postgres"
+   ],
+   "config": [
+    "search_path=public"
+   ],
+   "def_md5": "ed30816219c439643f72d627878d9fa3",
+   "owner": "postgres",
+   "secdef": true
+  },
+  "public.rls_auto_enable()": {
+   "acl": [
+    "=X/postgres",
+    "postgres=X/postgres",
+    "anon=X/postgres",
+    "authenticated=X/postgres",
+    "service_role=X/postgres"
+   ],
+   "config": [
+    "search_path=pg_catalog"
+   ],
+   "def_md5": "6998ea6b4c2480f5d2e34b5dcf3f8d36",
+   "owner": "postgres",
+   "secdef": true
+  },
+  "public.set_booths(p_event text, p_seen jsonb, p_booths jsonb, p_extra jsonb, p_actor text)": {
+   "acl": [
+    "postgres=X/postgres",
+    "authenticated=X/postgres",
+    "service_role=X/postgres"
+   ],
+   "config": [
+    "search_path=public"
+   ],
+   "def_md5": "ba3a226196bdfa4c71274403477b7324",
+   "owner": "postgres",
+   "secdef": true
+  },
+  "public.set_slot(p_event text, p_booth integer, p_shift integer, p_day integer, p_seen jsonb, p_value jsonb, p_actor text)": {
+   "acl": [
+    "postgres=X/postgres",
+    "authenticated=X/postgres",
+    "service_role=X/postgres"
+   ],
+   "config": [
+    "search_path=public"
+   ],
+   "def_md5": "0c9fe0053484b4a9eba537e483f7f48f",
+   "owner": "postgres",
+   "secdef": true
+  },
+  "public.touch_updated_at()": {
+   "acl": [
+    "=X/postgres",
+    "postgres=X/postgres",
+    "anon=X/postgres",
+    "authenticated=X/postgres",
+    "service_role=X/postgres"
+   ],
+   "config": [
+    "search_path=public"
+   ],
+   "def_md5": "9f1ba40f89d9c5c1cb60743e21878a6c",
+   "owner": "postgres",
+   "secdef": false
+  }
+ },
+ "policies": {
+  "changelog.changelog_editor_insert": "c8b568ce537333afa779adfba9fac758",
+  "changelog.changelog_editor_read": "3993265384af6b16733ed0133553248e",
+  "coverage.coverage_read": "97fc21c14d3bab78d2ef5966381b5d6e",
+  "coverage.coverage_write": "95dda42cfc18d365bc4da284d4551381",
+  "editors.editors_owner_write": "8831930eea214a26bd2d07d667a7c5f2",
+  "editors.editors_self_read": "dbe682d27a23ad44244bbb1839e4c815",
+  "event_contacts.event_contacts_read": "97fc21c14d3bab78d2ef5966381b5d6e",
+  "event_contacts.event_contacts_write": "95dda42cfc18d365bc4da284d4551381",
+  "events.events_read": "97fc21c14d3bab78d2ef5966381b5d6e",
+  "events.events_write": "95dda42cfc18d365bc4da284d4551381",
+  "history.history_read": "97fc21c14d3bab78d2ef5966381b5d6e",
+  "history.history_write": "95dda42cfc18d365bc4da284d4551381",
+  "kiosks.kiosks_read": "97fc21c14d3bab78d2ef5966381b5d6e",
+  "kiosks.kiosks_write": "95dda42cfc18d365bc4da284d4551381",
+  "never_work.never_work_read": "97fc21c14d3bab78d2ef5966381b5d6e",
+  "never_work.never_work_write": "95dda42cfc18d365bc4da284d4551381",
+  "overrides.overrides_read": "97fc21c14d3bab78d2ef5966381b5d6e",
+  "overrides.overrides_write": "95dda42cfc18d365bc4da284d4551381",
+  "seasons.seasons_read": "97fc21c14d3bab78d2ef5966381b5d6e",
+  "seasons.seasons_write": "95dda42cfc18d365bc4da284d4551381",
+  "settings.settings_read": "97fc21c14d3bab78d2ef5966381b5d6e",
+  "settings.settings_write": "95dda42cfc18d365bc4da284d4551381",
+  "sheet_syncs.sheet_syncs_editor_read": "3993265384af6b16733ed0133553248e",
+  "sheet_syncs.sheet_syncs_editor_ring": "c6dfceea205dd36f5ebfb7edbd378c84",
+  "show_lookups.show_lookups_editor_ask": "bcccb0e478b83c51fbcbc9df0e4490a3",
+  "show_lookups.show_lookups_editor_read": "3993265384af6b16733ed0133553248e"
+ },
+ "public_schema_acl": [
+  "pg_database_owner=UC/pg_database_owner",
+  "=U/pg_database_owner",
+  "postgres=U/pg_database_owner",
+  "anon=U/pg_database_owner",
+  "authenticated=U/pg_database_owner",
+  "service_role=U/pg_database_owner"
+ ],
+ "publication_tables": [
+  "public.coverage",
+  "public.event_contacts",
+  "public.events",
+  "public.history",
+  "public.kiosks",
+  "public.never_work",
+  "public.overrides",
+  "public.settings",
+  "public.sheet_syncs",
+  "public.show_lookups"
+ ],
+ "seqs": {
+  "changelog_id_seq": {
+   "acl": [
+    "postgres=rwU/postgres",
+    "anon=rwU/postgres",
+    "authenticated=rwU/postgres",
+    "service_role=rwU/postgres"
+   ],
+   "owner": "postgres"
+  },
+  "sheet_syncs_id_seq": {
+   "acl": [
+    "postgres=rwU/postgres",
+    "anon=rwU/postgres",
+    "authenticated=rwU/postgres",
+    "service_role=rwU/postgres"
+   ],
+   "owner": "postgres"
+  },
+  "show_lookups_id_seq": {
+   "acl": [
+    "postgres=rwU/postgres",
+    "anon=rwU/postgres",
+    "authenticated=rwU/postgres",
+    "service_role=rwU/postgres"
+   ],
+   "owner": "postgres"
+  }
+ },
+ "tables": {
+  "changelog": {
+   "acl": [
+    "postgres=arwdDxtm/postgres",
+    "anon=arwdDxtm/postgres",
+    "authenticated=arwdDxtm/postgres",
+    "service_role=arwdDxtm/postgres"
+   ],
+   "cols": "61d6767d147a37cf723654f88502ef0b",
+   "cons": "54605476e82b4690d4a7c163865c9f19",
+   "force": false,
+   "idx": "781988f4aebc2cb7f7e59ed3f5027ed7",
+   "owner": "postgres",
+   "rls": true,
+   "trg": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "coverage": {
+   "acl": [
+    "postgres=arwdDxtm/postgres",
+    "anon=arwdDxtm/postgres",
+    "authenticated=arwdDxtm/postgres",
+    "service_role=arwdDxtm/postgres"
+   ],
+   "cols": "6d023512e4a4a7c86c0e52f3a3818135",
+   "cons": "e2c9ba80b8b04bc7f0a668f602574bd6",
+   "force": false,
+   "idx": "102330491e7d4dd2eee29b1945dbbe6a",
+   "owner": "postgres",
+   "rls": true,
+   "trg": "a14cf4c28d485fe9bc67c5c6c41a8f35"
+  },
+  "editors": {
+   "acl": [
+    "postgres=arwdDxtm/postgres",
+    "anon=arwdDxtm/postgres",
+    "authenticated=arwdDxtm/postgres",
+    "service_role=arwdDxtm/postgres"
+   ],
+   "cols": "7e1ceb4a50bd54d06ce4bd51424d0678",
+   "cons": "97d26a4b215b1a715e6db27c2f4b9f1e",
+   "force": false,
+   "idx": "aae3effadad5162faf60ee9e301863c8",
+   "owner": "postgres",
+   "rls": true,
+   "trg": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "event_contacts": {
+   "acl": [
+    "postgres=arwdDxtm/postgres",
+    "anon=arwdDxtm/postgres",
+    "authenticated=arwdDxtm/postgres",
+    "service_role=arwdDxtm/postgres"
+   ],
+   "cols": "6d023512e4a4a7c86c0e52f3a3818135",
+   "cons": "ef1823019b7ec54812f6ef4639c0d9de",
+   "force": false,
+   "idx": "549a5fdf2e074764ca629879fe0691d5",
+   "owner": "postgres",
+   "rls": true,
+   "trg": "61ccf05139a8399f7ca90d171a6124d2"
+  },
+  "events": {
+   "acl": [
+    "postgres=arwdDxtm/postgres",
+    "anon=arwdDxtm/postgres",
+    "authenticated=arwdDxtm/postgres",
+    "service_role=arwdDxtm/postgres"
+   ],
+   "cols": "6d023512e4a4a7c86c0e52f3a3818135",
+   "cons": "21f2f3f224a729a82a9f8d211c2296cb",
+   "force": false,
+   "idx": "ae10f18bc9e23b8d2e889405f4129269",
+   "owner": "postgres",
+   "rls": true,
+   "trg": "a49748af7f69e0e8185346d362428999"
+  },
+  "history": {
+   "acl": [
+    "postgres=arwdDxtm/postgres",
+    "anon=arwdDxtm/postgres",
+    "authenticated=arwdDxtm/postgres",
+    "service_role=arwdDxtm/postgres"
+   ],
+   "cols": "6d023512e4a4a7c86c0e52f3a3818135",
+   "cons": "c40d0ec4f92bf89b5cc072ea0f51809c",
+   "force": false,
+   "idx": "a3ff8a0a234b72bc47908c4b105fbf3d",
+   "owner": "postgres",
+   "rls": true,
+   "trg": "61d089a39b76bb44dafe7fb6694e4149"
+  },
+  "kiosks": {
+   "acl": [
+    "postgres=arwdDxtm/postgres",
+    "anon=arwdDxtm/postgres",
+    "authenticated=arwdDxtm/postgres",
+    "service_role=arwdDxtm/postgres"
+   ],
+   "cols": "6d023512e4a4a7c86c0e52f3a3818135",
+   "cons": "2d267064a94fd5600b662ca9996eb53d",
+   "force": false,
+   "idx": "53087d5d015fa3bb8aeabe3a019bdf25",
+   "owner": "postgres",
+   "rls": true,
+   "trg": "0cfa725e0d2d683f15eda0a17d5fa2f0"
+  },
+  "never_work": {
+   "acl": [
+    "postgres=arwdDxtm/postgres",
+    "anon=arwdDxtm/postgres",
+    "authenticated=arwdDxtm/postgres",
+    "service_role=arwdDxtm/postgres"
+   ],
+   "cols": "6d023512e4a4a7c86c0e52f3a3818135",
+   "cons": "3b2cb299dcbe9e838307eb18852ccff4",
+   "force": false,
+   "idx": "7a5df0c48d802c900c99bb65cfcf1ed4",
+   "owner": "postgres",
+   "rls": true,
+   "trg": "0e4e8909f966491345c263bf3d6a88be"
+  },
+  "overrides": {
+   "acl": [
+    "postgres=arwdDxtm/postgres",
+    "anon=arwdDxtm/postgres",
+    "authenticated=arwdDxtm/postgres",
+    "service_role=arwdDxtm/postgres"
+   ],
+   "cols": "6d023512e4a4a7c86c0e52f3a3818135",
+   "cons": "1398e2ebdd5d345a02d1464c1ef3e77f",
+   "force": false,
+   "idx": "b4860e652b37e37a8307bfb1732878c9",
+   "owner": "postgres",
+   "rls": true,
+   "trg": "54ed99aa0e7ba250e302de4b012f86c4"
+  },
+  "seasons": {
+   "acl": [
+    "postgres=arwdDxtm/postgres",
+    "anon=arwdDxtm/postgres",
+    "authenticated=arwdDxtm/postgres",
+    "service_role=arwdDxtm/postgres"
+   ],
+   "cols": "6d023512e4a4a7c86c0e52f3a3818135",
+   "cons": "124cc2fb14926930bfbed0e7ac4a71f7",
+   "force": false,
+   "idx": "ef34934ba8273257776e3154d5189a8b",
+   "owner": "postgres",
+   "rls": true,
+   "trg": "01b9c026e9cafe113e92951502508788"
+  },
+  "settings": {
+   "acl": [
+    "postgres=arwdDxtm/postgres",
+    "anon=arwdDxtm/postgres",
+    "authenticated=arwdDxtm/postgres",
+    "service_role=arwdDxtm/postgres"
+   ],
+   "cols": "6d023512e4a4a7c86c0e52f3a3818135",
+   "cons": "9b0c2162f23c601ba8f0c989929d0624",
+   "force": false,
+   "idx": "38b73bab6788e52472a9e641ebbcf834",
+   "owner": "postgres",
+   "rls": true,
+   "trg": "b7826f0664c6dc5d9ad64823b72202d3"
+  },
+  "sheet_syncs": {
+   "acl": [
+    "postgres=arwdDxtm/postgres",
+    "anon=arwdDxtm/postgres",
+    "authenticated=arwdDxtm/postgres",
+    "service_role=arwdDxtm/postgres"
+   ],
+   "cols": "2f5c01bb5388869d1bf15aa569f2e8d9",
+   "cons": "e4de8e646ee6352251d4dfc08e6ade1e",
+   "force": false,
+   "idx": "9affa97fca9a41c5885c164c083dcdb1",
+   "owner": "postgres",
+   "rls": true,
+   "trg": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "show_lookups": {
+   "acl": [
+    "postgres=arwdDxtm/postgres",
+    "anon=arwdDxtm/postgres",
+    "authenticated=arwdDxtm/postgres",
+    "service_role=arwdDxtm/postgres"
+   ],
+   "cols": "a028d730655c9d09674d9d34a6ef0806",
+   "cons": "8071e0a4da82743139542f030f9eb212",
+   "force": false,
+   "idx": "c36bacbee8d2c04d259872760f724ce4",
+   "owner": "postgres",
+   "rls": true,
+   "trg": "d41d8cd98f00b204e9800998ecf8427e"
+  }
+ }
+}
