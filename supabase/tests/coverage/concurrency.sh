@@ -6,6 +6,7 @@ set -euo pipefail
 : "${PGBIN:?}" "${SOCK:?}" "${DB:?}" "${SUPER:?}" "${PHASE:?}"
 PSQL=("$PGBIN/psql" -X -h "$SOCK" -d "$DB" -v ON_ERROR_STOP=1 -At)
 OUT=$(mktemp -d "${TMPDIR:-/tmp}/a3-race.XXXXXX")
+trap 'case "$OUT" in */a3-race.*|*/a6-race.*) rm -r "$OUT";; esac' EXIT   # only the folder made just above
 su() { "${PSQL[@]}" -U "$SUPER" -c "$1"; }
 v2() { echo "t.v2(t.req('$1', '$2', jsonb_build_array($3), t.link('$1')), t.secret('sunny'))"; }
 v1() { echo "t.v1(t.req('$1', '$2', jsonb_build_array($3)))"; }
