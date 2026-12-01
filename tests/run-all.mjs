@@ -2646,6 +2646,13 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(cm.get(sk).text === 'Waiting on Jordan L.', 'two open asks on one slot: the one already asking the cover wins, in either order');
     cm = coverageMap([row('new', [show], { cover: 'Sarah' }), row('asking-cover', [show], { cover: 'Jordan L.' })]);
     ok(cm.get(sk).text === 'Waiting on Jordan L.', 'two open asks on one slot, the other order');
+    // a drop (2026-12-01, SUNNY's Drop shift): no cover; "Drop asked", then who was texted once the other rep is asked
+    const dropRow = (status, extra = {}) => row(status, [show], { kind: 'drop', cover: '', partner: '', ...extra });
+    for (const st of ['new', 'waiting-approval', 'asking-requester']) { cm = coverageMap([dropRow(st)]); ok(cm.size === 1 && cm.get(sk).text === 'Drop asked' && cm.get(sk).drop && !cm.get(sk).waiting, `a drop, ${st}: "Drop asked"`); }
+    cm = coverageMap([dropRow('asking-cover', { partner: 'Jordan L.' })]);
+    ok(cm.get(sk).text === 'Drop asked · waiting on Jordan L.' && cm.get(sk).waiting, 'a drop, asking-cover: "Drop asked · waiting on <the other rep>"');
+    ok(coverageMap([dropRow('new', { requester: '' })]).size === 0 && coverageMap([dropRow('done'), dropRow('refused')]).size === 0, 'a drop with no requester, or ended: nothing');
+    ok(coverageMap([row('new', [show], { cover: '' })]).size === 0, 'a coverage ask with no cover still shows nothing (only a drop has none)');
     const mk = coverageMap([row('new', [show])]).get(sk);
     ok(covHolds(mk, 'Marcus R.') && covHolds(mk, 'marcus r. ') && covHolds(mk, 'Sarah / Marcus R.'), 'the mark shows while the slot holds the requester (any case, either half of a split)');
     ok(!covHolds(mk, 'Jordan L.') && !covHolds(mk, '') && !covHolds(mk, '__X__') && !covHolds(null, 'Marcus R.'), 'and not once the slot holds someone else, nobody, or no shift');
