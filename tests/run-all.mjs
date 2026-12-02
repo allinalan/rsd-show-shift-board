@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /*
   Tests for scripts/board.mjs against an in-memory stand-in for Supabase's REST API.
-  No network, no real database, no ~/.rsd/board.env (HOME points at a temp dir).
+  No network, no real database, no ~/.rsd/board.env (HOME points at a temp dir). The stand-in listens on 127.0.0.1,
+  or on a socket file where no port may open (the workroom's contained run): tests/helpers/local-server.cjs.
       node tests/run-all.mjs
   The point of most of these: promoter contact/phone/email must never land in `events` (public).
   Every block is a section(): one that throws is one named failure, the rest still run, and the last line is
@@ -13,6 +14,8 @@ import os from 'os';
 import path from 'path';
 import { execFile } from 'child_process';
 import { fileURLToPath } from 'url';
+import localServer from './helpers/local-server.cjs';   // 127.0.0.1, or a socket file in a contained run
+const { listenLocal, childEnv } = localServer;
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const db = {};                                   // table -> Map(id -> data)
@@ -85,8 +88,10 @@ const ranIn = (dir, routine, meeting, on) => { const d = path.join(dir, 'researc
 const ran = (routine, meeting, on) => ranIn(tickOut, routine, meeting, on);      // that run reached the board on that day
 const noRuns = () => fs.rmSync(path.join(tickOut, 'research'), { recursive: true, force: true });
 const board = (args, env = {}) => new Promise(r => execFile(process.execPath, [path.join(REPO, 'scripts/board.mjs'), ...args],
-  { env: { PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_OUT_DIR: tickOut, ...env } }, (err, stdout, stderr) => r({ code: err ? err.code : 0, stdout, stderr })));
-const run = (bin, args) => new Promise(r => execFile(bin, args, { env: { PATH: process.env.PATH, HOME: home } }, (err, stdout, stderr) => r({ code: err ? err.code : 0, stdout, stderr })));
+  { env: { ...childEnv(), PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_OUT_DIR: tickOut, ...env } }, (err, stdout, stderr) => r({ code: err ? err.code : 0, stdout, stderr })));
+// TMPDIR: without it git asks the system for the user's temp dir, which a contained run cannot, and puts a warning
+// in front of its own error ("confstr() failed ... DARWIN_USER_TEMP_DIR"), so tick.py's alert names the warning
+const run = (bin, args) => new Promise(r => execFile(bin, args, { env: { ...childEnv(), PATH: process.env.PATH, HOME: home, TMPDIR: os.tmpdir() } }, (err, stdout, stderr) => r({ code: err ? err.code : 0, stdout, stderr })));
 const stage = path.join(home, 'stage'), tickLog = path.join(stage, 'logs', 'tick.log');   // tick.py's staged copy: two blocks run it
 const PRIV = ['contact', 'phone', 'email'];
 const leaked = () => [...T('events').values()].filter(d => PRIV.some(k => k in d));
@@ -94,7 +99,7 @@ const isSE = l => /set\s*up|tear\s*down|\bse\b/i.test(String(l || ''));
 const staffedOf = e => (e.booths || []).reduce((n, b) => n + (b.shifts || []).reduce((m, s) =>
   m + (s.slots || []).filter((sl, i) => sl.rep && sl.rep !== '__X__' && !isSE(b.days[i])).length, 0), 0);
 
-await new Promise(r => server.listen(0, '127.0.0.1', r)); base = 'http://127.0.0.1:' + server.address().port;
+base = await listenLocal(server, 'board');
 try {
   await section('board.mjs: add, set, get, list, rollforward, delete', async () => {
     // ---- add: contacts go to event_contacts, not events
@@ -447,7 +452,7 @@ def post(route, text, mention=None, fallback=True, **k):
     fs.writeFileSync(gridFile, JSON.stringify(G));
 
     const ps = (...a) => new Promise(res => execFile(process.execPath, [path.join(REPO, 'scripts/parse-sheet.mjs'), '--grid', gridFile, '--tab', '2026', ...a],
-      { env: { PATH: process.env.PATH, HOME: home } }, (err, stdout, stderr) => res({ code: err ? err.code : 0, stdout, stderr })));
+      { env: { ...childEnv(), PATH: process.env.PATH, HOME: home } }, (err, stdout, stderr) => res({ code: err ? err.code : 0, stdout, stderr })));
 
     r = await ps('--json');
     ok(r.code === 0, 'parse-sheet: exits 0: ' + r.stderr);
@@ -985,7 +990,7 @@ def post(route, text, mention=None, fallback=True, **k):
     const vcFile = path.join(home, 'sync-vc.json');
     fs.writeFileSync(vcFile, JSON.stringify({ rows: [{ eventNumber: '00200001', name: 'Corn Fest', status: 'Booked', startDate: '2026-09-05', endDate: '2026-09-06' }, { eventNumber: '00200002', name: 'Dead Fest', status: 'Promoter Cancelled Event', startDate: '2026-09-05', endDate: '2026-09-06' }] }));
     const sync = (...a) => new Promise(res => execFile(process.execPath, [path.join(REPO, 'scripts/sheet-sync.mjs'), '--grid', gridFile, '--vc', vcFile, '--date', '2026-08-01', '--json', ...a],
-      { env: { PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_STATE_DIR: state, BOARD_OUT_DIR: outd } }, (err, stdout, stderr) => res({ code: err ? err.code : 0, stdout, stderr })));
+      { env: { ...childEnv(), PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_STATE_DIR: state, BOARD_OUT_DIR: outd } }, (err, stdout, stderr) => res({ code: err ? err.code : 0, stdout, stderr })));
     r = await sync();
     const dry = JSON.parse(r.stdout);
     ok(r.code === 0 && dry.eventsTouched === 2 && dry.held.length === 1 && !dry.wrote, 'sheet-sync dry: two events planned, one addition held, nothing written: ' + r.stderr.slice(0, 200));
@@ -1106,7 +1111,7 @@ def post(route, text, mention=None, fallback=True, **k):
     const save = () => { fs.writeFileSync(gA, JSON.stringify(A)); fs.writeFileSync(gB, JSON.stringify(B)); };
     save();
     const sync = (...a) => new Promise(res => execFile(process.execPath, [path.join(REPO, 'scripts/sheet-sync.mjs'), '--json', ...a],
-      { env: { PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_STATE_DIR: state, BOARD_OUT_DIR: outd } }, (err, stdout, stderr) => res({ code: err ? err.code : 0, stdout, stderr })));
+      { env: { ...childEnv(), PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_STATE_DIR: state, BOARD_OUT_DIR: outd } }, (err, stdout, stderr) => res({ code: err ? err.code : 0, stdout, stderr })));
     const J = r => { try { return JSON.parse(r.stdout); } catch { return {}; } };
     const ev2 = id => T('events').get(id), named = n => [...T('events')].find(([, d]) => d.name === n);
     const reps = d => d.booths.map(b => b.shifts.map(s => s.slots.map(sl => sl.rep).join(',')).join(' / ')).join(' | ');
@@ -1229,7 +1234,7 @@ def post(route, text, mention=None, fallback=True, **k):
     const state = path.join(home, 'rollin-state'), outd = path.join(home, 'rollin-out'), gridFile = path.join(home, 'rollin-grid.json');
     fs.mkdirSync(state, { recursive: true }); fs.writeFileSync(gridFile, JSON.stringify(G));
     const roll = (...a) => new Promise(res => execFile(process.execPath, [path.join(REPO, 'scripts/sheet-sync.mjs'), '--roll-in', 'may-sept-2026', '--grid-may-sept-2026', gridFile, '--date', '2026-10-24', '--json', ...a],
-      { env: { PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_STATE_DIR: state, BOARD_OUT_DIR: outd } }, (err, stdout, stderr) => res({ code: err ? err.code : 0, stdout, stderr })));
+      { env: { ...childEnv(), PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_STATE_DIR: state, BOARD_OUT_DIR: outd } }, (err, stdout, stderr) => res({ code: err ? err.code : 0, stdout, stderr })));
     const J = x => { try { return JSON.parse(x.stdout); } catch { return {}; } };
 
     r = await roll();
@@ -1281,7 +1286,7 @@ def post(route, text, mention=None, fallback=True, **k):
     const gridFile = path.join(home, 'tier-grid.json'); fs.writeFileSync(gridFile, JSON.stringify(G));
     const vcFile = path.join(home, 'tier-vc.json'); fs.writeFileSync(vcFile, JSON.stringify({ rows: [] }));
     r = await new Promise(res => execFile(process.execPath, [path.join(REPO, 'scripts/sheet-sync.mjs'), '--grid', gridFile, '--vc', vcFile, '--date', '2026-08-01', '--json', '--apply'],
-      { env: { PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_STATE_DIR: state, BOARD_OUT_DIR: outd } }, (err, stdout, stderr) => res({ code: err ? err.code : 0, stdout, stderr })));
+      { env: { ...childEnv(), PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_STATE_DIR: state, BOARD_OUT_DIR: outd } }, (err, stdout, stderr) => res({ code: err ? err.code : 0, stdout, stderr })));
     const made = [...T('events').values()];
     const mc = made.find(e => e.name === 'Maricopa County Home & Garden Show'), fair = made.find(e => e.name === 'Maricopa County Fair');
     ok(r.code === 0 && mc && mc.tier === 'Elite' && fair && fair.tier === 'Traditional', 'sheet-sync: a new Maricopa show is created Elite; the Maricopa County Fair is not: ' + JSON.stringify({ code: r.code, tiers: made.map(e => [e.name, e.tier]), err: r.stderr.slice(0, 200) }));
@@ -1352,7 +1357,7 @@ def post(route, text, mention=None, fallback=True, **k):
     const setSync = patch => { const c = JSON.parse(fs.readFileSync(stageCfg, 'utf8')); Object.assign(c.sync, patch); fs.writeFileSync(stageCfg, JSON.stringify(c)); };
     const setWatch = patch => setSync({ watch: { ...JSON.parse(fs.readFileSync(stageCfg, 'utf8')).sync.watch, ...patch } });
     setWatch({ retrySeconds: 0 });                                  // a failed read is tried again at once here; the real wait is in config
-    const env = { PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_STATE_DIR: state, BOARD_OUT_DIR: outd, BOARD_SYNC_LOCK_WAIT_MS: '0' };
+    const env = { ...childEnv(), PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_STATE_DIR: state, BOARD_OUT_DIR: outd, BOARD_SYNC_LOCK_WAIT_MS: '0' };
     const listen = (grid = gridFile) => new Promise(res => execFile(process.execPath, [path.join(stage2, 'scripts/sync-requests.mjs'), '--', '--grid', grid, '--date', '2026-08-01'],
       { env }, (err, stdout, stderr) => res({ code: err ? err.code : 0, stdout, stderr })));
     const ring = (extra = {}) => { const id = ++flatId; T('sheet_syncs').set(id, { id, requested_at: new Date().toISOString(), requested_by: 'matt@example.com', status: 'pending', started_at: null, finished_at: null, result: null, ...extra }); return id; };
@@ -1697,7 +1702,7 @@ def post(route, text, mention=None, fallback=True, **k):
     const vcFile = path.join(home, 'ec-vc.json'); fs.writeFileSync(vcFile, JSON.stringify({ coordinator: 'Matt Foss', rows }));
     const outd = path.join(home, 'ec-out');
     const ec = (...a) => new Promise(res => execFile(process.execPath, [path.join(REPO, 'scripts/event-check.mjs'), ...a],
-      { env: { PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_OUT_DIR: outd } }, (err, stdout, stderr) => res({ code: err ? err.code : 0, stdout, stderr })));
+      { env: { ...childEnv(), PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_OUT_DIR: outd } }, (err, stdout, stderr) => res({ code: err ? err.code : 0, stdout, stderr })));
     r = await ec('--window', '--date', '2026-10-01');
     const win = JSON.parse(r.stdout);
     ok(r.code === 0 && win.from < '2026-09-11' && win.to > '2026-11-14', 'event-check --window covers every event in scope with room: ' + r.stdout);
@@ -1785,7 +1790,7 @@ def post(route, text, mention=None, fallback=True, **k):
     const vcFile = path.join(home, 'fd-vc.json'); fs.writeFileSync(vcFile, JSON.stringify({ rows: [{ eventNumber: '00400001', name: 'VC Only Fest', status: 'Booked', startDate: '2026-10-16', endDate: '2026-10-18' }] }));
     const outd = path.join(home, 'fd-out'), tgt = path.join(home, 'fd-targets.json');
     const fd = (...a) => new Promise(res => execFile(process.execPath, [path.join(REPO, 'scripts/fill-dates.mjs'), '--vc', vcFile, '--date', '2026-10-06', '--skip-names', 'golf,builder', '--skip-tiers', 'Elite', ...a],
-      { env: { PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_OUT_DIR: outd } }, (err, stdout, stderr) => res({ code: err ? err.code : 0, stdout, stderr })));
+      { env: { ...childEnv(), PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_OUT_DIR: outd } }, (err, stdout, stderr) => res({ code: err ? err.code : 0, stdout, stderr })));
     r = await fd('--targets-out', tgt);
     ok(r.code === 0 && T('events').get('2026-days').startDate === '', 'fill-dates: a dry run writes nothing: ' + r.stderr.slice(0, 200));
     r = await fd('--apply', '--targets-out', tgt);
@@ -1883,7 +1888,7 @@ def post(route, text, mention=None, fallback=True, **k):
     const vcFile = path.join(home, 'bs-vc.json'); fs.writeFileSync(vcFile, JSON.stringify({ coordinator: 'Matt Foss', rows: vcRows }));
     const outd = path.join(home, 'bs-out'), exFile = path.join(home, 'bs-exclude.json');
     fs.writeFileSync(exFile, JSON.stringify({ exclude: ['Wigwam Holiday Festival of Art'] }));
-    const envB = { PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_OUT_DIR: outd };
+    const envB = { ...childEnv(), PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_OUT_DIR: outd };
     const node = (script, ...a) => new Promise(res => execFile(process.execPath, [path.join(REPO, script), ...a], { env: envB }, (err, stdout, stderr) => res({ code: err ? err.code : 0, stdout, stderr })));
     r = await node('scripts/event-check.mjs', '--vc', vcFile, '--apply', '--date', '2026-10-01');
     ok(r.code === 0, 'booking-sweep fixture: the event check ran: ' + r.stderr.slice(0, 300));
@@ -2020,7 +2025,7 @@ def post(route, text, mention=None, fallback=True, **k):
       ...Array.from({ length: 22 }, (_, i) => ({ eventNumber: String(510000 + i), name: `Filler Show ${String.fromCharCode(65 + i)}`, status: 'Booked', startDate: '2027-01-0' + (1 + (i % 9)), endDate: '2027-01-0' + (1 + (i % 9)) }))];
     const vcFile = path.join(home, 'br-vc.json'); fs.writeFileSync(vcFile, JSON.stringify({ coordinator: 'Matt Foss', rows: vcRows }));
     const outd = path.join(home, 'br-out');
-    const envB = { PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_OUT_DIR: outd };
+    const envB = { ...childEnv(), PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_OUT_DIR: outd };
     const node = (script, ...a) => new Promise(res => execFile(process.execPath, [path.join(REPO, script), ...a], { env: envB }, (err, stdout, stderr) => res({ code: err ? err.code : 0, stdout, stderr })));
     r = await node('scripts/event-check.mjs', '--vc', vcFile, '--apply', '--date', '2026-10-01');
     ok(r.code === 0, 'board-research fixture: the event check ran: ' + r.stderr.slice(0, 200));
@@ -2174,7 +2179,7 @@ def post(route, text, mention=None, fallback=True, **k):
       T('events').set(id, { year: 2027, name, weekend: first, startDate: dates[0], endDate: dates[1], days, dates, booths: [{ label: '', days, dates, shifts: [{ label: 'Shift 1', slots: [{ rep: '', ft: [] }, { rep: '', ft: [] }] }] }], status: 'Prospective', ...extra }); };
     show('2027-wa', 'Window Test Fair', '2027-03-06'); show('2027-wb', 'Window Test Market', '2027-03-13');
     const outd = path.join(home, 'rw-out'), tfile = path.join(home, 'rw-targets.json'), rfile = path.join(home, 'rw-research.json');
-    const node = (...a) => new Promise(res => execFile(process.execPath, [path.join(REPO, 'scripts/board-research.mjs'), ...a], { env: { PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_OUT_DIR: outd } }, (err, stdout, stderr) => res({ code: err ? err.code : 0, stdout, stderr })));
+    const node = (...a) => new Promise(res => execFile(process.execPath, [path.join(REPO, 'scripts/board-research.mjs'), ...a], { env: { ...childEnv(), PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_OUT_DIR: outd } }, (err, stdout, stderr) => res({ code: err ? err.code : 0, stdout, stderr })));
     const tgt = (id, name, start, end) => ({ id, name, run: { start, end }, vc: null, mismatch: false, staffed: false, reps: [], datesEstimated: false });
     fs.writeFileSync(tfile, JSON.stringify({ targets: [tgt('2027-wa', 'Window Test Fair', '2027-03-06', '2027-03-07'), tgt('2027-wb', 'Window Test Market', '2027-03-13', '2027-03-14')] }));
     const dates = (s, e2) => ({ found: true, start: s, end: e2, confidence: 'official', sourceUrl: 'https://windowtest.example/', evidence: `the show runs ${s} to ${e2}`, cancelled: false, notYetAnnounced: false, note: '' });
@@ -2571,11 +2576,11 @@ def post(route, text, mention=None, fallback=True, **k):
         return send(200, { sheets: [{ properties: props(t), data: [{ startRow: +rg[2] - 1, rowData: rows }] }] }); }
       return send(200, { spreadsheetId: id, properties: { title: s.title }, sheets: s.tabs.map(t => ({ properties: props(t) })) });
     }); });
-    await new Promise(ok2 => gsrv.listen(0, '127.0.0.1', ok2)); const gbase = 'http://127.0.0.1:' + gsrv.address().port;
+    const gbase = await listenLocal(gsrv, 'google');
     const mstate = fs.mkdtempSync(path.join(os.tmpdir(), 'mirror-state-')), mout = fs.mkdtempSync(path.join(os.tmpdir(), 'mirror-out-'));
     const tok = path.join(mstate, 'tok.json'), cli = path.join(mstate, 'client.json');
     fs.writeFileSync(cli, JSON.stringify({ installed: { client_id: 'c', client_secret: 's' } }));
-    const mirror = (a, extra = {}) => new Promise(res2 => execFile(process.execPath, [path.join(REPO, 'scripts/sheet-mirror.mjs'), ...a], { env: { PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test',
+    const mirror = (a, extra = {}) => new Promise(res2 => execFile(process.execPath, [path.join(REPO, 'scripts/sheet-mirror.mjs'), ...a], { env: { ...childEnv(), PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test',
       BOARD_STATE_DIR: mstate, BOARD_OUT_DIR: mout, BOARD_SHEETS_TOKEN: tok, BOARD_SHEETS_CLIENT: cli, BOARD_SHEETS_BASE: gbase + '/v4/spreadsheets', BOARD_OAUTH_TOKEN_URL: gbase + '/token', ...extra } },
       (err, stdout, stderr) => res2({ code: err ? err.code : 0, stdout, stderr })));
     const added = [];
@@ -2646,6 +2651,13 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(cm.get(sk).text === 'Waiting on Jordan L.', 'two open asks on one slot: the one already asking the cover wins, in either order');
     cm = coverageMap([row('new', [show], { cover: 'Sarah' }), row('asking-cover', [show], { cover: 'Jordan L.' })]);
     ok(cm.get(sk).text === 'Waiting on Jordan L.', 'two open asks on one slot, the other order');
+    // a drop (2026-12-01, SUNNY's Drop shift): no cover; "Drop asked", then who was texted once the other rep is asked
+    const dropRow = (status, extra = {}) => row(status, [show], { kind: 'drop', cover: '', partner: '', ...extra });
+    for (const st of ['new', 'waiting-approval', 'asking-requester']) { cm = coverageMap([dropRow(st)]); ok(cm.size === 1 && cm.get(sk).text === 'Drop asked' && cm.get(sk).drop && !cm.get(sk).waiting, `a drop, ${st}: "Drop asked"`); }
+    cm = coverageMap([dropRow('asking-cover', { partner: 'Jordan L.' })]);
+    ok(cm.get(sk).text === 'Drop asked · waiting on Jordan L.' && cm.get(sk).waiting, 'a drop, asking-cover: "Drop asked · waiting on <the other rep>"');
+    ok(coverageMap([dropRow('new', { requester: '' })]).size === 0 && coverageMap([dropRow('done'), dropRow('refused')]).size === 0, 'a drop with no requester, or ended: nothing');
+    ok(coverageMap([row('new', [show], { cover: '' })]).size === 0, 'a coverage ask with no cover still shows nothing (only a drop has none)');
     const mk = coverageMap([row('new', [show])]).get(sk);
     ok(covHolds(mk, 'Marcus R.') && covHolds(mk, 'marcus r. ') && covHolds(mk, 'Sarah / Marcus R.'), 'the mark shows while the slot holds the requester (any case, either half of a split)');
     ok(!covHolds(mk, 'Jordan L.') && !covHolds(mk, '') && !covHolds(mk, '__X__') && !covHolds(null, 'Marcus R.'), 'and not once the slot holds someone else, nobody, or no shift');
@@ -2768,6 +2780,39 @@ def post(route, text, mention=None, fallback=True, **k):
       'A3: both rollbacks keep the old function closed (pause = caller inactive, disable = v2 revoked)');
     ok(fs.existsSync(path.join(REPO, 'supabase', 'tests', 'run-db-tests.sh')) && fs.existsSync(path.join(REPO, 'supabase', 'tests', 'mirror', 'live-fingerprint.json')),
       'A3: the executed database tests are checked in (supabase/tests/run-db-tests.sh, a live-mirror Postgres; not run here)');
+  });
+
+  await section('drop principal (A3 for drops)', async () => {
+    // static contract checks (2026-12-02): drops get coverage's A3 footing. The executed checks are the DROP steps of
+    // supabase/tests/run-db-tests.sh (a live-mirror Postgres; not run here).
+    const rd = (f) => fs.readFileSync(path.join(REPO, 'supabase', f), 'utf8');
+    const step = rd('drop-principal.sql'), old = rd('drop-request.sql'), schema = rd('schema.sql');
+    const fn = (src, re) => (src.match(re) || [''])[0];
+    const v2 = fn(step, /create or replace function drop_request_v2\(p jsonb, caller_secret text\)[\s\S]*?end \$\$;/);
+    const v1 = fn(old, /create or replace function drop_request\(p jsonb\)[\s\S]*?end \$\$;/);
+    ok(!!v2 && !!v1, 'drops A3: drop_request_v2(p, caller_secret) is defined in drop-principal.sql');
+    const iCaller = v2.indexOf('from coverage_callers c'), iPrin = v2.indexOf("principal !~ '^link:[0-9a-f]{64}$'"), iInsert = v2.indexOf('insert into coverage');
+    ok(iCaller > 0 && iPrin > iCaller && iInsert > iPrin && v2.indexOf('pg_advisory_xact_lock') > iPrin,
+      'drops A3: the caller secret and the link fingerprint are checked before the lock and before anything is written');
+    ok(/secret_hash = encode\(sha256\(convert_to\(caller_secret, 'UTF8'\)\), 'hex'\)/.test(v2) && /length\(coalesce\(caller_secret, ''\)\) >= 32/.test(v2) && /c\.active/.test(v2),
+      'drops A3: only an active caller\'s hash is compared, and a secret under 32 characters is never accepted');
+    ok(/'via', caller, 'principal', caller \|\| ':' \|\| principal/.test(v2) && /caller \|\| ':drop_request_v2'/.test(v2), 'drops A3: the row and the changelog name the caller and the link that asked');
+    // every line of drop_request's own rules is in v2, unchanged (v2 = v1 + the caller/principal block)
+    const strip = (src) => src.split('\n').filter((l) => !/drop_request|set_config\('board.actor'|'via',/.test(l));
+    const v2lines = new Set(strip(v2));
+    const missing = strip(v1).filter((l) => !v2lines.has(l));
+    ok(missing.length === 0, 'drops A3: v2 keeps every rule of drop_request line for line (switch, requesters, one shift, after today, no open request, 3 open, 30 an hour)', missing.join('\n'));
+    ok(/revoke all on function drop_request_v2\(jsonb, text\) from public, anon, authenticated, service_role;\ngrant execute on function drop_request_v2\(jsonb, text\) to anon;/.test(step)
+      && !/drop_request_v2\(jsonb, text\) to [^;]*authenticated/.test(step + schema), 'drops A3: v2 is executable by anon only');
+    ok(/revoke execute on function drop_request\(jsonb\) from public, anon, authenticated;/.test(step) && /to_regprocedure\('drop_request\(jsonb\)'\)/.test(step),
+      'drops A3: drop-principal.sql closes the old drop_request when it exists and works when it was never pasted');
+    ok(!/grant execute on function drop_request\(jsonb\) to/.test(old + schema + step), 'drops A3: nothing grants the old drop_request to anyone any more (a re-run of an old copy is the only way back)');
+    ok(/to_regclass\('public\.coverage_callers'\) is null/.test(step) && /raise exception 'run coverage-principal\.sql/.test(step), 'drops A3: run before coverage-principal.sql, it stops with a plain error');
+    ok(schema.includes(v2) && schema.includes(v1), 'drops A3: schema.sql carries the same v2 and old function text');
+    ok(/Never re-grant drop_request\(jsonb\) to anon/.test(step), 'drops A3: the rollback keeps the protection');
+    ok(!/values \('sunny', '[0-9a-f]{64}'\)/.test(step), 'drops A3: no real secret hash is committed');
+    const runner = fs.readFileSync(path.join(REPO, 'supabase', 'tests', 'run-db-tests.sh'), 'utf8');
+    ok(/drop-principal\.sql/.test(runner) && fs.existsSync(path.join(REPO, 'supabase', 'tests', 'coverage', '50-drop.sql')), 'drops A3: the executed DROP steps are in supabase/tests/run-db-tests.sh');
   });
 
   await section('no env', async () => {

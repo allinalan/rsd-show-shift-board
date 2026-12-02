@@ -130,3 +130,16 @@ create function t.n_open_rep(rep text) returns int language sql security definer
 create function t.n_hour() returns int language sql security definer set search_path = public as
   $$ select count(*)::int from public.coverage where id > 'cv-' || to_char((now() - interval '1 hour') at time zone 'America/Phoenix', 'YYYYMMDD-HH24MI') $$;
 grant execute on all functions in schema t to public;
+-- ---------- drops (finding A3 for drops, 2026-12-02: drop-principal.sql) ----------
+-- SUNNY's call, as lib/board.js recordRequest sends it: POST /rest/v1/rpc/drop_request_v2 {p: {requester, slots, principal}, caller_secret}
+create function t.dreq(requester text, slots jsonb, principal text default null) returns jsonb language sql stable as
+  $$ select jsonb_strip_nulls(jsonb_build_object('requester', requester, 'slots', slots, 'principal', principal)) $$;
+create function t.dv2(p jsonb, secret text) returns text language sql immutable as
+  $$ select format('select drop_request_v2(%L::jsonb, %L)', p::text, secret) $$;
+-- the old call (Drop Shift as #53/#48 shipped it): POST /rest/v1/rpc/drop_request {p: {...}} with the anon key
+create function t.dv1(p jsonb) returns text language sql immutable as
+  $$ select format('select drop_request(%L::jsonb)', p::text) $$;
+-- the mini's own switch (settings/division.coverage.drop, published from rsd-shift-picking data/coverage-config.json)
+create function t.set_drop_on(on_ boolean) returns void language sql security definer set search_path = public as
+  $$ update public.settings set data = jsonb_set(data, '{coverage,drop}', to_jsonb(on_)) where id = 'division' $$;
+grant execute on all functions in schema t to public;
