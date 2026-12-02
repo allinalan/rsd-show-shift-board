@@ -516,7 +516,84 @@ begin
   return jsonb_build_object('ok', true, 'id', new_id);
 end $$;
 revoke all on function drop_request(jsonb) from public;
-grant execute on function drop_request(jsonb) to anon, authenticated;
+-- Since 2026-12-02 (finding A3 for drops) this anonymous entry point is NOT executable by anon or authenticated:
+-- drop-principal.sql closes it and SUNNY calls drop_request_v2 only. Do not re-run an older copy of this file.
+revoke execute on function drop_request(jsonb) from anon, authenticated;
+
+-- ---------- dropping a shift v2: a verified caller on behalf of a verified rep (2026-12-02, finding A3 for drops) ----------
+-- Applied by supabase/drop-principal.sql (after coverage-principal.sql steps 1-2); tested by supabase/tests/run-db-tests.sh.
+create or replace function drop_request_v2(p jsonb, caller_secret text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  caller text; principal text;
+  st jsonb; req text; s jsonb; k jsonb; n int; new_id text;
+  today date := (now() at time zone 'America/Phoenix')::date;
+  open_st text[] := array['new','waiting-approval','asking-requester','asking-cover'];
+  bad constant text := 'That request did not come through right. Try again from SUNNY.';
+begin
+  -- who is asking (finding A3, as coverage_request_v2): a known caller (the sha256 of its secret is an active row of
+  -- coverage_callers) on behalf of a rep it verified (p.principal = 'link:<sha256 of that rep's link>'). Anything else
+  -- records nothing. The DB trusts the caller for "this principal is this requester" (SUNNY checks it before it calls)
+  -- and records both, so every drop is attributable to the caller and the link that asked.
+  if length(coalesce(caller_secret, '')) >= 32 then                    -- a short secret is never accepted, even if its hash is a row
+    select c.name into caller from coverage_callers c
+     where c.active and c.secret_hash = encode(sha256(convert_to(caller_secret, 'UTF8')), 'hex');
+  end if;
+  if caller is null then
+    return jsonb_build_object('ok', false, 'why', 'Drop shift isn''t available right now. Text a coordinator.', 'code', 'caller');
+  end if;
+  principal := coalesce(p->>'principal', '');
+  if principal !~ '^link:[0-9a-f]{64}$' then
+    return jsonb_build_object('ok', false, 'why', 'Drop shift isn''t available right now. Text a coordinator.', 'code', 'principal');
+  end if;
+  perform pg_advisory_xact_lock(hashtext('coverage_request'));        -- coverage_request's own lock: a drop and a coverage ask on one shift cannot both pass
+  if p is null or jsonb_typeof(p) <> 'object' then return jsonb_build_object('ok', false, 'why', bad); end if;
+  select data into st from settings where id = 'division';
+  if st is null or coalesce(st->'coverage'->>'on', '') <> 'true' or coalesce(st->'coverage'->>'drop', '') <> 'true' then
+    return jsonb_build_object('ok', false, 'why', 'Drop shift is switched off right now. Text a coordinator.');
+  end if;
+  req := btrim(coalesce(p->>'requester', ''));
+  if req = '' or length(req) > 60 then return jsonb_build_object('ok', false, 'why', bad); end if;
+  if jsonb_typeof(st->'coverage'->'requesters') is distinct from 'array' or not (st->'coverage'->'requesters') ? req then
+    return jsonb_build_object('ok', false, 'why', 'Drop shift is not open to you yet. Text a coordinator.');
+  end if;
+  if jsonb_typeof(p->'slots') is distinct from 'array' or jsonb_array_length(p->'slots') <> 1 then
+    return jsonb_build_object('ok', false, 'why', 'Drop one shift at a time.');
+  end if;
+  s := p->'slots'->0;
+  if jsonb_typeof(s) <> 'object' or coalesce(s->>'date', '') !~ '^\d{4}-\d{2}-\d{2}$'
+     or length(coalesce(s->>'event', '')) not between 1 and 100 then
+    return jsonb_build_object('ok', false, 'why', bad);
+  end if;
+  if (s->>'date')::date <= today then return jsonb_build_object('ok', false, 'why', 'That shift is today or already over.'); end if;
+  if s->>'kind' = 'show' then
+    if coalesce(s->>'booth', '') !~ '^\d{1,2}$' or coalesce(s->>'shift', '') !~ '^\d{1,2}$' or coalesce(s->>'day', '') !~ '^\d{1,2}$' then
+      return jsonb_build_object('ok', false, 'why', bad);
+    end if;
+    k := jsonb_build_object('kind', 'show', 'event', s->>'event', 'booth', (s->>'booth')::int, 'shift', (s->>'shift')::int, 'day', (s->>'day')::int);
+  elsif s->>'kind' = 'kiosk' then
+    k := jsonb_build_object('kind', 'kiosk', 'event', s->>'event', 'date', s->>'date');
+  else
+    return jsonb_build_object('ok', false, 'why', bad);
+  end if;
+  if exists (select 1 from coverage c where c.data->>'status' = any(open_st) and c.data->'slots' @> jsonb_build_array(k)) then
+    return jsonb_build_object('ok', false, 'why', 'That shift already has a request waiting.');
+  end if;
+  select count(*) into n from coverage c where c.data->>'requester' = req and c.data->>'status' = any(open_st);
+  if n >= 3 then return jsonb_build_object('ok', false, 'why', 'You already have 3 requests waiting. Let those finish first.'); end if;
+  select count(*) into n from coverage c where c.id > 'cv-' || to_char((now() - interval '1 hour') at time zone 'America/Phoenix', 'YYYYMMDD-HH24MI');
+  if n >= 30 then return jsonb_build_object('ok', false, 'why', 'Too many requests right now. Try again in an hour, or text a coordinator.'); end if;
+  new_id := 'cv-' || to_char(now() at time zone 'America/Phoenix', 'YYYYMMDD-HH24MI') || '-' || substr(md5(random()::text || clock_timestamp()::text), 1, 6);
+  perform set_config('board.actor', caller || ':drop_request_v2', true);
+  insert into coverage (id, data) values (new_id, jsonb_build_object(
+    'kind', 'drop', 'requester', req, 'cover', '', 'partner', '',
+    'slots', jsonb_build_array(k || jsonb_build_object('date', s->>'date', 'label', left(coalesce(s->>'label', ''), 120))),
+    'via', caller, 'principal', caller || ':' || principal, 'status', 'new', 'why', '', 'code', '',
+    'moved', '[]'::jsonb, 'createdAt', to_jsonb(now()), 'updatedAt', to_jsonb(now())));
+  return jsonb_build_object('ok', true, 'id', new_id);
+end $$;
+revoke all on function drop_request_v2(jsonb, text) from public, anon, authenticated, service_role;
+grant execute on function drop_request_v2(jsonb, text) to anon;
 
 -- ---------- realtime ----------
 -- lets the page redraw the instant anyone saves (the shift-picking meeting depends on this)

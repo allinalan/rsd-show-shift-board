@@ -1,6 +1,8 @@
 -- ---------- dropping a shift: the one way in for a rep (2026-12-01) ----------
--- SUNNY's Drop shift calls this with the anon key (POST /rest/v1/rpc/drop_request, body {"p": {...}}), as Request coverage
--- calls coverage_request. It checks only what it can check cheaply and safely: drops are on
+-- SUPERSEDED 2026-12-02 by drop-principal.sql (drop_request_v2: SUNNY's caller secret + the rep's verified link); this
+-- copy no longer grants anon, and SUNNY never calls it. Kept so a re-run cannot re-open it.
+-- (Was: SUNNY's Drop shift calls this with the anon key, POST /rest/v1/rpc/drop_request, body {"p": {...}}, as Request
+-- coverage calls coverage_request.) It checks only what it can check cheaply and safely: drops are on
 -- (settings/division.coverage.drop, which only the mini writes), the requester may ask (coverage.requesters), exactly one
 -- well-formed shift after today in Phoenix, no open request already on it (a drop or a coverage ask: one table, one lock),
 -- at most 3 open per requester and 30 new in an hour (all reps, both kinds). It does NOT check that the shift is theirs,
@@ -64,4 +66,6 @@ begin
   return jsonb_build_object('ok', true, 'id', new_id);
 end $$;
 revoke all on function drop_request(jsonb) from public;
-grant execute on function drop_request(jsonb) to anon, authenticated;
+-- Since 2026-12-02 (finding A3 for drops) this anonymous entry point is NOT executable by anon or authenticated:
+-- drop-principal.sql closes it and SUNNY calls drop_request_v2 only. Do not re-run an older copy of this file.
+revoke execute on function drop_request(jsonb) from anon, authenticated;
