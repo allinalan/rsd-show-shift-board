@@ -364,6 +364,10 @@ routines in `.claude/skills/` keep it true.
 - `tests/run-all.mjs` — CLI, launcher, Sheet-parser, matcher, sync and event-check tests against an in-memory fake database. Run before every commit.
   Each block is a `section()`: one that throws is a single named failure, the blocks after it still run, and the count
   always prints. `./install.sh --arm` refuses while this fails.
+  It must also pass contained (the workroom runs every suite with no IP socket, 127.0.0.1 included, and holds a
+  "needs network" failure against the change): a stand-in server listens through `listenLocal()` in
+  `tests/helpers/local-server.cjs`, which falls back to a socket file and hands child processes `childEnv()`; give every
+  child env `...childEnv()` and never `listen(0, '127.0.0.1')` directly (2026-12-02, Drop Shift was held by it).
 - `tests/phone-check.mjs` — the page itself in a real browser at 375 and 390px (iPhones) and 1000px, every view (Cards, Grid,
   each season, Kiosk, Never), the Filters panel and an opened card: no sideways scroll, nothing cut off at the edge, every
   button/tab/field at least 24x32px on a phone, no text under 11px, the Kiosk layout right for the width, no JS errors. Blank
