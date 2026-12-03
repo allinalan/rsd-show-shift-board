@@ -1561,7 +1561,8 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 /* ---- coverage asks (2026-10-22): read-only ----
    A rep asks for coverage from SUNNY; the mini texts both reps and moves the shift only after both say YES. The board
    only shows the asks still open: a quiet line under the name, "Waiting on <cover>" once the cover has been texted,
-   "Coverage asked: <cover>" before that. Ended asks show nothing (a done one already shows the cover's name). The
+   "Coverage asked: <cover>" before that. A drop (2026-12-01) shows "Drop asked", and "Drop asked · waiting on <rep>"
+   once the one other rep that day has been texted (the row's `partner`). Ended asks show nothing (a done one already shows the cover's name). The
    `coverage` table is read once and on each realtime change into covMap; a redraw costs one map lookup per slot.
    No table yet, or the read fails: nothing shows, no toast, one console.warn. The row's shape and statuses are in
    CLAUDE.md (Data model, `coverage`); a slot is booths[b].shifts[s].slots[d] of a show, or shifts[date] of a mall. */
@@ -1573,9 +1574,11 @@ function coverageMap(rows){
   const idx=v=>typeof v==='number'?(Number.isInteger(v)&&v>=0?v:null):(typeof v==='string'&&/^\d+$/.test(v)?+v:null);
   (Array.isArray(rows)?rows:[]).forEach(r=>{
     const c=r&&r.data; if(!c||typeof c!=='object') return;
-    if(!COV_OPEN.includes(c.status)||!str(c.cover)||!str(c.requester)) return;   // ended, unknown or half-written: nothing
-    const waiting=c.status==='asking-cover', cover=c.cover.trim(), requester=c.requester.trim();
-    const mark={text:(waiting?'Waiting on ':'Coverage asked: ')+cover,cover,requester,status:c.status,waiting};
+    // a drop (2026-12-01, SUNNY's Drop shift) has no cover: "Drop asked", and once the one other rep that day is texted, who
+    const drop=c.kind==='drop';
+    if(!COV_OPEN.includes(c.status)||(!drop&&!str(c.cover))||!str(c.requester)) return;   // ended, unknown or half-written: nothing
+    const waiting=c.status==='asking-cover', cover=drop?(str(c.partner)?c.partner.trim():''):c.cover.trim(), requester=c.requester.trim();
+    const mark={text:drop?(waiting&&cover?'Drop asked · waiting on '+cover:'Drop asked'):(waiting?'Waiting on ':'Coverage asked: ')+cover,cover,requester,status:c.status,waiting,drop};
     (Array.isArray(c.slots)?c.slots:[]).forEach(s=>{
       if(!s||!str(s.event)) return;
       const b=idx(s.booth), sh=idx(s.shift), d=idx(s.day);
@@ -1593,7 +1596,7 @@ const covHolds=(mark,rep)=>!!mark&&String(rep||'').split(' / ').some(n=>n.trim()
 /* coverage-map:end */
 let covMap=new Map(), covSig='[]', covSeq=0, covSub=false, covTimer=0;
 const covAt=(key,rep)=>{ if(!covMap.size) return null; const c=covMap.get(key); return c&&covHolds(c,rep)?c:null; };
-const covHtml=c=>c?`<span class="covask" title="${esc(c.requester)} asked ${esc(c.cover)} to cover. ${c.waiting?esc(c.cover)+' has been texted; the shift moves once they reply YES.':'Nothing moves until both say YES by text.'}">${esc(c.text)}</span>`:'';
+const covHtml=c=>c?`<span class="covask" title="${c.drop?esc(c.requester)+' asked to drop this shift. '+(c.waiting&&c.cover?esc(c.cover)+' has been texted; it is emptied once they reply YES.':'Nothing changes until a coordinator approves and they confirm by text.'):esc(c.requester)+' asked '+esc(c.cover)+' to cover. '+(c.waiting?esc(c.cover)+' has been texted; the shift moves once they reply YES.':'Nothing moves until both say YES by text.')}">${esc(c.text)}</span>`:'';
 async function loadCoverage(){
   if(!(dbKind==='supabase'&&db&&db.client)) return;   // the seed preview has no coverage asks
   const seq=++covSeq;

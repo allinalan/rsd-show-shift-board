@@ -428,7 +428,7 @@ coverage requests (2026-10-22): `requester` and `cover` (board spellings), `slot
 indexes into `booths[].shifts[].slots[]`, or `{kind: kiosk, event, date}`), `status` (new → waiting-approval → asking-requester →
 asking-cover → done | partial | declined | cancelled | expired | refused), `why`, `code`, `moved`. Readable by everyone; a rep makes a
 `new` row only through `coverage_request()` (schema.sql: on/requesters/roster/1-8 future shifts/no open request on a slot/3 open
-per rep/30 an hour), called by SUNNY; rsd-shift-picking's coverage agent (`coverage.js`, docs/shift-coverage.md there) moves
+per rep/30 an hour), called by SUNNY, or a drop (`kind: "drop"`, no cover, `partner` filled by the mini) through `drop_request()` (2026-12-01); rsd-shift-picking's coverage agent (`coverage.js`, docs/shift-coverage.md there) moves
 it on, texts both reps and moves the shift only after both reply YES. Who may ask is `settings/division.coverage` (`on`, `tiers`,
 `requesters`), written only by that agent from the rep master list. `editors` — who may write. `changelog` — every write. `sheet_syncs` — a plain table (not
 `{id, data}`): one row per Sync press or `--apply` sync run (`status` pending → running → done | stopped | failed,
@@ -602,6 +602,15 @@ editors only). Editors read and ask, at most 3 open each; only the service key m
   that file is both books' current part combined, written by every sync, so a show in either book is found there; keep
   it an array of shows with their board `id`). SUNNY is the only caller of `coverage_request()`; nothing in this repo
   texts a rep about it.
+- **A drop empties a shift on the board, never on the Sheet** (2026-12-01, SUNNY's Drop shift). `drop_request()`
+  (`supabase/drop-request.sql`, also in schema.sql) makes a `new` coverage row with `kind: "drop"`, no cover, one shift,
+  only while `settings/division.coverage.drop` is true (written by the mini, shipped off); the same lock and the same
+  "already a request waiting" check as `coverage_request()`, so one shift never has a drop and a coverage ask open at once.
+  rsd-shift-picking's coverage agent checks it (the show still Prospective, or the one other rep on that booth that day
+  says YES by text), waits for Alan's approve, and writes `rep: ''` through `set_slot`; the row's `partner` is that other
+  rep once they are texted. The page shows "Drop asked" (· "waiting on <partner>") under the name. **Not in the live
+  database until Alan pastes `supabase/drop-request.sql` into the SQL editor**; SUNNY shows no Drop shift button until the
+  mini publishes `drop: true`, and that config change waits for this.
 - **Nothing here writes the team's Sheet** (Alan, 2026-09-23: VC status lives on the board now; the Sheet's
   Z/AA columns froze "as of 9/9"). The sync only reads it; the team keeps editing it until stage 3. The mirror
   (`scripts/sheet-mirror.mjs`) writes only its own copies until the January 13 cutover; `scripts/lib/sheets-api.mjs` refuses any
