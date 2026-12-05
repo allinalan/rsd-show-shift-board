@@ -1342,7 +1342,7 @@ const TIERPICK=[['Elite','Elite'],['Key','Key'],['Traditional','Traditional']];
 const ACCESS=['Elite','Varsity','JV','Freshmen','Trade/Industry'];
 const ACCPICK=[['Elite','Elite'],['Varsity','Varsity'],['JV','JV'],['Freshmen','Freshmen'],['Trade/Industry','Trade/Industry'],['Unassigned','— default from tier —']];
 const LS='rsd-shift-board-v4';
-const TODAY=new Date(); TODAY.setHours(0,0,0,0);
+const TODAY=new Date(); TODAY.setHours(0,0,0,0);   // the same Date all day; rollDay() moves it on (the day block, near the end)
 const DEFAULT_SETTINGS={name:'Rising Sun Division',short:'RSD',code:'75',roster:D.roster};
 const BASE_YEARS=[2026,2027,2028];
 
@@ -3636,7 +3636,17 @@ function retryLive(mayReload){ if(!notLive()) return;
   else if(wired&&(mayReload||(dbState==='none'&&navigator.onLine!==false))) location.reload(); }   // the Supabase library never loaded: only loading the page again can bring it (by itself only when there is nothing on screen to lose)
 addEventListener('online',()=>retryLive(true));
 addEventListener('offline',()=>{ if(!wired) return; if(live.has('events')) lostLive(); else useCopy('offline'); });
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden) retryLive(false); });
+/* ---- the day ----
+   A Home Screen app, or a tab left open, is resumed rather than loaded again, so a TODAY set once at load stays on the
+   day the page was opened (Alan, 2026-12-05: Saturday the 5th, and the board still said Friday the 4th was today).
+   The page is shown again, or a minute passes, and the day has changed: TODAY moves on (in place: everything reads it
+   when it draws) and the board is drawn again. Never while someone is typing: a redraw would lose it; the next minute. */
+function rollDay(){ const m=new Date(Date.now()); m.setHours(0,0,0,0); if(m.getTime()===TODAY.getTime()) return false;
+  const a=document.activeElement; if(a&&a!==document.body&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName||'')) return false;
+  TODAY.setTime(m.getTime()); build(); return true; }
+/* ---- end the day ---- */
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ rollDay(); retryLive(false); } });
+setInterval(()=>{ if(!document.hidden) rollDay(); },60e3);
 setInterval(()=>{ if(notLive()&&!document.hidden) retryLive(false); },30e3);
 P('offRetry').addEventListener('click',()=>{ const b=P('offRetry'); b.disabled=true; b.textContent='Trying…'; retryLive(true);
   setTimeout(()=>{ b.disabled=false; b.textContent='Try again'; },3000); });
