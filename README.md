@@ -92,6 +92,15 @@ because reps need to call promoters (Alan's call, re-confirmed 2026-10-02 with t
 editors can change them. `scripts/check-public.mjs` (the pre-commit hook) refuses a commit that would
 publish one.
 
+**Charge changes are private.** A rep can tell SUNNY how event charges should be taken (a standing
+choice, or one show). That lives in `charge_requests`, which has row level security and no policy,
+and the published key cannot read it. SUNNY files a row through `charge_request_v2` with
+`SUNNY_COVERAGE_SECRET` and the rep's link fingerprint (`link:` plus its sha256); the Mac mini's
+Shift Cost job reads the new rows with the service key and writes the result back. The page does
+not show them. Paste `supabase/charge-requests.sql` into the SQL editor once. If `coverage_callers`
+does not already have the sunny row from coverage requests, add the sha256 of that same secret
+there (the statement is commented at the top of the file). Do not put the secret itself in the repo.
+
 ## Backups
 `node scripts/board.mjs export` dumps every table to `backups/<date>/`. Do it before a roll-forward.
 
