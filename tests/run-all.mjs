@@ -2687,6 +2687,34 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(!!sr && raw === (sr[0].match(/getBoundingClientRect\(/g) || []).length, 'every getBoundingClientRect is inside screenRect (call screenRect instead)');
   });
 
+  await section('index.html: today moves on when the page is left open overnight (Alan, 2026-12-05)', async () => {
+    // a Home Screen app or a tab left open is resumed, not loaded again: TODAY was set once at load, so on Saturday
+    // the board still said Friday the 4th was today
+    const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
+    const src = html.match(/\/\* ---- the day ----[\s\S]*?\/\* ---- end the day ---- \*\//);
+    ok(!!src, 'page: the day block is there');
+    if (!src) return;
+    const mk = (clock, active) => {
+      const TODAY = new Date(clock.now); TODAY.setHours(0, 0, 0, 0); let builds = 0;
+      const document = { activeElement: active ? { tagName: active } : null, body: {} };
+      const f = new Function('TODAY', 'Date', 'document', 'build', src[0] + '\nreturn rollDay;');
+      const D = class extends Date { constructor(...a) { super(...(a.length ? a : [clock.now])); } static now() { return clock.now; } };
+      return { TODAY, roll: f(TODAY, D, document, () => builds++), builds: () => builds };
+    };
+    const fri = new Date(2026, 11, 4, 21, 30).getTime(), sat = new Date(2026, 11, 5, 9, 0).getTime();
+    const clock = { now: fri }, p = mk(clock);
+    ok(p.roll() === false && p.builds() === 0, 'same day: nothing redrawn');
+    clock.now = sat;
+    ok(p.roll() === true && p.TODAY.getDate() === 5 && p.TODAY.getHours() === 0 && p.builds() === 1,
+      'opened again the next morning: today is Saturday the 5th, midnight, and the board is redrawn');
+    ok(p.roll() === false && p.builds() === 1, 'and only once');
+    const c2 = { now: fri }, typing = mk(c2, 'TEXTAREA'); c2.now = sat;
+    ok(typing.roll() === false && typing.TODAY.getDate() === 4, 'mid-typing: waits (a redraw would lose what is half-typed)');
+    ok(/document\.addEventListener\('visibilitychange',\(\)=>\{ if\(!document\.hidden\)\{ rollDay\(\); retryLive\(false\); \} \}\);/.test(html),
+      'page: shown again = the day is checked');
+    ok(/setInterval\(\(\)=>\{ if\(!document\.hidden\) rollDay\(\); \},60e3\);/.test(html), 'page: and once a minute while open (past midnight)');
+  });
+
   await section('index.html: every day label the board holds finds its day (Alan, 2026-10-27)', async () => {
     const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
     const a = html.indexOf('/* ---- date helpers ---- */'), z = html.indexOf('/* ---- meetings ---- */');

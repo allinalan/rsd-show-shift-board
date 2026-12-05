@@ -486,6 +486,10 @@ editors only). Editors read and ask, at most 3 open each; only the service key m
   walked away thinking they had it. A new collection the page reads joins `COPY_PARTS` and calls `gotLive('<part>')` where it
   is read (the tests hold the two together), or it is blank offline. A new file the page needs to start goes into `sw.js`'s
   lists (the tests check every outside script and stylesheet in index.html is kept).
+- **`TODAY` in index.html is one Date that `rollDay()` moves on in place** (2026-12-05: a Home Screen app opened Friday and
+  brought back Saturday still said Friday the 4th was today; iOS resumes the page, it never loads it again). Checked when
+  the page is shown again and once a minute, then the board is redrawn, never while a field has focus. Read `TODAY` when
+  drawing; never copy it (or `iso(TODAY)`) into a value set once at load.
 - **Upcoming or past is the show's last day, `lastDay()` (lib/match.mjs), never the raw End Date cell** (2026-10-14).
   Its own selling days, then the End Date only when the Start Date sits within a week of them. Cells from another
   edition kept Pinetop-Lakeside (ran Sep 25-27, cells Oct 27) on JP's list weeks after it ran, and made Havasu Island
