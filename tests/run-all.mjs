@@ -2778,6 +2778,11 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(/neverKeys\(\)\.has\(seriesKey\(e\)\|\|e\.id\)/.test(html), 'index.html: a show already on the Never list says so on its card instead of offering the button again');
   });
 
+  await section('charge requests: a private table SUNNY files and the mini applies (2026-12-05)', async () => {
+    const { chargeRequestTests } = await import(path.join(REPO, 'tests/charge-requests.mjs'));
+    await chargeRequestTests({ ok, REPO });
+  });
+
   await section('no env', async () => {
     // ---- missing env is a loud failure
     r = await board(['tick'], { BOARD_SUPABASE_URL: '', BOARD_SERVICE_KEY: '' }); ok(r.code !== 0 && /board\.env/.test(r.stderr), 'no env: exits non-zero and says where to put it');
