@@ -270,11 +270,58 @@ try {
     const a = l.find(k => k.id === '2026-arrowhead');
     ok(a && a.staffed === 1 && a.open === 29 && a.reps.join() === 'Cameron', 'kiosks: a booked mall counts staffed and open days, and Christmas (closed) is neither');
     ok(a && a.cost === 7300 && a.perDays === 30 && a.perDay === 243.33, 'kiosks: cost per day before the season = the cost over the 30 days not closed: ' + JSON.stringify(a && [a.cost, a.perDay, a.perDays]));
+    const KR = await import(path.join(REPO, 'scripts/lib/kiosk-rates.mjs'));
+    const rated = KR.listRates(T('kiosks').get('2026-arrowhead'));
+    ok(a.rates && a.rates.weekday === rated.rates.weekday / 100 && a.rates.weekend === rated.rates.weekend / 100 && a.rates.peak === rated.rates.peak / 100 && a.ratesWhy == null,
+      'kiosks: the list reports the weighted list rates (weekday, weekend, peak), before freshman caps: ' + JSON.stringify(a && a.rates));
+    const cielo = l.find(k => k.id === '2026-cielo-vista-mall');
+    ok(cielo && cielo.rates == null && cielo.ratesWhy === 'cost not set', 'kiosks: a mall with no season cost says cost not set');
     ok(l.find(k => k.id === '2026-kierland')?.open === 0, 'kiosks: a Prospective mall has no open shifts');
     r = await board(['kiosks', '--year', '2025', '--json']); const c = JSON.parse(r.stdout).find(k => k.id === '2025-chandler-fashion-center');
     ok(c && c.staffed === 30 && c.reps.includes('J. Parker'), 'kiosks: 2025 Chandler, 30 staffed days, as the mall sheet had them');
     const sv = JSON.parse(r.stdout).find(k => k.id === '2025-sierra-vista');
     ok(sv && sv.perDay === 31.25 && sv.perDays === 16, 'kiosks: a season that is over spreads its cost over the days worked (Sierra Vista 2025: $500 / 16 = $31.25, as the sheet had it)');
+  });
+
+  await section('kiosk list rates: weekday, weekend, peak, before freshman caps', async () => {
+    const R = await import(path.join(REPO, 'scripts/lib/kiosk-rates.mjs'));
+    const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
+    const m = html.match(/\/\* kiosk-rates:start[\s\S]*?\*\/([\s\S]*?)\/\* kiosk-rates:end \*\//);
+    ok(!!m, 'index.html: the kiosk-rates block is marked');
+    const P = new Function(m[1] + '\nreturn { kListRates, kRateMoney };')();
+    const xmas = { '2026-12-25': { rep: '__X__', note: 'Christmas' } };
+    // Arrowhead's published check: $7,238, Nov 24–Dec 28, Christmas closed. Peak is the last 14 days plus Black Friday weekend.
+    const ah = { costNum: 7238, startDate: '2026-11-24', endDate: '2026-12-28', shifts: xmas };
+    const got = R.listRates(ah);
+    ok(got.open === 34 && got.closed === 1 && got.points === 43, 'list rates: 34 open days, Christmas closed, 43 points: ' + JSON.stringify(got && { open: got.open, closed: got.closed, points: got.points }));
+    ok(got.rates.weekday === 16833 && got.rates.weekend === 21041 && got.rates.peak === 25249, 'list rates: $168.33 weekday / $210.41 weekend / $252.49 peak');
+    ok(got.rates.peak === 25249 && Math.round(got.rates.weekday * 1.5) !== got.rates.peak, 'list rates: each rate is rounded from the point price, not from the weekday rate');
+    const openAll = R.listRates({ ...ah, shifts: {} });
+    ok(openAll.open === 35 && openAll.rates.weekday === 16265 && openAll.rates.weekend === 20331 && openAll.rates.peak === 24398, 'list rates: leaving Christmas open changes the points and every rate');
+    ok(R.weightOf('2026-11-26', { start: ah.startDate, end: ah.endDate }).kind === 'weekday', 'list rates: Thanksgiving Thursday is a weekday');
+    ok(R.weightOf('2026-11-27', { start: ah.startDate, end: ah.endDate }).kind === 'peak' && R.weightOf('2026-11-29', { start: ah.startDate, end: ah.endDate }).kind === 'peak', 'list rates: Black Friday weekend is peak, before the last 14 days');
+    ok(R.weightOf('2026-11-22', { start: ah.startDate, end: ah.endDate }).kind === 'weekend', 'list rates: a Sunday outside the peak window is a weekend');
+    ok(R.weightOf('2026-12-19', { start: ah.startDate, end: ah.endDate }).kind === 'peak', 'list rates: a Saturday in the last 14 days is peak');
+    const staffed = { ...ah, shifts: { ...xmas, '2026-11-24': { rep: 'A / B' }, '2026-11-30': { rep: 'A' } } };
+    ok(JSON.stringify(R.listRates(staffed).rates) === JSON.stringify(got.rates) && R.listRates(staffed).points === got.points, 'list rates: a name or a split does not change the points; an empty day counts');
+    ok(R.listRates({ startDate: '2026-11-24', endDate: '2026-12-28', cost: '', costNum: null }).problem === 'cost not set', 'list rates: no season cost is cost not set');
+    ok(R.listRates({ cost: '$7,238', startDate: ah.startDate, endDate: ah.endDate, shifts: xmas }).rates.weekday === 16833, 'list rates: a plain dollar amount with no costNum is the season cost');
+    ok(R.listRates({ cost: '$96.65/day', startDate: ah.startDate, endDate: ah.endDate, shifts: xmas }).problem === 'cost not set', 'list rates: a per-day note is not a season cost');
+    ok(R.listRates({ costNum: 0, startDate: '2026-12-24', endDate: '2026-12-24', shifts: {} }).rates.weekday === 0, 'list rates: a season cost of $0 is a rate of $0.00, not a missing cost');
+    ok(R.listRates({ costNum: 1000, shifts: xmas }).problem === 'dates not set', 'list rates: a cost with no run says dates not set');
+    ok(R.listRates({ costNum: 1000, startDate: '2026-12-25', endDate: '2026-12-25', shifts: xmas }).problem === 'no open day', 'list rates: a run that is only a closed day has no rate');
+    ok(R.rateMoney(16833) === '$168.33' && R.rateMoney(21041) === '$210.41' && R.rateMoney(25249) === '$252.49' && R.rateMoney(123456) === '$1,234.56', 'list rates: money is dollars and cents');
+    ok(!/uplift|freshmanCap|10000/.test(m[1]), 'index.html: the rate math has no per-person ceiling and no leftover spread');
+    const cases = [ah, openAll && { ...ah, shifts: {} }, staffed, { cost: '', costNum: null, startDate: ah.startDate, endDate: ah.endDate },
+      { cost: '$7,238', startDate: ah.startDate, endDate: ah.endDate, shifts: xmas }, { cost: '$96.65/day', startDate: ah.startDate, endDate: ah.endDate },
+      { costNum: 0, startDate: '2026-12-24', endDate: '2026-12-24', shifts: {} }, { costNum: 1000 }, { costNum: 500, startDate: '2026-12-25', endDate: '2026-12-25', shifts: xmas },
+      { costNum: 7475, startDate: '2026-11-27', endDate: '2026-12-27', shifts: xmas }];
+    for (const [i, c] of cases.entries()) {
+      const a = R.listRates(c), b = P.kListRates(c);
+      const slim = x => JSON.stringify(x.problem ? { problem: x.problem, cost: x.cost ?? null, points: x.points ?? null, rates: x.rates ?? null } : { points: x.points, open: x.open, closed: x.closed, rates: x.rates, counts: x.counts });
+      ok(slim(a) === slim(b), `index.html kListRates agrees with the lib (case ${i})`);
+    }
+    ok(P.kRateMoney(16833) === '$168.33' && /List rates, before freshman caps/.test(html) && /cost not set/.test(html), 'the page labels the rates as list rates before freshman caps, and a mall with no cost says cost not set');
   });
 
   await section('deploy/tick.py', async () => {
@@ -284,7 +331,7 @@ try {
     fs.mkdirSync(path.join(home, '.rsd'), { recursive: true });
     fs.writeFileSync(path.join(home, '.rsd', 'board.env'), `BOARD_SUPABASE_URL=${base}\nBOARD_SERVICE_KEY=test\nBOARD_ALAN_IMESSAGE=+15555550100\n`);
     T('settings').set('division', { meetings: ['2027-01-15'] });
-    for (const f of ['deploy/tick.py', 'scripts/board.mjs', 'scripts/lib/roster-sync.mjs', 'config/event-check.json', '.gitignore']) { fs.mkdirSync(path.dirname(path.join(stage, f)), { recursive: true }); fs.copyFileSync(path.join(REPO, f), path.join(stage, f)); }
+    for (const f of ['deploy/tick.py', 'scripts/board.mjs', 'scripts/lib/roster-sync.mjs', 'scripts/lib/kiosk-rates.mjs', 'config/event-check.json', '.gitignore']) { fs.mkdirSync(path.dirname(path.join(stage, f)), { recursive: true }); fs.copyFileSync(path.join(REPO, f), path.join(stage, f)); }
     fs.writeFileSync(path.join(stage, 'ROSTER-PAUSED'), '');     // these blocks are about the due list; the roster step has its own block
     // Jan 14 is the "nothing due" day of these blocks. It is the day before the meeting, so it is an ordinary day only
     // once the preflight has reached the board (the window, 2026-11-13): the stage's own out/ says it did, on day 2.

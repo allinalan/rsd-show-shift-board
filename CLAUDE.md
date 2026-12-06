@@ -416,10 +416,14 @@ back on read, so everything else treats them as event fields. `history` — resu
 keyed by series key. `kiosks` — the Kiosk Schedule: id `YYYY-<mall>` (base stable across seasons), `name, year,
 cityState, status (Booked | Prospective | Cancelled), captain, cost (free text, "$7,038 ($230/day)"), startDate, endDate,
 order (column), notes, shifts{ISO date: {rep, note?}}, lastYear{year, status, captain, cost, costNum, days}, rolledFrom`,
-`costNum` (the season's cost as a number; the page sets both from what is typed). Cost per day (Alan, 2026-10-14) is
-worked out, never stored: before and during the season, `costNum` over the days in its dates not marked closed (an
-estimate, "est." on the page); once the season is over, over the days worked, which is how the mall sheet's $/day was
-figured (Sierra Vista 2025: $500 / 16 = $31.25). One shift
+`costNum` (the season's cost as a number; the page sets both from what is typed). List rates (Alan, 2026-09-27 and
+2026-11-17, the same weights as rsd-shift-picking `lib/mall-charge.js`) are worked out on the page, never stored:
+every open day of the run is one shift, staffed or not; weekday 1, Saturday and Sunday 1.25, peak 1.5 (the last 14
+days of the run, and Black Friday weekend). Price per point is the season cost over those points; each rate is that
+times the weight, in cents. A closed day is left out. No freshman cap and no leftover spread: the page labels them
+list rates before freshman caps. A mall with no season cost says "cost not set". `scripts/lib/kiosk-rates.mjs` is the
+copy the tests hold to the page. `board kiosks` still also reports the older flat figure (`perDay`: before the season
+is over, cost over the days not closed; once it is over, over the days worked, Sierra Vista 2025: $500 / 16 = $31.25). One shift
 per day: `rep` is a roster name, two joined by " / " for a split day, or `__X__` for no shift (the mall is closed; `note`
 says why, e.g. Christmas). Open = a Booked mall's upcoming day with no rep; a Prospective mall has none. The page writes a
 day by re-reading the row and sending the whole `shifts` map through `merge_doc` (shallow), so a concurrent edit to

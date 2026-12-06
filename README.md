@@ -66,10 +66,9 @@ column per mall, **one shift per mall per day**. On a phone it is a list of days
 the malls and who is on them, so nothing scrolls sideways. During the season it opens on today (the
 days already gone fold into one line), and a rep taps their name to see their own days. Two names on a day is a split day (the mall sheet's
 Rep #2). A Prospective mall isn't signed yet, so its empty days are not open shifts; switch it to
-Booked in plan mode once the lease is signed. Under each mall: its captain and its cost with the cost per day (the season's cost
-over the days the kiosk is open, "est." until the season is over). In plan mode, click a day to put
+Booked in plan mode once the lease is signed. Under each mall: its captain, its season cost, and the list rates before freshman caps (weekday, weekend, and peak price per shift, from the season cost, the run, and which days are closed). In plan mode, click a day to put
 a rep on it, split it or mark the mall closed (Christmas is closed already; a closed day raises the
-cost per day); **+ Assign a captain** in a mall's header picks its captain; click a mall's name to
+rates); **+ Assign a captain** in a mall's header picks its captain; click a mall's name to
 rename it or set its cost, dates and notes; **+ Add a mall** adds one, and an empty season offers to
 roll last season's malls forward. 2025 is last year's mall sheet as it was worked. The malls live in their own
 `kiosks` table, so nothing that reads the show board (the event check, the booking sweep, SUNNY)
