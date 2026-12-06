@@ -370,7 +370,9 @@ routines in `.claude/skills/` keep it true.
   child env `...childEnv()` and never `listen(0, '127.0.0.1')` directly (2026-12-02, Drop Shift was held by it).
 - `tests/phone-check.mjs` — the page itself in a real browser at 375 and 390px (iPhones) and 1000px, every view (Cards, Grid,
   each season, Kiosk, Never), the Filters panel and an opened card: no sideways scroll, nothing cut off at the edge, every
-  button/tab/field at least 24x32px on a phone, no text under 11px, the Kiosk layout right for the width, no JS errors. Blank
+  button/tab/field at least 24x32px on a phone, no text under 11px, the Kiosk layout right for the width, no JS errors, and the
+  name picker staying under its slot through a board redraw (2026-12-06: a redraw swapped the slot's button out, the old
+  one measured 0,0, and the next letter typed threw the box into the top-left corner; `pickRelink()` in index.html). Blank
   config.js (the seed preview), every other site blocked but Google Fonts, so it never reads or writes the real board. Needs
   Playwright (found at ~/.local/share/playwright on the mini); exit 2 = couldn't run. `--shots` saves every view to
   out/phone-check/. Run it after any change to the page's look. Not in run-all.mjs (that suite needs no browser). Added

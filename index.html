@@ -1890,6 +1890,7 @@ function build(){
       (pastAllOpen?`<div class="pastbands">${pastW.map(bandHtml).join('')}</div>`:'')+`</div>`;
   }
   board.innerHTML=pastHtml+liveW.map(bandHtml).join('');
+  if(pickCtx&&!pickCtx.kind&&pickRelink()) placePop();   // the name picker follows its slot to the redrawn board
 }
 /* ---- the never-work list ---- */
 function renderNever(){
@@ -2123,10 +2124,7 @@ function renderKiosks(){
     <div class="kmalls"><h3 class="sec-l">The malls</h3>${list.map(k=>kCard(k,P)).join('')}</div>
   </section>`;
   kRestoreFocus(keepFocus);
-  if(pickCtx&&pickCtx.kind==='kiosk'&&!document.contains(pickCtx.btn)){
-    const nb=[...document.querySelectorAll(`.slotpick[data-kid="${pickCtx.id}"][data-kday="${pickCtx.date}"]`)].find(b=>b.offsetParent!==null);
-    if(nb){ pickCtx.btn=nb; nb.classList.add('picking'); placePop(); }
-  }
+  if(pickCtx&&pickCtx.kind&&!document.contains(pickCtx.btn)&&pickRelink()) placePop();
   if(pickCtx&&pickCtx.kind==='kiosk') kRunMark();
 }
 async function patchKiosk(k,patch){
@@ -2987,6 +2985,18 @@ function kRunMark(){
   kRunDates(c).forEach((d,i)=>{ const taken=i>0&&((kDay(k,d)||{}).rep||'');
     document.querySelectorAll(`.slotpick[data-kid="${c.id}"][data-kday="${d}"]`).forEach(b=>{ const box=b.closest('.slotbox'); if(box) box.classList.add(taken?'krunskip':'krun'); }); });
 }
+/* A redraw (a save half a second later, anyone's change over realtime, the hourly sync) swaps every slot button for a new
+   one while the picker is open. The picker follows its slot to the new button; with none in sight it stays where it is.
+   A button no longer on the page measures 0,0, and placing the box by it threw it into the top-left corner on the next
+   letter typed (2026-12-06). True when pickCtx.btn is on the page. */
+function pickRelink(){
+  const c=pickCtx; if(!c) return false; if(document.contains(c.btn)) return true;
+  const sel=c.kind==='kcap'?`.slotpick[data-kcap="${CSS.escape(c.id)}"]`
+    :c.kind==='kiosk'?`.slotpick[data-kid="${CSS.escape(c.id)}"][data-kday="${c.date}"]`
+    :`[data-id="${CSS.escape(c.id)}"] .slotpick[data-b="${c.bi}"][data-s="${c.si}"][data-d="${c.di}"]`;
+  const nb=[...document.querySelectorAll(sel)].find(b=>b.offsetParent!==null); if(!nb) return false;
+  c.btn=nb; nb.classList.add('picking'); return true;
+}
 function placePop(){
   if(!pickCtx) return;
   /* a phone's kiosk picker is a sheet; it rides above the on-screen keyboard (visualViewport), which a plain
@@ -3000,6 +3010,7 @@ function placePop(){
     Object.assign(pop.style,{left:'0px',width:'auto',top:'auto',bottom:kb+'px',maxHeight:Math.round((vv?vv.height:innerHeight)*.64)+'px',transformOrigin:''});
     return;
   }
+  if(!pickRelink()) return;   // its slot is gone from the board for now (a filter, a fold): the box stays put
   pop.style.bottom=''; pop.style.maxHeight='';
   const r=screenRect(pickCtx.btn);
   const kiosk=pickCtx.kind==='kiosk', w=Math.min(Math.max(r.width,kiosk?264:214), innerWidth-16);
