@@ -836,7 +836,15 @@ table.ktbl .namecell.kdim{opacity:.55}
 .kiosk-only{display:none !important}
 body.kioskv.plan .btn.kiosk-only:not([hidden]){display:inline-block !important}
 body.kioskv .ev-only.ev-only{display:none !important}
-.kmh .kcost{display:block;font-family:var(--f-num);font-size:var(--t-cap2);color:var(--ink-2);margin-top:3px;font-variant-numeric:tabular-nums}
+.kmh .kcost{display:block;font-family:var(--f-num);font-size:var(--t-cap2);color:var(--ink-2);margin-top:3px;font-variant-numeric:tabular-nums;min-width:0}
+.kcost .kcost-n{display:block}
+.kcost .kcost-l{display:block;font-family:var(--f-body);font-weight:500;color:var(--ink-3);line-height:1.3;margin-top:1px}
+.kcost .kcost-r{display:flex;flex-direction:column;gap:0;min-width:0}
+.kmv-h .kcost .kcost-r{flex-direction:row;flex-wrap:wrap;column-gap:12px;row-gap:1px}
+.kmv-h .kcost .kcost-r>span{white-space:nowrap}
+.kcard .resline .krates{flex-basis:100%;min-width:0}
+.krate-line{display:flex;flex-wrap:wrap;gap:2px 10px;word-break:normal}
+.krate-line .krate{white-space:nowrap}
 .kmh .kedit{font-size:var(--t-cap2);color:var(--ink-3);margin-left:5px;font-weight:400}
 .kmh .glink:hover .kedit{color:var(--navy)}
 .kmh .glink{display:block;min-height:24px;padding:3px 0}            /* a mall's name is a 24px target, not a 17px line of text */
@@ -877,7 +885,7 @@ table.ktbl .namecell.kcx{text-decoration:line-through;opacity:.55}   /* a cancel
 .kmv-n .gn{font-family:var(--f-disp);font-weight:700;font-size:1.08rem;color:var(--ink)}
 .kmv-n .kedit{font-size:var(--t-cap);color:var(--ink-3);margin-left:6px;font-weight:400}
 .kmv-m{font-size:var(--t-cap);color:var(--ink-2);margin-top:2px}
-.kmv-h .kcost{font-family:var(--f-num);font-size:var(--t-cap);color:var(--ink-2);margin-top:4px;font-variant-numeric:tabular-nums}
+.kmv-h .kcost{display:block;font-family:var(--f-num);font-size:var(--t-cap);color:var(--ink-2);margin-top:4px;font-variant-numeric:tabular-nums;min-width:0}
 .kmv-h .kcapbtn{display:inline-block;margin-top:6px;min-height:38px;font-size:var(--t-foot);padding:6px 10px}
 .kmv-s{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:var(--t-cap);color:var(--ink-2);margin-top:6px}
 .kmv-s b{color:var(--ink)} .kmv-s .o b{color:var(--ok)}
@@ -1940,19 +1948,90 @@ function kStats(k){
   kDates([k]).forEach(d=>{ const v=(kDay(k,d)||{}).rep||''; if(v==='__X__') return; if(v) filled++; else if(kStatus(k)==='Booked'&&!kPast(d)) open++; });
   return {filled,open};
 }
-/* the season's cost spread over its days. Before and during the season: every day in its dates that isn't marked
-   closed (an estimate: mark a day closed and it rises). Once the season is over: the days somebody worked, which is
-   how the mall sheet's $/day was figured (Sierra Vista 2025: $500 over 16 days = $31). */
-const kCostNum=k=>{ if(k.costNum!=null&&k.costNum!==''&&!isNaN(+k.costNum)) return +k.costNum; const m=String(k.cost||'').match(/\d[\d,]*(?:\.\d+)?/); return m?parseFloat(m[0].replace(/,/g,'')):null; };
-function kPerDay(k){
-  const c=kCostNum(k), dates=kDates([k]); if(c==null||!dates.length) return null;
-  const over=dates[dates.length-1]<iso(TODAY);
-  const n=over?kStats(k).filled:dates.filter(d=>((kDay(k,d)||{}).rep||'')!=='__X__').length;
-  return n?{per:c/n,n,est:!over,total:c}:null;
+/* kiosk-rates:start (Alan, 2026-09-27 and 2026-11-17). Public list rates, same arithmetic as
+   rsd-shift-picking lib/mall-charge.js and scripts/lib/kiosk-rates.mjs. Every open day of the run is one
+   shift, staffed or not; "__X__" is closed. Weights: weekday 1, Saturday and Sunday 1.25, peak 1.5 (the last
+   14 days, and Black Friday weekend). Price per point is the season cost over those points; a rate is that
+   times the weight, in cents. No per-person adjustment. Change both copies (the tests hold them together). */
+const K_RATE_W={weekday:1,weekend:1.25,peak:1.5}, K_PEAK_DAYS=14, K_CLOSED='__X__';
+const kRateT=v=>String(v==null?'':v).replace(/\s+/g,' ').trim();
+const kRateAdd= (iso,n)=>new Date(Date.parse(`${iso}T12:00:00Z`)+n*864e5).toISOString().slice(0,10);
+function kPeakWeekend(year){
+  const d=new Date(Date.UTC(year,10,1,12));
+  while(d.getUTCDay()!==4) d.setUTCDate(d.getUTCDate()+1);
+  d.setUTCDate(d.getUTCDate()+21);
+  const thu=d.toISOString().slice(0,10);
+  return [kRateAdd(thu,1),kRateAdd(thu,2),kRateAdd(thu,3)];
 }
+function kRateDays(from,to){
+  const out=[];
+  for(let d=from;d&&d<=to&&out.length<400;){ out.push(d); const n=kRateAdd(d,1); if(!n||n<=d) break; d=n; }
+  return out;
+}
+function kRateWeight(date,run){
+  const bf=kPeakWeekend(Number(String(run.start).slice(0,4)));
+  if(date>=kRateAdd(run.end,-(K_PEAK_DAYS-1))||bf.includes(date)) return {w:K_RATE_W.peak,kind:'peak'};
+  const wd=new Date(`${date}T12:00:00Z`).getUTCDay();
+  if(wd===0||wd===6) return {w:K_RATE_W.weekend,kind:'weekend'};
+  return {w:K_RATE_W.weekday,kind:'weekday'};
+}
+function kRateCost(k){
+  if(k&&k.costNum!=null&&k.costNum!==''&&!isNaN(+k.costNum)) return +k.costNum;
+  const s=kRateT(k&&k.cost);
+  if(/^\$?\s*[\d,]+(?:\.\d+)?$/.test(s)) return parseFloat(s.replace(/[$,]/g,''));
+  return null;
+}
+function kListRates(k){
+  const cost=kRateCost(k);
+  if(cost==null) return {problem:'cost not set'};
+  const start=kRateT(k&&k.startDate), end=kRateT(k&&k.endDate);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||start>end) return {problem:'dates not set',cost};
+  const run={start,end}, shifts=(k&&k.shifts)||{};
+  let open=0, closed=0, points=0;
+  const counts={weekday:0,weekend:0,peak:0};
+  for(const date of kRateDays(start,end)){
+    if(kRateT((shifts[date]||{}).rep)===K_CLOSED){ closed++; continue; }
+    const w=kRateWeight(date,run);
+    open++; points+=w.w; counts[w.kind]++;
+  }
+  if(!points) return {problem:'no open day',cost,days:open+closed,open,closed};
+  const costCents=Math.round(cost*100), pointCents=costCents/points;
+  const rates={weekday:Math.round(K_RATE_W.weekday*pointCents),weekend:Math.round(K_RATE_W.weekend*pointCents),peak:Math.round(K_RATE_W.peak*pointCents)};
+  return {cost,costCents,points,pointCents,days:open+closed,open,closed,counts,rates};
+}
+function kRateMoney(cents){
+  const n=Math.round(cents), sign=n<0?'-':'', a=Math.abs(n);
+  const d=String(Math.floor(a/100)), c=String(a%100).padStart(2,'0');
+  return sign+'$'+d.replace(/\B(?=(\d{3})+(?!\d))/g,',')+'.'+c;
+}
+/* kiosk-rates:end */
+const kCostNum=k=>{ if(k.costNum!=null&&k.costNum!==''&&!isNaN(+k.costNum)) return +k.costNum; const m=String(k.cost||'').match(/\d[\d,]*(?:\.\d+)?/); return m?parseFloat(m[0].replace(/,/g,'')):null; };
 const kMoney=v=>'$'+Math.round(v).toLocaleString('en-US');
-function kCostTxt(k,long){ const c=kCostNum(k); if(c==null) return ''; const p=kPerDay(k);
-  return kMoney(c)+(p?` · ${p.est?'est. ':''}${kMoney(p.per)}/day${long?` over ${p.n} ${p.est?'open':'worked'} day${p.n===1?'':'s'}`:''}`:''); }
+function kRateView(k){
+  const r=kListRates(k);
+  if(r.problem==='cost not set') return {kind:'none'};
+  const season=kMoney(r.cost);
+  if(r.problem) return {kind:'problem',season,problem:r.problem};
+  const parts=[['Weekday',r.rates.weekday],['Weekend',r.rates.weekend],['Peak',r.rates.peak]];
+  return {kind:'rates',season,parts,line:parts.map(([n,c])=>n+' '+kRateMoney(c)).join(' · ')};
+}
+function kRatesHtml(k){
+  const v=kRateView(k), label='<span class="kcost-l">List rates, before freshman caps</span>';
+  if(v.kind==='none') return `<span class="kcost">${label}<span class="kcost-r"><span>cost not set</span></span></span>`;
+  if(v.kind==='problem') return `<span class="kcost"><span class="kcost-n">${esc(v.season)}</span>${label}<span class="kcost-r"><span>${esc(v.problem)}</span></span></span>`;
+  return `<span class="kcost"><span class="kcost-n">${esc(v.season)}</span>${label}<span class="kcost-r">${v.parts.map(([n,c])=>`<span>${esc(n+' '+kRateMoney(c))}</span>`).join('')}</span></span>`;
+}
+function kRateDd(k){
+  const v=kRateView(k);
+  if(v.kind!=='rates') return esc(v.kind==='problem'?v.problem:'cost not set');
+  return v.parts.map(([n,c])=>`<span class="krate">${esc(n+' '+kRateMoney(c))}</span>`).join('');
+}
+function kCostTxt(k){
+  const v=kRateView(k);
+  if(v.kind==='none') return 'cost not set';
+  if(v.kind==='problem') return `${v.season} · list rates before freshman caps: ${v.problem}`;
+  return `${v.season} · list rates before freshman caps: ${v.line}`;
+}
 const blackFriday=Y=>{ const d=new Date(Y,10,1); while(d.getDay()!==4) d.setDate(d.getDate()+1); return addDays(d,22); };
 function kDefaultRange(Y){
   const mode=a=>{ const c={}; a.filter(Boolean).forEach(x=>c[x]=(c[x]||0)+1); return Object.keys(c).sort((x,y)=>c[y]-c[x])[0]||''; };
@@ -1964,13 +2043,12 @@ const kErr=err=>err&&err.code==='read_only'?'Read-only preview — this copy isn
 const kNames=v=>kReps(v).map(n=>`<span class="kn">${esc(n)}</span>`).join('<span class="ksp"> / </span>');
 const kDow=d=>fromISO(d).toLocaleDateString('en-US',{weekday:'short'});
 function kHead(k,P){
-  const s=kStats(k), st=kStatus(k), sk=KSKEY[st], pd=kPerDay(k);
+  const s=kStats(k), st=kStatus(k), sk=KSKEY[st];
   const flags=(st==='Booked'?(s.open?`<span class="st st-open mini">${s.open} open</span>`:''):`<span class="bk p-${sk}">${esc(st)}</span>`);
   const cap=P?`<button class="slotpick kcapbtn${k.captain?'':' none'}" data-kcap="${esc(k.id)}" aria-haspopup="listbox" title="Pick the captain">${k.captain?'Captain '+esc(k.captain):'+ Assign a captain'}</button>`
     :(k.captain?`<span class="kcap">Captain <span class="kn">${esc(k.captain)}</span></span>`:'');
-  const cost=P?kCostTxt(k):(pd?`${pd.est?'est. ':''}${kMoney(pd.per)}/day`:'');
   return `<th class="kmh k-${sk}" scope="col"><button class="glink" data-kgo="${esc(k.id)}" title="${P?'Rename it, or set its cost, dates and notes':esc(k.name)+': captain, cost, dates'}"><span class="gn">${esc(k.name)}${P?'<span class="kedit" aria-hidden="true">&#9998;</span>':''}</span></button>`+
-    (flags?`<span class="gsub">${flags}</span>`:'')+cap+(cost?`<span class="kcost">${esc(cost)}</span>`:'')+`</th>`;
+    (flags?`<span class="gsub">${flags}</span>`:'')+cap+kRatesHtml(k)+`</th>`;
 }
 /* the phone's version (Alan, 2026-10-14: "I need to be able to see it by mall not by date"): one mall at a time,
    picked from a row of buttons, its days down the page like one column of the table. The mall picked is
@@ -1990,7 +2068,7 @@ function kMallTop(list,P,td){
     :st==='Prospective'?'<span>Not signed yet: an empty day here isn\'t an open shift</span>':'<span>Cancelled: nobody works it</span>';
   return `<div class="kmv-top"><div class="kmp-row" role="group" aria-label="Malls">${pills}</div>
     <div class="kmv-h ks-${sk}"><div class="kmv-n"><button class="glink" data-kgo="${esc(k.id)}" title="${P?'Rename it, or set its cost, dates and notes':'Captain, cost, dates'}"><span class="gn">${esc(k.name)}${P?'<span class="kedit" aria-hidden="true">&#9998;</span>':''}</span></button><span class="bk p-${sk}">${esc(st)}</span></div>
-    <div class="kmv-m">${k.cityState?esc(k.cityState)+' · ':''}${range}</div>${cap}${kCostTxt(k)?`<div class="kcost">${esc(kCostTxt(k,true))}</div>`:''}<div class="kmv-s">${stats}</div></div></div>`;
+    <div class="kmv-m">${k.cityState?esc(k.cityState)+' · ':''}${range}</div>${cap}${kRatesHtml(k)}<div class="kmv-s">${stats}</div></div></div>`;
 }
 function kMallDays(list,shown,P,td,running){
   const k=kMallPick(list); if(!k) return '';
@@ -2017,6 +2095,12 @@ function kCell(k,d,P){
   const cls=v==='__X__'?'xd':(v?'filled':'open-slot'+(st==='Booked'?'':' kprosp'));
   return `<div class="slotbox ${cls}${hit?' khit':''}"><button class="slotpick" data-kid="${esc(k.id)}" data-kday="${d}" aria-haspopup="listbox" aria-label="${esc(k.name)} ${kDow(d)} ${fdate(d)} — ${esc(txt)}">${esc(txt)}</button>${note}${cv}</div>`;
 }
+function kRateChips(k){
+  const v=kRateView(k);
+  if(v.kind==='none') return `<span class="res krates"><b>List rates, before freshman caps</b> cost not set</span>`;
+  const what=v.kind==='rates'?v.parts.map(([n,c])=>`<span class="res">${esc(n+' '+kRateMoney(c))}</span>`).join(''):`<span class="res">${esc(v.problem)}</span>`;
+  return `<span class="res"><b>Cost</b> ${esc(v.season)}</span><span class="res krates"><b>List rates, before freshman caps</b></span>${what}`;
+}
 function kCard(k,P){
   const s=kStats(k), st=kStatus(k), sk=KSKEY[st], isOpen=kOpen.has(k.id), ly=k.lastYear;
   const range=k.startDate&&k.endDate?`${kDow(k.startDate)} ${fdate(k.startDate)} – ${kDow(k.endDate)} ${fdate(k.endDate)}`:'dates TBD';
@@ -2027,7 +2111,7 @@ function kCard(k,P){
     <span class="ev-main">
      <span class="ev-name">${esc(k.name)}</span>
      <span class="ev-meta"><span class="mono">${range}</span>${k.cityState?`<span class="sep">&bull;</span><span>${esc(k.cityState)}</span>`:''}${k.captain?`<span class="sep">&bull;</span><span>Captain ${esc(k.captain)}</span>`:''}</span>
-     <span class="resline">${kCostTxt(k)?`<span class="res"><b>Cost</b> ${esc(kCostTxt(k,true))}</span>`:''}<span class="res"><b>Filled</b> ${s.filled} day${s.filled===1?'':'s'}</span>${lyTxt?`<span class="res"><b>${esc(ly.year||'Last yr')}</b> <i>${lyTxt}</i></span>`:''}</span>
+     <span class="resline">${kRateChips(k)}<span class="res"><b>Filled</b> ${s.filled} day${s.filled===1?'':'s'}</span>${lyTxt?`<span class="res"><b>${esc(ly.year||'Last yr')}</b> <i>${lyTxt}</i></span>`:''}</span>
     </span>
     <span class="ev-right"><span class="bk p-${sk}">${esc(st)}</span>${st==='Booked'&&s.open?`<span class="st st-open">Open <b>${s.open}</b></span>`:''}</span>
     <svg class="caret" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6l4 4 4-4"/></svg>
@@ -2036,16 +2120,17 @@ function kCard(k,P){
   </article>`;
 }
 function kBody(k,P){
-  const st=kStatus(k);
+  const st=kStatus(k), v=kRateView(k);
   const d=(label,v,mono)=>`<div class="dl"><dt>${label}</dt><dd class="${mono?'mono':''}${v?'':' empty'}">${v?esc(v):'not set yet'}</dd></div>`;
-  const pd=kPerDay(k), perTxt=pd?`${kMoney(pd.per)} over ${pd.n} ${pd.est?'open':'worked'} day${pd.n===1?'':'s'}`:'';
-  if(!P) return `<div class="detail">${d('Status',st)}${d('Captain',k.captain)}${d('City, state',k.cityState)}${d('Cost for the season',kCostNum(k)!=null?kMoney(kCostNum(k)):k.cost,true)}${d(pd&&!pd.est?'Cost per day':'Est. cost per day',perTxt,true)}${d('First day',k.startDate?fdate(k.startDate):'',true)}${d('Last day',k.endDate?fdate(k.endDate):'',true)}`+
+  const seasonShown=v.kind==='none'?(k.cost||''):v.season;
+  const rateRow=`<div class="dl wide"><dt>List rates, before freshman caps</dt><dd class="mono krate-line">${kRateDd(k)}</dd></div>`;
+  if(!P) return `<div class="detail">${d('Status',st)}${d('Captain',k.captain)}${d('City, state',k.cityState)}${d('Cost for the season',seasonShown,true)}${rateRow}${d('First day',k.startDate?fdate(k.startDate):'',true)}${d('Last day',k.endDate?fdate(k.endDate):'',true)}`+
     `${k.notes?`<div class="dl wide"><dt>Notes</dt><dd class="notes">${esc(k.notes)}</dd></div>`:''}</div>`;
   const f=(label,key,ph,type)=>`<div class="dl"><dt>${label}</dt><dd><input class="fld" type="${type||'text'}" data-kf="${key}" value="${esc(k[key]==null?'':k[key])}" placeholder="${esc(ph||'')}" aria-label="${esc(label)}"></dd></div>`;
   return `<div class="tagrow"><label class="tagfield"><span>Status</span><select data-kf="status" aria-label="Status">${KSTATUS.map(s=>`<option${s===st?' selected':''}>${s}</option>`).join('')}</select></label></div>
-   <div class="detail">${f('Mall name','name')}<div class="dl"><dt>Captain</dt><dd><button class="slotpick kcapbtn wide${k.captain?'':' none'}" data-kcap="${esc(k.id)}" aria-haspopup="listbox">${k.captain?esc(k.captain):'+ Assign a captain'}</button></dd></div>${f('Cost for the season','cost','$7,300')}<div class="dl"><dt>${pd&&!pd.est?'Cost per day':'Est. cost per day'}</dt><dd class="mono${perTxt?'':' empty'}">${perTxt?esc(perTxt):'set the cost first'}</dd></div>${f('First day','startDate','','date')}${f('Last day','endDate','','date')}${f('City, state','cityState','Chandler, AZ')}${f('Column','order','1 = first','number')}
+   <div class="detail">${f('Mall name','name')}<div class="dl"><dt>Captain</dt><dd><button class="slotpick kcapbtn wide${k.captain?'':' none'}" data-kcap="${esc(k.id)}" aria-haspopup="listbox">${k.captain?esc(k.captain):'+ Assign a captain'}</button></dd></div>${f('Cost for the season','cost','$7,300')}${rateRow}${f('First day','startDate','','date')}${f('Last day','endDate','','date')}${f('City, state','cityState','Chandler, AZ')}${f('Column','order','1 = first','number')}
     <div class="dl wide"><dt>Notes</dt><dd><textarea class="fld" data-kf="notes" rows="3" placeholder="Kiosk location, lease terms, what the captain needs to know">${esc(k.notes||'')}</textarea></dd></div></div>
-   <p class="legend">Shifts are set in the schedule above: click a day. Two names on a day is a split. The cost per day is the season's cost over the days the kiosk is open; mark a day closed and it goes up.</p>
+   <p class="legend">Shifts are set in the schedule above: click a day. Two names on a day is a split. List rates, before freshman caps, spread the season's cost over every open day: a weekday is 1, Saturday and Sunday are 1.25, and a peak day is 1.5 (the last 14 days, and Black Friday weekend). A closed day is left out, so marking one closed raises the rates.</p>
    <div class="lifecycle"><div class="lifecycle-btns">${isArmed('kiosk:'+k.id)
       ?`<button class="danger arm" data-kdel="2">Tap again to remove ${esc(k.name)} and every shift on it</button><button class="linkbtn" data-kdelno="1">keep it</button>`
       :`<button class="danger" data-kdel="1">Remove ${esc(k.name)} from ${esc(k.year)}</button>`}</div></div>`;
@@ -2116,7 +2201,7 @@ function renderKiosks(){
     return `<tr class="${cls}"><th class="gname kday" scope="row">${kDow(d)}<span>${fdate(d)}</span>${d===td?'<i>today</i>':''}</th>`+
       list.map(k=>kIn(k,d)?`<td class="gcell">${kCell(k,d,P)}</td>`:`<td class="gcell na"></td>`).join('')+`</tr>`; }).join('');
   board.innerHTML=`<section class="band kiosk">${head(sub,cov)}
-    <p class="legend">Who's working each mall's kiosk, day by day. Two names on a day share it (a split day).${notIn.length?` Prospective: ${esc(notIn.join(', '))}.`:''}${P?' Click a day to put someone on it, split it, or mark the mall closed.':''}</p>
+    <p class="legend">Who's working each mall's kiosk, day by day. Two names on a day share it (a split day). List rates, before freshman caps, are the season's cost over every open day: weekday, weekend (Saturday and Sunday) and peak (the last 14 days, and Black Friday weekend).${notIn.length?` Prospective: ${esc(notIn.join(', '))}.`:''}${P?' Click a day to put someone on it, split it, or mark the mall closed.':''}</p>
     ${kMallTop(list,P,td)}${chips}${mine}${fold}
     <div class="gridwrap gridwrap-w kgrid"><table class="wgrid ktbl" style="--kn:${list.length}"><caption class="ksr">Kiosk schedule ${Y}: who works each mall's kiosk each day</caption><thead>${thead}</thead><tbody>${rows}</tbody></table></div>
     ${kMallDays(list,shown,P,td,running)}

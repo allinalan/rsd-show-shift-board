@@ -37,7 +37,8 @@
                                                          until scripts/board-research.mjs apply has left its mark in
                                                          out/research/done/ for that meeting, or the window ends)
     board changelog [--limit 50]
-    board kiosks [--year 2026] [--json]                 (the Kiosk Schedule: each mall's status, captain and days staffed)
+    board kiosks [--year 2026] [--json]                 (the Kiosk Schedule: each mall's status, captain, days staffed
+                                                         and list rates before freshman caps)
     board kiosks seed                                   (add seed/kiosks.json malls the board doesn't have; never touches one it has)
     board seed [--force]                                (load seed/*.json into an empty database)
     board export [dir]                                  (dump every table to JSON — a backup)
@@ -51,6 +52,7 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { fileURLToPath } from 'url';
+import { listRates } from './lib/kiosk-rates.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(__dirname, '..');
@@ -442,15 +444,20 @@ const commands = {
     const brief = k => { const days = Object.entries(k.shifts || {}).filter(([d]) => d >= (k.startDate || '') && d <= (k.endDate || ''));
       const staffed = days.filter(([, s]) => s && s.rep && s.rep !== '__X__');
       let open = 0; if (k.status === 'Booked' && k.startDate && k.endDate) for (let d = fromISO(k.startDate); iso(d) <= k.endDate; d = addDays(d, 1)) { const s = (k.shifts || {})[iso(d)]; if (iso(d) >= t && !(s && s.rep)) open++; }
-      // the page's cost per day: the season's cost over its days not marked closed; once the season is over, over the days worked
+      // perDay is the older flat figure: the season's cost over its days not marked closed, and once the season is
+      // over, over the days worked. The page shows `rates` instead (list rates before freshman caps).
       const cm = k.costNum != null && k.costNum !== '' ? +k.costNum : (String(k.cost || '').match(/\d[\d,]*(?:\.\d+)?/) || [])[0];
       const cost = cm == null ? null : +String(cm).replace(/,/g, '');
       let season = 0, closed = 0; if (k.startDate && k.endDate) for (let d = fromISO(k.startDate); iso(d) <= k.endDate; d = addDays(d, 1)) { season++; if (((k.shifts || {})[iso(d)] || {}).rep === '__X__') closed++; }
       const over = !!k.endDate && k.endDate < t, perDays = over ? staffed.length : season - closed;
+      const rated = listRates(k);
+      const rates = rated.rates ? { weekday: rated.rates.weekday / 100, weekend: rated.rates.weekend / 100, peak: rated.rates.peak / 100 } : null;
       return { id: k.id, name: k.name, year: +k.year, status: k.status || 'Prospective', captain: k.captain || '', start: k.startDate || '', end: k.endDate || '', staffed: staffed.length, open,
         cost, perDay: cost != null && perDays ? Math.round(cost / perDays * 100) / 100 : null, perDays,
+        rates, ratesWhy: rated.problem || null,
         reps: [...new Set(staffed.flatMap(([, s]) => s.rep.split(' / ').map(x => x.trim())))] }; };
-    out(json ? ks.map(brief) : ks.map(brief).map(b => `${b.id}  ${b.status}${b.captain ? ' · captain ' + b.captain : ''} · ${b.start}..${b.end} · ${b.staffed} staffed, ${b.open} open${b.cost != null ? ` · $${b.cost}${b.perDay != null ? ` ($${Math.round(b.perDay)}/day over ${b.perDays})` : ''}` : ''}`).join('\n') || 'no malls');
+    const rateBit = b => b.rates ? ` · list rates before freshman caps weekday $${b.rates.weekday.toFixed(2)} / weekend $${b.rates.weekend.toFixed(2)} / peak $${b.rates.peak.toFixed(2)}` : (b.ratesWhy ? ` · ${b.ratesWhy}` : '');
+    out(json ? ks.map(brief) : ks.map(brief).map(b => `${b.id}  ${b.status}${b.captain ? ' · captain ' + b.captain : ''} · ${b.start}..${b.end} · ${b.staffed} staffed, ${b.open} open${b.cost != null ? ` · $${b.cost}` : ''}${rateBit(b)}`).join('\n') || 'no malls');
   },
   async export() {
     const dir = pos[0] || path.join(REPO, 'backups', new Date().toISOString().slice(0, 10)); fs.mkdirSync(dir, { recursive: true });
