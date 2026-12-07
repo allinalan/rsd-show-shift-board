@@ -2239,7 +2239,7 @@ async function setKioskDay(id,date,rep,notWorked){
     const shifts=Object.assign({},base), prev=base[date]||{};
     /* "didn't work" / "worked it after all" is about the person the picker showed: a day someone moved since (ALMA Stats'
        cover, another screen) is never written back over them */
-    if(typeof notWorked==='boolean'&&(prev.rep||'')!==rep){ toastErr(`That day is ${kReps(prev.rep||'').join(' / ')||'open'} now: nothing was changed.`); build(); return false; }
+    if(typeof notWorked==='boolean'&&(prev.rep||'')!==rep){ toastErr(`That day is ${prev.rep==='__X__'?'closed':kReps(prev.rep||'').join(' / ')||'open'} now: nothing was changed.`); build(); return false; }
     if(!rep) delete shifts[date];
     else shifts[date]=kDayNext(prev,rep,notWorked);
     await db.doc('kiosks/'+id).update({shifts});
