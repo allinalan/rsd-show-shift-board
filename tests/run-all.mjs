@@ -2518,6 +2518,8 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(/pickCtx=\{kind:'kiosk',[^}]*past:btn\.dataset\.kday<=iso\(TODAY\),nw:!!kd\.notWorked/.test(html)
       && /if\(v==='__NOTWORKED__'\|\|v==='__WORKED__'\)\{ if\(kReps\(c\.rep\)\.length!==1\) return; await savingSlot\(c\.btn,setKioskDay\(c\.id,c\.date,c\.rep,v==='__NOTWORKED__'\)\); return; \}/.test(html),
       'kiosk: a tap on either saves only that day, with the same person');
+    ok(/if\(typeof notWorked==='boolean'&&\(prev\.rep\|\|''\)!==rep\)\{ toastErr\(`That day is \$\{kReps\(prev\.rep\|\|''\)\.join\(' \/ '\)\|\|'open'\} now: nothing was changed\.`\); build\(\); return false; \}/.test(html),
+      'kiosk: the mark is refused when the fresh day is no longer that person (ALMA or another screen moved it), never written over them');
   });
 
   await section('stage 3 board fields: didn\'t work, MF, column C (Alan 2026-10-27, all defaults)', async () => {
