@@ -56,6 +56,17 @@ const server = http.createServer((req, res) => {
       if (now.rep !== (a.p_seen.rep || '') || JSON.stringify(now.ft) !== JSON.stringify(a.p_seen.ft || [])) return send(200, { ok: false, why: 'changed', now });
       sh.slots[a.p_day] = { ...cur, rep: a.p_value.rep || '', ft: a.p_value.ft || [] }; return send(200, { ok: true, slot: sh.slots[a.p_day] });
     }
+    if (p === 'rpc/set_kiosk_day') {            // what supabase/kiosk-day.sql set_kiosk_day does: one day, only if it is still p_seen
+      const a = JSON.parse(body); actors.add(a.p_actor); const k = T('kiosks').get(a.p_kiosk);
+      const cur = k && k.shifts && k.shifts[a.p_date];
+      if (!cur) return send(200, { ok: false, why: 'gone' });
+      const keys = o => JSON.stringify(Object.keys(o).sort().map(x => [x, o[x]]));
+      if (keys(cur) !== keys(a.p_seen || {})) return send(200, { ok: false, why: 'changed', now: cur });
+      const nv = { ...cur, rep: a.p_value.rep };
+      if ('note' in a.p_value) { if (a.p_value.note) nv.note = a.p_value.note; else delete nv.note; }
+      if ('notWorked' in a.p_value) { if (a.p_value.notWorked) nv.notWorked = true; else delete nv.notWorked; } else if (cur.rep !== nv.rep) delete nv.notWorked;
+      k.shifts[a.p_date] = nv; return send(200, { ok: true, day: nv });
+    }
     if (p === 'rpc/merge_doc' && failMerge && JSON.parse(body).doc_id === failMerge) return send(500, { message: 'test: this write fails' });
     if (p === 'rpc/merge_doc') { const { tbl, doc_id, patch, actor } = JSON.parse(body); actors.add(actor); const cur = T(tbl).get(doc_id) || {}; const next = { ...cur, ...patch }; T(tbl).set(doc_id, next); return send(200, next); }
     const eq = u.searchParams.get('id'); const id = eq && eq.startsWith('eq.') ? decodeURIComponent(eq.slice(3)) : null;
@@ -2355,6 +2366,29 @@ def post(route, text, mention=None, fallback=True, **k):
         'setSlot: a row or show that is not there is "gone", never a throw');
     } finally {
       T('events').delete('ss-1');
+      if (keep.url === undefined) delete process.env.BOARD_SUPABASE_URL; else process.env.BOARD_SUPABASE_URL = keep.url;
+      if (keep.key === undefined) delete process.env.BOARD_SERVICE_KEY; else process.env.BOARD_SERVICE_KEY = keep.key;
+    }
+  });
+
+  await section('board-api setKioskDay: one Kiosk tab day through set_kiosk_day (ALMA Stats, 2026-12-06)', async () => {
+    const keep = { url: process.env.BOARD_SUPABASE_URL, key: process.env.BOARD_SERVICE_KEY };
+    process.env.BOARD_SUPABASE_URL = base; process.env.BOARD_SERVICE_KEY = 'test';
+    try {
+      const { boardApi } = await import((await import('url')).pathToFileURL(path.join(REPO, 'scripts', 'lib', 'board-api.mjs')).href);
+      T('kiosks').set('2026-kd', { name: 'Kiosk test', shifts: { '2026-11-30': { rep: 'Joaquin' }, '2026-12-01': { rep: 'Kendall / Matt', note: 'Matt leaves at 3' } } });
+      const api = boardApi({ actor: 'service:alma-stats' });
+      const day = d => T('kiosks').get('2026-kd').shifts[d];
+      let r = await api.setKioskDay('2026-kd', '2026-11-30', { rep: 'Joaquin' }, { rep: 'Joaquin', notWorked: true });
+      ok(r.ok && day('2026-11-30').notWorked === true && day('2026-11-30').rep === 'Joaquin' && actors.has('service:alma-stats'),
+        'setKioskDay: the day still holds what was read, so it is marked; the actor reaches the changelog');
+      r = await api.setKioskDay('2026-kd', '2026-12-01', { rep: 'Kendall / Matt' }, { rep: 'Matt' });
+      ok(!r.ok && r.why === 'changed' && r.now.note === 'Matt leaves at 3' && day('2026-12-01').rep === 'Kendall / Matt',
+        'setKioskDay: a day that is not exactly what was read (its note) is not touched, and the answer says what it holds');
+      ok((await api.setKioskDay('2026-kd', '2026-12-09', {}, { rep: 'x' })).why === 'gone' && (await api.setKioskDay('nope', '2026-11-30', {}, { rep: 'x' })).why === 'gone',
+        'setKioskDay: a mall or day that is not there is "gone", never a throw');
+    } finally {
+      T('kiosks').delete('2026-kd');
       if (keep.url === undefined) delete process.env.BOARD_SUPABASE_URL; else process.env.BOARD_SUPABASE_URL = keep.url;
       if (keep.key === undefined) delete process.env.BOARD_SERVICE_KEY; else process.env.BOARD_SERVICE_KEY = keep.key;
     }
