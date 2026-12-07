@@ -56,6 +56,17 @@ const server = http.createServer((req, res) => {
       if (now.rep !== (a.p_seen.rep || '') || JSON.stringify(now.ft) !== JSON.stringify(a.p_seen.ft || [])) return send(200, { ok: false, why: 'changed', now });
       sh.slots[a.p_day] = { ...cur, rep: a.p_value.rep || '', ft: a.p_value.ft || [] }; return send(200, { ok: true, slot: sh.slots[a.p_day] });
     }
+    if (p === 'rpc/set_kiosk_day') {            // what supabase/kiosk-day.sql set_kiosk_day does: one day, only if it is still p_seen
+      const a = JSON.parse(body); actors.add(a.p_actor); const k = T('kiosks').get(a.p_kiosk);
+      const cur = k && k.shifts && k.shifts[a.p_date];
+      if (!cur) return send(200, { ok: false, why: 'gone' });
+      const keys = o => JSON.stringify(Object.keys(o).sort().map(x => [x, o[x]]));
+      if (keys(cur) !== keys(a.p_seen || {})) return send(200, { ok: false, why: 'changed', now: cur });
+      const nv = { ...cur, rep: a.p_value.rep };
+      if ('note' in a.p_value) { if (a.p_value.note) nv.note = a.p_value.note; else delete nv.note; }
+      if ('notWorked' in a.p_value) { if (a.p_value.notWorked) nv.notWorked = true; else delete nv.notWorked; } else if (cur.rep !== nv.rep) delete nv.notWorked;
+      k.shifts[a.p_date] = nv; return send(200, { ok: true, day: nv });
+    }
     if (p === 'rpc/merge_doc' && failMerge && JSON.parse(body).doc_id === failMerge) return send(500, { message: 'test: this write fails' });
     if (p === 'rpc/merge_doc') { const { tbl, doc_id, patch, actor } = JSON.parse(body); actors.add(actor); const cur = T(tbl).get(doc_id) || {}; const next = { ...cur, ...patch }; T(tbl).set(doc_id, next); return send(200, next); }
     const eq = u.searchParams.get('id'); const id = eq && eq.startsWith('eq.') ? decodeURIComponent(eq.slice(3)) : null;
@@ -2360,6 +2371,29 @@ def post(route, text, mention=None, fallback=True, **k):
     }
   });
 
+  await section('board-api setKioskDay: one Kiosk tab day through set_kiosk_day (ALMA Stats, 2026-12-06)', async () => {
+    const keep = { url: process.env.BOARD_SUPABASE_URL, key: process.env.BOARD_SERVICE_KEY };
+    process.env.BOARD_SUPABASE_URL = base; process.env.BOARD_SERVICE_KEY = 'test';
+    try {
+      const { boardApi } = await import((await import('url')).pathToFileURL(path.join(REPO, 'scripts', 'lib', 'board-api.mjs')).href);
+      T('kiosks').set('2026-kd', { name: 'Kiosk test', shifts: { '2026-11-30': { rep: 'Joaquin' }, '2026-12-01': { rep: 'Kendall / Matt', note: 'Matt leaves at 3' } } });
+      const api = boardApi({ actor: 'service:alma-stats' });
+      const day = d => T('kiosks').get('2026-kd').shifts[d];
+      let r = await api.setKioskDay('2026-kd', '2026-11-30', { rep: 'Joaquin' }, { rep: 'Joaquin', notWorked: true });
+      ok(r.ok && day('2026-11-30').notWorked === true && day('2026-11-30').rep === 'Joaquin' && actors.has('service:alma-stats'),
+        'setKioskDay: the day still holds what was read, so it is marked; the actor reaches the changelog');
+      r = await api.setKioskDay('2026-kd', '2026-12-01', { rep: 'Kendall / Matt' }, { rep: 'Matt' });
+      ok(!r.ok && r.why === 'changed' && r.now.note === 'Matt leaves at 3' && day('2026-12-01').rep === 'Kendall / Matt',
+        'setKioskDay: a day that is not exactly what was read (its note) is not touched, and the answer says what it holds');
+      ok((await api.setKioskDay('2026-kd', '2026-12-09', {}, { rep: 'x' })).why === 'gone' && (await api.setKioskDay('nope', '2026-11-30', {}, { rep: 'x' })).why === 'gone',
+        'setKioskDay: a mall or day that is not there is "gone", never a throw');
+    } finally {
+      T('kiosks').delete('2026-kd');
+      if (keep.url === undefined) delete process.env.BOARD_SUPABASE_URL; else process.env.BOARD_SUPABASE_URL = keep.url;
+      if (keep.key === undefined) delete process.env.BOARD_SERVICE_KEY; else process.env.BOARD_SERVICE_KEY = keep.key;
+    }
+  });
+
   await section('index.html: safe saves, two coordinators at once (set_slot / set_booths, stage 3)', async () => {
     // The page's safe-save block, run by itself against a stand-in for the two database functions. The stand-in does
     // what supabase/schema.sql does (checked live in a rolled-back transaction on 2026-10-27); `between` lets a test
@@ -2458,6 +2492,34 @@ def post(route, text, mention=None, fallback=True, **k):
       ok(new RegExp(`revoke all on function ${fn}\\(`).test(sql) && new RegExp(`revoke execute on function ${fn}\\([^)]*\\) from anon;`).test(sql) && new RegExp(`grant execute on function ${fn}\\([^)]*\\) to authenticated, service_role;`).test(sql), `${fn}: not callable by anon`);
     }
     ok(/x \?\| array\['booths', 'contact', 'phone', 'email'\]/.test(sql), 'set_booths never takes a promoter contact or a second booths into events');
+  });
+
+  await section('kiosk days: didn\'t work on the Kiosk tab (ALMA Stats marks it, 2026-12-06)', async () => {
+    const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
+    const line = re => (html.match(re) || [''])[0];
+    const K = new Function(line(/const kSame=[^\n]*/) + '\n' + line(/const kDayNext=[^\n]*/) + '\nreturn { kSame, kDayNext };')();
+    ok(JSON.stringify(K.kDayNext({ rep: 'Joaquin', note: 'n', notWorked: true }, 'Joaquin')) === '{"rep":"Joaquin","note":"n","notWorked":true}',
+      'kiosk: picking the same person again keeps the day\'s note and its "didn\'t work" mark');
+    ok(JSON.stringify(K.kDayNext({ rep: 'Joaquin', note: 'n', notWorked: true }, 'Zach')) === '{"rep":"Zach"}', 'kiosk: another person starts clean');
+    ok(JSON.stringify(K.kDayNext({ rep: 'Joaquin' }, 'Joaquin', true)) === '{"rep":"Joaquin","notWorked":true}'
+      && JSON.stringify(K.kDayNext({ rep: 'Joaquin', notWorked: true }, 'Joaquin', false)) === '{"rep":"Joaquin"}',
+      'kiosk: "didn\'t work" and "worked it after all" set and clear the mark');
+    ok(JSON.stringify(K.kDayNext({ rep: 'A / B', notWorked: true }, 'A / B')) === '{"rep":"A / B"}' && JSON.stringify(K.kDayNext({ rep: '__X__' }, '__X__', true)) === '{"rep":"__X__"}',
+      'kiosk: the mark is one person\'s, never a split or a closed day (as set_kiosk_day)');
+    ok(!K.kSame({ rep: 'A' }, { rep: 'A', notWorked: true }) && K.kSame({ rep: 'A', notWorked: true }, { rep: 'A', notWorked: true }),
+      'kiosk: a day read back is the same only with the same mark');
+    ok(/async function setKioskDay\(id,date,rep,notWorked\)/.test(html) && /shifts\[date\]=kDayNext\(prev,rep,notWorked\)/.test(html)
+      && /const next=kDayNext\(prev,rep\)/.test(html), 'kiosk: a day and a run of days are written through kDayNext');
+    ok((html.match(/const nwt=day\.notWorked&&v&&v!=='__X__'&&!\/\\\/\/\.test\(v\)\?'<span class="nwtag">didn\\'t work<\/span>':''/g) || []).length === 2,
+      'kiosk: the month view and the day cell draw the "didn\'t work" tag');
+    ok(/if\(c\.past&&reps\.length===1\) u\+=c\.nw\?`<button class="pickrow util" data-v="__WORKED__"/.test(html)
+      && /data-v="__NOTWORKED__" role="option">\$\{esc\(reps\[0\]\)\} didn't work this day/.test(html),
+      'kiosk: the picker offers "didn\'t work this day" / "worked it after all" on a past day with one person');
+    ok(/pickCtx=\{kind:'kiosk',[^}]*past:btn\.dataset\.kday<=iso\(TODAY\),nw:!!kd\.notWorked/.test(html)
+      && /if\(v==='__NOTWORKED__'\|\|v==='__WORKED__'\)\{ if\(kReps\(c\.rep\)\.length!==1\) return; await savingSlot\(c\.btn,setKioskDay\(c\.id,c\.date,c\.rep,v==='__NOTWORKED__'\)\); return; \}/.test(html),
+      'kiosk: a tap on either saves only that day, with the same person');
+    ok(/if\(typeof notWorked==='boolean'&&\(prev\.rep\|\|''\)!==rep\)\{ toastErr\(`That day is \$\{prev\.rep==='__X__'\?'closed':kReps\(prev\.rep\|\|''\)\.join\(' \/ '\)\|\|'open'\} now: nothing was changed\.`\); build\(\); return false; \}/.test(html),
+      'kiosk: the mark is refused when the fresh day is no longer that person (ALMA or another screen moved it), never written over them');
   });
 
   await section('stage 3 board fields: didn\'t work, MF, column C (Alan 2026-10-27, all defaults)', async () => {
@@ -2828,6 +2890,11 @@ def post(route, text, mention=None, fallback=True, **k):
   await section('charge requests: a private table SUNNY files and the mini applies (2026-12-05)', async () => {
     const { chargeRequestTests } = await import(path.join(REPO, 'tests/charge-requests.mjs'));
     await chargeRequestTests({ ok, REPO });
+  });
+
+  await section('kiosk day: one Kiosk tab day, written only if it still holds what was read (set_kiosk_day, 2026-12-06)', async () => {
+    const { kioskDayTests } = await import(path.join(REPO, 'tests/kiosk-day.mjs'));
+    await kioskDayTests({ ok, REPO });
   });
 
   await section('no env', async () => {

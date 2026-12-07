@@ -427,7 +427,9 @@ list rates before freshman caps. A mall with no season cost says "cost not set".
 copy the tests hold to the page. `board kiosks` still also reports the older flat figure (`perDay`: before the season
 is over, cost over the days not closed; once it is over, over the days worked, Sierra Vista 2025: $500 / 16 = $31.25). One shift
 per day: `rep` is a roster name, two joined by " / " for a split day, or `__X__` for no shift (the mall is closed; `note`
-says why, e.g. Christmas). Open = a Booked mall's upcoming day with no rep; a Prospective mall has none. The page writes a
+says why, e.g. Christmas). `notWorked: true` marks a day one person was on and didn't work (2026-12-06: ALMA Stats sets it
+when the rep says so; the page draws "didn't work" and offers "<name> didn't work this day" / "worked it after all" on a
+past day with one person; picking the same person keeps it, another person clears it; never on a split or closed day). Open = a Booked mall's upcoming day with no rep; a Prospective mall has none. The page writes a
 day by re-reading the row and sending the whole `shifts` map through `merge_doc` (shallow), so a concurrent edit to
 another day survives. Its own table on purpose: nothing that reads `events` may ever see a mall. `coverage` — reps' shift
 coverage requests (2026-10-22): `requester` and `cover` (board spellings), `slots[]` (`{kind: show, event, booth, shift, day, date}`
@@ -528,7 +530,13 @@ editors only). Editors read and ask, at most 3 open each; only the service key m
   coverage agent since 2026-10-27, and ALMA Stats since 2026-11-18 (actor `service:alma-stats`, ALMA's write gate #20: a rep's
   own tapped "What happened?" for a day they didn't work marks their place "didn't work" (set-up, cancelled, no shift; every
   filled place that day only when Vector shows nobody sold there) or moves it to the rep who covered; no approval, Alan gets
-  the week's changes on Fridays in #rsd-stats; source allinalan/alma `src/pocket/shiftboard.js`). The Sheet sync, the research and roll-forward still write whole shows through
+  the week's changes on Fridays in #rsd-stats; source allinalan/alma `src/pocket/shiftboard.js`). **A mall day** (2026-12-06,
+plan 3 of the mall kiosk stats build, Alan's defaults) goes through `set_kiosk_day` (`supabase/kiosk-day.sql`, also in
+schema.sql; `setKioskDay` in board-api): one day of one `kiosks` row, written only if that day is still exactly what was
+read (rep, note, notWorked), never the whole `shifts` map. ALMA Stats uses it for a rep's own mall day: alone on it,
+marked `notWorked`; on a split, their name taken off with a note saying who didn't work and why; covered, the teammate in
+their place. Never `__X__` (a mall closed is Alan's to set). The page's own kiosk saves still send the whole map through
+`merge_doc` after a fresh read. The Sheet sync, the research and roll-forward still write whole shows through
   `merge_doc` (they rebuild a show, not one slot; the sync stops on January 13).
 - A shift is a slot with a `rep` that isn't empty or `__X__`. **SE days are never shifts.** Nor are set-up / tear-down
   days ("set-up" with a hyphen too) or a day column that names no day ("Tucson, AZ", "Service Events"): the page's
@@ -656,6 +664,13 @@ com.allinalan.rsd-board-tick; tail logs/tick.log; rm PAUSED`. If how a job start
 `install.sh`, this file and `~/ai-system/REGISTRY.yaml` in the same change.
 
 `set_slot` took the didn't-work mark the same day (create or replace, its grants kept; 7 cases rolled back before and after).
+`set_kiosk_day` went into the live database on 2026-12-06 (Alan's default 6 of plan 3: "once its tests pass") as SQL through the
+Supabase connector's execute_sql, the same statements as `supabase/kiosk-day.sql`, after a rehearsal that rolled itself back
+(service key: mark, stale read, split with note, gone, a mark on a split refused; the changelog named `service:alma-stats`;
+afterwards no function, row or changelog line was left). Read back: the stored body's md5 equals the file's, security definer
+with `search_path=public`, anon has no execute (and the anon key over REST gets "permission denied"), authenticated and the
+service role do; a service-key call on Arrowhead 2026-11-27 with a stale `p_seen` answered `changed` and left the row and the
+changelog as they were.
 `set_slot` and `set_booths` went into the live database on 2026-10-27 as SQL (the Supabase connector's execute_sql, the
 same statements as `supabase/schema.sql`), after 22 cases ran against them in a transaction that rolled itself back
 (editor, service key and anon; nothing stayed), then again on the deployed functions, and a call over the REST API to an
