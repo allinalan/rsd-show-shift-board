@@ -2494,6 +2494,32 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(/x \?\| array\['booths', 'contact', 'phone', 'email'\]/.test(sql), 'set_booths never takes a promoter contact or a second booths into events');
   });
 
+  await section('kiosk days: didn\'t work on the Kiosk tab (ALMA Stats marks it, 2026-12-06)', async () => {
+    const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
+    const line = re => (html.match(re) || [''])[0];
+    const K = new Function(line(/const kSame=[^\n]*/) + '\n' + line(/const kDayNext=[^\n]*/) + '\nreturn { kSame, kDayNext };')();
+    ok(JSON.stringify(K.kDayNext({ rep: 'Joaquin', note: 'n', notWorked: true }, 'Joaquin')) === '{"rep":"Joaquin","note":"n","notWorked":true}',
+      'kiosk: picking the same person again keeps the day\'s note and its "didn\'t work" mark');
+    ok(JSON.stringify(K.kDayNext({ rep: 'Joaquin', note: 'n', notWorked: true }, 'Zach')) === '{"rep":"Zach"}', 'kiosk: another person starts clean');
+    ok(JSON.stringify(K.kDayNext({ rep: 'Joaquin' }, 'Joaquin', true)) === '{"rep":"Joaquin","notWorked":true}'
+      && JSON.stringify(K.kDayNext({ rep: 'Joaquin', notWorked: true }, 'Joaquin', false)) === '{"rep":"Joaquin"}',
+      'kiosk: "didn\'t work" and "worked it after all" set and clear the mark');
+    ok(JSON.stringify(K.kDayNext({ rep: 'A / B', notWorked: true }, 'A / B')) === '{"rep":"A / B"}' && JSON.stringify(K.kDayNext({ rep: '__X__' }, '__X__', true)) === '{"rep":"__X__"}',
+      'kiosk: the mark is one person\'s, never a split or a closed day (as set_kiosk_day)');
+    ok(!K.kSame({ rep: 'A' }, { rep: 'A', notWorked: true }) && K.kSame({ rep: 'A', notWorked: true }, { rep: 'A', notWorked: true }),
+      'kiosk: a day read back is the same only with the same mark');
+    ok(/async function setKioskDay\(id,date,rep,notWorked\)/.test(html) && /shifts\[date\]=kDayNext\(prev,rep,notWorked\)/.test(html)
+      && /const next=kDayNext\(prev,rep\)/.test(html), 'kiosk: a day and a run of days are written through kDayNext');
+    ok((html.match(/const nwt=day\.notWorked&&v&&v!=='__X__'&&!\/\\\/\/\.test\(v\)\?'<span class="nwtag">didn\\'t work<\/span>':''/g) || []).length === 2,
+      'kiosk: the month view and the day cell draw the "didn\'t work" tag');
+    ok(/if\(c\.past&&reps\.length===1\) u\+=c\.nw\?`<button class="pickrow util" data-v="__WORKED__"/.test(html)
+      && /data-v="__NOTWORKED__" role="option">\$\{esc\(reps\[0\]\)\} didn't work this day/.test(html),
+      'kiosk: the picker offers "didn\'t work this day" / "worked it after all" on a past day with one person');
+    ok(/pickCtx=\{kind:'kiosk',[^}]*past:btn\.dataset\.kday<=iso\(TODAY\),nw:!!kd\.notWorked/.test(html)
+      && /if\(v==='__NOTWORKED__'\|\|v==='__WORKED__'\)\{ if\(kReps\(c\.rep\)\.length!==1\) return; await savingSlot\(c\.btn,setKioskDay\(c\.id,c\.date,c\.rep,v==='__NOTWORKED__'\)\); return; \}/.test(html),
+      'kiosk: a tap on either saves only that day, with the same person');
+  });
+
   await section('stage 3 board fields: didn\'t work, MF, column C (Alan 2026-10-27, all defaults)', async () => {
     const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
     const sql = fs.readFileSync(path.join(REPO, 'supabase', 'schema.sql'), 'utf8');
