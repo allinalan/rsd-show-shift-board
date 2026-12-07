@@ -664,6 +664,13 @@ com.allinalan.rsd-board-tick; tail logs/tick.log; rm PAUSED`. If how a job start
 `install.sh`, this file and `~/ai-system/REGISTRY.yaml` in the same change.
 
 `set_slot` took the didn't-work mark the same day (create or replace, its grants kept; 7 cases rolled back before and after).
+`set_kiosk_day` went into the live database on 2026-12-06 (Alan's default 6 of plan 3: "once its tests pass") as SQL through the
+Supabase connector's execute_sql, the same statements as `supabase/kiosk-day.sql`, after a rehearsal that rolled itself back
+(service key: mark, stale read, split with note, gone, a mark on a split refused; the changelog named `service:alma-stats`;
+afterwards no function, row or changelog line was left). Read back: the stored body's md5 equals the file's, security definer
+with `search_path=public`, anon has no execute (and the anon key over REST gets "permission denied"), authenticated and the
+service role do; a service-key call on Arrowhead 2026-11-27 with a stale `p_seen` answered `changed` and left the row and the
+changelog as they were.
 `set_slot` and `set_booths` went into the live database on 2026-10-27 as SQL (the Supabase connector's execute_sql, the
 same statements as `supabase/schema.sql`), after 22 cases ran against them in a transaction that rolled itself back
 (editor, service key and anon; nothing stayed), then again on the deployed functions, and a call over the REST API to an
