@@ -2830,6 +2830,11 @@ def post(route, text, mention=None, fallback=True, **k):
     await chargeRequestTests({ ok, REPO });
   });
 
+  await section('kiosk day: one Kiosk tab day, written only if it still holds what was read (set_kiosk_day, 2026-12-06)', async () => {
+    const { kioskDayTests } = await import(path.join(REPO, 'tests/kiosk-day.mjs'));
+    await kioskDayTests({ ok, REPO });
+  });
+
   await section('no env', async () => {
     // ---- missing env is a loud failure
     r = await board(['tick'], { BOARD_SUPABASE_URL: '', BOARD_SERVICE_KEY: '' }); ok(r.code !== 0 && /board\.env/.test(r.stderr), 'no env: exits non-zero and says where to put it');
