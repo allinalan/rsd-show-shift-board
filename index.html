@@ -2488,9 +2488,11 @@ function gridTable(w,evs){
 }
 // The card's one date label (the words are Alan's, 2026-12-08). Research writes datesSource.basis: 'researched' when the
 // show's own page backed the dates, 'vc' when only Vector's dates are known. Dates typed in with no research verdict get
-// no label. The note (page, checked date) is the hover text.
+// no label, and so does a dead show (research marks a cancellation with basis 'researched': it is not Confirmed).
+// The note (page, checked date) is the hover text.
 function dateLabel(e){
   const title=e.datesNote||'', basis=e.datesSource&&e.datesSource.basis;
+  if(e.dead||e.status==='Cancelled'||e.status==='Declined') return null;
   if(e.datesEstimated) return {cls:'est',text:'Date not confirmed',title};
   if(basis==='researched') return {cls:'lbl-ok',text:'Confirmed',title};
   if(basis==='vc') return {cls:'lbl-vc',text:'Vector date only',title};

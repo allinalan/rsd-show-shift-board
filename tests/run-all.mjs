@@ -719,6 +719,14 @@ def post(route, text, mention=None, fallback=True, **k):
       ok(WORDS.filter(w => h.includes('>' + w + '<')).length === (want ? 1 : 0), `card case ${i}: no second label`);
       if (want && want.title) ok(h.includes(`title="${want.title}"`), `card case ${i}: the note is the label's hover text`);
     });
+    // a dead show gets no label (review T6-a): the cancellation board-research.mjs writes is not a green Confirmed
+    const cx = { status: 'Cancelled', dead: true, datesNote: 'Cancelled per example.com (checked 2026-12-08)', datesSource: { basis: 'researched', url: 'https://example.com', checkedAt: '2026-12-08' } };
+    ok(P.dateLabel(show(cx)) === null, 'dateLabel: a show research marked cancelled has no label');
+    ok(WORDS.every(w => !P.card(show(cx)).includes('>' + w + '<')), 'card: a cancelled show shows none of the three labels');
+    ok(P.dateLabel(show({ dead: true, datesEstimated: true })) === null, 'dateLabel: a dead show with estimated dates has no label');
+    ok(P.dateLabel(show({ status: 'Declined', datesSource: { basis: 'vc' } })) === null, 'dateLabel: a Declined show has no label');
+    ok(JSON.stringify(P.dateLabel(show({ status: 'Booked', dead: false, datesSource: { basis: 'researched' } }))) === JSON.stringify({ cls: 'lbl-ok', text: 'Confirmed', title: '' }),
+      'dateLabel: a live show with researched dates is still Confirmed');
     // a stale Sheet date keeps its own est. mark, beside the label
     const st = P.card(show({ datesStale: true, datesSource: { basis: 'researched' }, datesNote: note }));
     ok(labels(st).join() === 'lbl-ok:Confirmed' && /<span class="est" title="The Sheet row still carries[^"]*">est\.<\/span>/.test(st), 'card: datesStale keeps its est. mark: ' + st.match(/<span class="mono">[^\n]*/));
