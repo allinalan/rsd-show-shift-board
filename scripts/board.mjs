@@ -18,7 +18,9 @@
         submissionNotes= is what Cutco reads in the Booking Request's Comments (at most 350 characters)
     board add --name "…" --start 2027-03-06 [--end 2027-03-07] [--city "Prescott, AZ"] [field=value ...]
     board delete <id>
-    board rollforward <year> [--include-dead] [--dry-run]
+    board rollforward <year> [--include-dead] [--dry-run] [--through YYYY-MM [--json]]
+                                                        (--through: only shows whose rolled first day is on or before
+                                                         that month's end; --json prints {rolled, held, skipped})
                                                         (a Maricopa show's booth names come along as last year's spot,
                                                          tagged until someone fixes them: config boothSpots)
     board never <event-id> [--why "…"]
@@ -171,11 +173,11 @@ function researchDone(run, meeting) {
   });
 }
 
+// the rolled show's first day: last start + 364 days per year rolled (same weekday), null when it has no start date
+const rolledStart = (e, Y) => { const sd = parseUS(e.startDate); return sd ? iso(addDays(sd, 364 * Math.max(0, Y - sd.getFullYear()))) : null; };
 // spot(b) = the booth's "last year's spot" tag on a Maricopa show (scripts/lib/booth-spots.mjs), {} on any other
 function rollDoc(e, Y, spot = () => ({}), rollAppDates = () => ({})) {
-  const sd = parseUS(e.startDate);
-  const n = sd ? Math.max(0, Y - sd.getFullYear()) : 1;
-  const nsd = sd ? addDays(sd, 364 * n) : null, startISO = nsd ? iso(nsd) : null;
+  const startISO = rolledStart(e, Y);
   const booths = (e.booths || []).map(b => ({ label: b.label || '', ...spot(b), status: '', days: b.days, dates: startISO ? dayDates(b.days, startISO) : b.days.map(() => null),
     shifts: (b.shifts || []).map(s => ({ label: s.label, slots: b.days.map(() => ({ rep: '', ft: [] })) })) }));
   let weekend = startISO ? fridayKey(startISO) : '';
@@ -258,21 +260,42 @@ const commands = {
   async delete() { await delDoc('events', pos[0] || die('delete <id>')); await delDoc(CONTACTS, pos[0]); out('deleted ' + pos[0]); },
   async rollforward() {
     const Y = +pos[0] || die('rollforward <year>');
+    // --through YYYY-MM (2026-12-08): only the shows whose rolled first day is on or before that month's last day, so the
+    // show research's final check can copy forward just the months it is about to research. --json then prints
+    // {rolled, held, skipped} as the one document on stdout. Without --through, everything below is as it was.
+    const thru = flags.through;
+    if (thru !== undefined && !(typeof thru === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(thru))) die(`--through wants a month as YYYY-MM, got ${thru === true ? 'nothing' : thru}`);
+    const thruEnd = thru ? iso(new Date(+thru.slice(0, 4), +thru.slice(5, 7), 0)) : null;
     const all = await rows('events'), never = await rows('never_work'); const nk = new Set(never.map(n => n.seriesKey));
     const have = new Set(all.map(e => e.id));
     const src = all.filter(e => yearOf(e) === Y - 1);
     const held = src.filter(e => e.skipNext || e.neverWork || nk.has(seriesKey(e.name) || e.id));
-    const todo = src.filter(e => !held.includes(e)).filter(e => flags['include-dead'] || !e.dead).filter(e => !have.has(rollId(e, Y)));
-    console.error(`${src.length} in ${Y - 1} → ${todo.length} to roll, ${held.length} held (skip-next / never-work), ${src.length - held.length - todo.length} already in ${Y} or dead`);
-    if (flags['dry-run']) return out(todo.map(e => ({ from: e.id, to: rollId(e, Y), name: e.name })));
+    const inBound = e => !thruEnd || (rolledStart(e, Y) !== null && rolledStart(e, Y) <= thruEnd);
+    const todo = src.filter(e => !held.includes(e)).filter(e => flags['include-dead'] || !e.dead).filter(e => !have.has(rollId(e, Y))).filter(inBound);
+    console.error(`${src.length} in ${Y - 1} → ${todo.length} to roll, ${held.length} held (skip-next / never-work), ${src.length - held.length - todo.length} already in ${Y}${thru ? `, dead or past ${thru}` : ' or dead'}`);
+    const item = e => ({ from: e.id, to: rollId(e, Y), name: e.name });
+    const report = !thru ? null : {
+      rolled: todo.map(item),
+      held: held.map(e => ({ ...item(e), why: e.skipNext ? 'skip next year' : 'never work' })),
+      skipped: src.filter(e => !held.includes(e) && !todo.includes(e)).map(e => ({ ...item(e),
+        why: have.has(rollId(e, Y)) ? `already in ${Y}` : (e.dead && !flags['include-dead']) ? 'dead' : rolledStart(e, Y) ? `starts ${rolledStart(e, Y)}, after ${thru}` : 'no start date' }))
+    };
+    if (flags['dry-run']) return out(report && json ? report : todo.map(item));
     const cm = await contactMap();
     const { spotShow, rollSpot } = await import('./lib/booth-spots.mjs');
     const { rollAppDates } = await import('./lib/app-dates.mjs');
     const spots = JSON.parse(fs.readFileSync(path.join(REPO, 'config', 'event-check.json'), 'utf8')).boothSpots;
     const spotOf = e => spotShow(e.name, spots) ? b => rollSpot(b, yearOf(e)) : undefined;
     let n = 0; for (const e of todo) { const to = rollId(e, Y); await setDoc('events', to, splitPriv(rollDoc(e, Y, spotOf(e), rollAppDates)).pub); const c = pickPriv(cm[e.id]); if (hasValue(c)) await setDoc(CONTACTS, to, c); n++; }
-    await setDoc('seasons', String(Y), { id: String(Y), label: String(Y), source: 'board', rolledFrom: String(Y - 1), rolledAt: new Date().toISOString(), count: n, by: ACTOR });
-    out(`rolled ${n} events into ${Y}`);
+    if (!thru) {
+      await setDoc('seasons', String(Y), { id: String(Y), label: String(Y), source: 'board', rolledFrom: String(Y - 1), rolledAt: new Date().toISOString(), count: n, by: ACTOR });
+      return out(`rolled ${n} events into ${Y}`);
+    }
+    // a roll in parts: the season's count adds up across the parts, and `through` is the furthest month rolled so far
+    const prev = (await getDoc('seasons', String(Y))) || {};
+    await setDoc('seasons', String(Y), { id: String(Y), label: String(Y), source: 'board', rolledFrom: String(Y - 1), rolledAt: new Date().toISOString(),
+      count: (+prev.count || 0) + n, through: prev.through && prev.through > thru ? prev.through : thru, by: ACTOR });
+    out(json ? report : `rolled ${n} events into ${Y} through ${thru}`);
   },
   async never() {
     const e = await getDoc('events', pos[0] || die('never <event-id> [--why …]')); if (!e) die('no such event');

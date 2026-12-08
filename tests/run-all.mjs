@@ -163,6 +163,32 @@ try {
     ok(T('events').get('2027-staffed').booths[0].shifts[0].slots.every(s => s.rep === ''), 'rollforward: shifts cleared');
     const n = T('events').size; await board(['rollforward', '2027']); ok(T('events').size === n, 'rollforward: idempotent');
 
+    // ---- rollforward --through: the final check copies next year's shows forward only for the months it is about to research
+    T('events').set('2027-thru-mar', { year: 2027, name: 'Through March Show', startDate: '2027-03-12', days: ['Friday'], booths: [] });
+    T('events').set('2027-thru-jun', { year: 2027, name: 'Through June Show', startDate: '2027-06-04', days: ['Friday'], booths: [] });
+    T('events').set('2027-thru-skip', { year: 2027, name: 'Through Skip Show', startDate: '2027-03-19', booths: [], skipNext: true });
+    const before = T('events').size;
+    r = await board(['rollforward', '2028', '--through', '2028-04', '--dry-run', '--json']);
+    let th = r.code === 0 ? JSON.parse(r.stdout) : {};
+    ok(r.code === 0 && T('events').size === before && th.rolled?.some(x => x.from === '2027-thru-mar' && x.to === '2028-thru-mar' && x.name === 'Through March Show'),
+      'rollforward --through --dry-run --json: one JSON document on stdout, nothing written: ' + r.stdout + r.stderr);
+    r = await board(['rollforward', '2028', '--through', '2028-04', '--json']);
+    th = r.code === 0 ? JSON.parse(r.stdout) : {};
+    ok(r.code === 0 && Array.isArray(th.rolled) && Array.isArray(th.held) && Array.isArray(th.skipped), 'rollforward --through --json: {rolled, held, skipped} on stdout: ' + r.stdout + r.stderr);
+    const mar = T('events').get('2028-thru-mar');
+    ok(mar?.startDate === '2028-03-10' && mar.datesEstimated === true && mar.rolledFrom === '2027', 'rollforward --through 2028-04: the March show rolls to 2028-03-10, dates estimated, from 2027: ' + JSON.stringify(mar));
+    ok(!T('events').has('2028-thru-jun') && th.skipped?.some(x => x.from === '2027-thru-jun'), 'rollforward --through 2028-04: the June show (2028-06-02) is past the bound, skipped');
+    ok((th.rolled || []).every(x => T('events').get(x.to)?.startDate <= '2028-04-30'), 'rollforward --through 2028-04: nothing rolled starts after April 30: ' + JSON.stringify(th.rolled));
+    ok(th.held?.some(x => x.from === '2027-thru-skip') && !T('events').has('2028-thru-skip'), 'rollforward --through: a skip-next show is held');
+    const rolledThru = (th.rolled || []).map(x => x.to);
+    r = await board(['rollforward', '2028', '--through', '2028-04', '--json']);
+    th = r.code === 0 ? JSON.parse(r.stdout) : {};
+    ok(r.code === 0 && th.rolled?.length === 0 && th.skipped?.some(x => x.from === '2027-thru-mar'), 'rollforward --through: a second run rolls nothing (the 2028 row is there): ' + r.stdout + r.stderr);
+    r = await board(['rollforward', '2028', '--through', '2028-13', '--json']);
+    ok(r.code !== 0 && /--through/.test(r.stderr), 'rollforward --through: a month that is not YYYY-MM is refused: ' + r.stderr);
+    for (const id of [...rolledThru, '2027-thru-mar', '2027-thru-jun', '2027-thru-skip']) { T('events').delete(id); T('event_contacts').delete(id); }
+    T('seasons').delete('2028');
+
     // ---- staffed: SE days never count
     T('events').set('2026-se-only', { year: 2026, name: 'SE Only', startDate: '2026-06-05', booths: [{ days: ['Friday SE'], shifts: [{ label: 'S', slots: [{ rep: 'Alan', ft: [] }] }] }] });
     r = await board(['list', '--year', '2026', '--staffed', '--json']); const staffed = JSON.parse(r.stdout).map(e => e.id);
