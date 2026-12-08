@@ -17,7 +17,7 @@
     board-research.mjs targets --mode dates|full|mismatches --check <out/event-check/latest.json> [--exclude-file <json>] [--skip-tiers Elite,...] [--skip-names golf,builder]
                                [--through YYYY-MM-DD] [--out <file>] [--date YYYY-MM-DD]
     board-research.mjs apply --targets <file> --research <file> --mode dates|full [--label first-pass|final-check|booking-sweep]
-                             [--apply] [--max-date-changes N] [--cancel-staffed] [--date YYYY-MM-DD] [--app-dates on|off] [--manual-wins on|off]
+                             [--apply] [--max-date-changes N] [--cancel-staffed <id,id,...>] [--date YYYY-MM-DD] [--app-dates on|off] [--manual-wins on|off]
 
   targets: upcoming, live (not dead or never-work), not Mesa (outside VC), not on the exclude list, not of a tier in
   --skip-tiers (Alan, 2026-09-24: Elite events are handled by the team, never researched; they are counted), not a show
@@ -46,11 +46,14 @@
       run, or is gone and reported with its reps; a day that names no weekday stays as it was and is listed)
     - not found online, and VC disagrees with the board -> the board moves to VC's dates, noted on the board
     - not found, no disagreement -> nothing changes (listed when the dates are still last year's +364 guess)
-    - the show's page says this year's edition is cancelled (2026-12-08): nobody staffed -> marked Cancelled on the
-      board (status Cancelled, dead, datesNote "Cancelled per <host>", datesSource the page), through the same fresh
-      read, write, read-back and put-back as a move (cancelledWritten); someone staffed -> nothing written, a question
-      with its reps (cancelledAsk), written as the unstaffed ones with --cancel-staffed (Alan's word), each rep's days
-      listed as gone in the shape a move uses ({rep, from, to: null}, on the cancelledWritten row's `affected`)
+    - the show's own page (confidence "official") says this year's edition is cancelled (2026-12-08): nobody staffed
+      -> marked Cancelled on the board (status Cancelled, dead, datesNote "Cancelled per <host>", datesSource the
+      page), through the same fresh read, write, read-back and put-back as a move (cancelledWritten); someone staffed
+      -> nothing written, a question with its reps (cancelledAsk), written like the unstaffed ones only when its row
+      id is in --cancel-staffed <id,id,...> (Alan's word, per show; an id that is not a staffed cancellation is
+      ignored and listed in cancelStaffedIgnored), each rep's days listed as gone in the shape a move uses ({rep,
+      from, to: null}, on the cancelledWritten row's `affected`). "Cancelled" from any other page is a question and
+      nothing is written: a dead show is never researched again
     - not found, and VC's run holds the board's -> Vector date only (vcOnlyRows); a last-year guess (datesEstimated)
       becomes "Dates match Vector; no page found" with datesSource basis vc; dates the team set are not touched
     - a failed lookup changes nothing (it is not "not found"); a multi-week show on one VC record is reported, never
@@ -58,8 +61,9 @@
     - a result marked appDatesOnly (the final check's re-check of a sure show) makes no date decision and is listed
       under none of them: only its application dates are applied
     Every change writes datesNote (shown on the board), datesSource and datesMoved. More than --max-date-changes
-    (default 25) at once is refused and no date is moved (exit 5): every one is listed in held, in a move's row shape,
-    so the run that applies them (--max-date-changes past the count, on Alan's word) can be shown first. Confirmed
+    (default 25) changes at once, moves and cancellations counted together, is refused: no date is moved and no show
+    is marked cancelled (exit 5); every one is listed in held, in a move's row shape (a cancellation with cancel:
+    true and to: null), so the run that applies them (--max-date-changes past the count, on Alan's word) can be shown first. Confirmed
     rows are listed in confirmedRows with the page's host.
   apply, full (the preflight) also: blanks are filled from the event's or promoter's own pages (venue, address,
     city/state, promoter, website, application link, contact name/phone/e-mail, indoor/outdoor, cost); venue,
@@ -79,7 +83,7 @@
     is not due again in its window, so it is never repeated by itself; a run that failed before this step is. A dry
     apply leaves no mark. To let the scheduled run go again, delete that one file.
   Output: out/research/latest.json (+ dated copy, 600), out/reports/<label>-<date>.md (no contacts).
-  Exit: 0 ok · 1 error · 4 no trustworthy event check · 5 refused (too many date changes; no date moved, all listed in held)
+  Exit: 0 ok · 1 error · 4 no trustworthy event check · 5 refused (too many date changes and cancellations; none made, all listed in held)
 */
 import fs from 'fs';
 import path from 'path';
@@ -178,14 +182,21 @@ export const sameUrl = (a, b, withPath = true) => { const x = urlKey(t(a), withP
 
 /**
  * The decision for one show's dates. Pure: returns { kind, truth?, basis?, source?, why? }.
- * kind: not-researched | failed | cancelled | confirmed | move | question | unconfirmed. Only "move" changes dates.
+ * kind: not-researched | failed | cancelled | confirmed | move | question | unconfirmed. Only "move" changes dates, and
+ * "cancelled" (the show's own page says so) can mark a show Cancelled.
  */
 export function decideDates(tgt, res, run) {
   const vcRun = tgt.vc ? { start: tgt.vc.start, end: tgt.vc.end } : null;
   if (!res || res.notResearched) return { kind: 'not-researched' };
   if (!res.ok) return { kind: 'failed', why: res.error || 'the lookup failed' };
   const d = res.result && res.result.dates;
-  if (d && d.cancelled && /^https?:\/\//i.test(t(d.sourceUrl))) return { kind: 'cancelled', source: d.sourceUrl, why: t(d.evidence) || t(d.note) };
+  if (d && d.cancelled && /^https?:\/\//i.test(t(d.sourceUrl))) {
+    // since 2026-12-08 a cancellation can be written (a dead show is never researched again), so like a move it needs the
+    // show's own page: anything else saying "cancelled" (a listing, no confidence) is a question, nothing written
+    if (d.confidence === 'official') return { kind: 'cancelled', source: d.sourceUrl, why: t(d.evidence) || t(d.note) };
+    return { kind: 'question', source: d.sourceUrl, confidence: d.confidence,
+      why: `${host(d.sourceUrl)} (not the show's own page) says this year's show is cancelled${t(d.evidence) ? `: "${t(d.evidence).slice(0, 200)}"` : ''}. Only the show's own page marks a show cancelled, so nothing was changed; if it is, mark it on the board` };
+  }
   const found = d && d.found && validRun(d) && d.confidence !== 'none' && /^https?:\/\//i.test(t(d.sourceUrl)) && t(d.evidence)
     && (!run || Math.abs(dayDiff(d.start, run.start)) <= 150);
   if (found) {
@@ -293,14 +304,17 @@ async function apply() {
   const api = boardApi({ actor: `service:${label}` });
   const byId = new Map((await api.events()).map(e => [e.id, e]));
   const appDates = mode === 'full' && opt('--app-dates', 'on') !== 'off', manualWins = opt('--manual-wins', 'on') !== 'off';
-  // --cancel-staffed (2026-12-08, Alan's word on the question): a page that says a staffed show is cancelled is written too
-  const cancelStaffed = flag('--cancel-staffed');
+  // --cancel-staffed <id,id,...> (2026-12-08, Alan's word on the question): the staffed shows whose own page says they are
+  // cancelled that he approved, by row id. Only those are written; every other staffed cancellation stays a question.
+  if (flag('--cancel-staffed') && !opt('--cancel-staffed')) throw new Error('--cancel-staffed needs the row ids Alan approved: --cancel-staffed <id,id,...>');
+  const approved = new Set(String(opt('--cancel-staffed') || '').split(',').map(x => x.trim()).filter(Boolean));
+  const approvedWhy = new Map();                                       // an approved id that turned out not to be a staffed cancellation: why
   const out = { date: TODAY, label, mode, apply: flag('--apply'), written: false, researched: 0, confirmed: 0, skippedTiers: T.skippedTiers || [], changes: [], vcDisagrees: [], unconfirmed: [], cancelled: [], failed: [],
     notResearched: [], questions: [], fieldChanges: [], fieldNotes: [], appDates: appDates ? { manualWins, found: [], kept: [], notFound: [], rejected: [] } : null, usage: RS.usage || null, cost: RS.cost ?? null, capped: RS.capped || 0, maxCost: RS.maxCost ?? null,
     model: RS.model || null, meeting: RS.meeting || null, perMeeting: RS.perMeeting ?? null, spentBefore: RS.spentBefore ?? null,
     reused: Object.values(results).filter(x => x && x.reused).length,
     // the first pass and the final check (2026-12-08): rsd-shift-picking scores each row from these
-    confirmedRows: [], vcOnlyRows: [], held: [], cancelledWritten: [], cancelledAsk: [], gone: [] };
+    confirmedRows: [], vcOnlyRows: [], held: [], cancelledWritten: [], cancelledAsk: [], gone: [], cancelStaffedIgnored: [] };
   // a row deleted from the board since the targets were made: listed, never a crash, nothing written
   const goneRow = (id, name, why = 'no longer on the board') => { out.gone.push({ id, name }); out.failed.push({ id, name, why }); };
   const repsOf = g => [...new Set([...g.affected.map(a => a.rep), ...g.loose.flatMap(l => l.reps)])];
@@ -314,6 +328,7 @@ async function apply() {
     const base = { id: tgt.id, name: tgt.name, run, staffed: tgt.staffed, reps: tgt.reps, vc: tgt.vc };
     // an application-dates-only lookup (the final check's re-check of a sure show): no date decision, only its dates to apply
     if (res && res.appDatesOnly) {
+      if (approved.has(tgt.id)) approvedWhy.set(tgt.id, 'it had an application-dates-only lookup');
       if (!res.ok) out.failed.push({ ...base, why: `application dates: ${res.error || 'the lookup failed'}` });
       else if (appDates) {
         const a = decideAppDates(e, res.result, run, { today: TODAY, manualWins });
@@ -323,15 +338,20 @@ async function apply() {
       continue;
     }
     const d = decideDates(tgt, res, run);
+    if (approved.has(tgt.id) && d.kind !== 'cancelled') approvedWhy.set(tgt.id, d.kind === 'question' && res.result && res.result.dates && res.result.dates.cancelled
+      ? "the page that says it is cancelled is not the show's own" : d.kind === 'failed' ? 'its lookup failed' : d.kind === 'not-researched' ? 'it was not researched' : 'its page does not say it is cancelled');
     if (d.kind === 'not-researched') out.notResearched.push(base);
     else if (d.kind === 'failed') out.failed.push({ ...base, why: d.why });
     else if (d.kind === 'cancelled') {
       // the page says this year's edition is cancelled (2026-12-08): nobody staffed = marked Cancelled on the board; someone
-      // staffed = a question for Alan with its reps, written only with --cancel-staffed (his word)
+      // staffed = a question for Alan with its reps, written only when its id is in --cancel-staffed (his word)
       out.cancelled.push({ ...base, source: d.source, why: d.why });
       const g = everyDayGone(e);
-      if (repsOf(g).length && !cancelStaffed) out.cancelledAsk.push({ id: tgt.id, name: tgt.name, tier, source: d.source, reps: repsOf(g) });
-      else cancels.push({ e, tgt, tier, d, g });
+      if (repsOf(g).length && !approved.has(tgt.id)) out.cancelledAsk.push({ id: tgt.id, name: tgt.name, tier, source: d.source, reps: repsOf(g) });
+      else {
+        if (approved.has(tgt.id) && !repsOf(g).length) approvedWhy.set(tgt.id, 'nobody is staffed on it, so it is written as any unstaffed cancellation');
+        cancels.push({ e, tgt, tier, d, g, staffedOk: approved.has(tgt.id) && repsOf(g).length > 0 });
+      }
     }
     else if (d.kind === 'question') out.questions.push({ ...base, why: d.why, source: d.source });   // a third-party listing: never written
     else if (d.kind === 'unconfirmed') {
@@ -378,15 +398,30 @@ async function apply() {
       staffed: m.tgt.staffed, affected: m.plan.affected, added: m.plan.added, removed: m.plan.removed, loose: m.plan.loose, note: m.note, applied: false,
       // the show as the Wednesday check will see it after the move (rsd-shift-picking records what reps were told from it)
       after: { startDate: p.startDate, endDate: p.endDate, weekend: p.weekend, first: p.dates.filter((d, i) => d && !isSE(p.days[i]))[0] || p.startDate } }; };
-  if (moves.length > max) {
-    out.stopped = `${moves.length} date changes at once is more than ${max}; that looks systematic, so no dates were moved (fields were${flag('--apply') ? '' : ' not'} written)`;
-    // every held move in full (2026-12-08), so the run that applies them (--max-date-changes past the count) can be shown first
+  // a held cancellation in a move's row shape (cancel: true, no new dates; affected = its reps' days, all gone)
+  const cancelRow = c => ({ id: c.tgt.id, name: c.tgt.name, tier: c.tier, from: sellingRun(c.e), to: null, basis: 'researched', source: c.d.source, host: host(c.d.source),
+    vcNumber: c.tgt.vc ? c.tgt.vc.number : '', vcStatus: c.tgt.vc ? c.tgt.vc.status : '', vcRun: c.tgt.vc ? { start: c.tgt.vc.start, end: c.tgt.vc.end } : null,
+    staffed: c.g.affected.length + c.g.loose.length > 0, affected: c.g.affected, added: [], removed: [], loose: c.g.loose, note: `Cancelled per ${host(c.d.source)} (checked ${TODAY})`,
+    applied: false, after: null, cancel: true });
+  // the cap (2026-12-08): a cancellation counts as a change with the moves (a dead show is never researched again, so a
+  // bad batch must not cancel many at once). Past it, no date moves and no show is marked cancelled.
+  if (moves.length + cancels.length > max) {
+    out.stopped = `${moves.length + cancels.length} changes at once (${moves.length} date move${moves.length === 1 ? '' : 's'}, ${cancels.length} cancellation${cancels.length === 1 ? '' : 's'}) is more than ${max}; that looks systematic, so no dates were moved and no show was marked cancelled; all of them are held. `
+      + (flag('--apply') ? 'Filled or corrected fields, application dates, and the confirmed and Vector-date-only notes were written.' : 'This was a dry run: nothing was written.');
+    // every held change in full (2026-12-08), so the run that applies them (--max-date-changes past the count) can be shown first
     for (const m of moves) {
       out.questions.push({ id: m.tgt.id, name: m.tgt.name, run: sellingRun(m.e), why: `would move to ${fmt(m.d.truth)} (${m.d.basis === 'vc' ? 'VC' : host(m.d.source)}), held: too many changes at once` });
       out.held.push(changeRow(m));
     }
-    moves.length = 0; code = 5;
+    for (const c of cancels) {
+      out.questions.push({ id: c.tgt.id, name: c.tgt.name, run: sellingRun(c.e), why: `would be marked cancelled (${host(c.d.source)}), held: too many changes at once` });
+      out.held.push(cancelRow(c));
+    }
+    moves.length = 0; cancels.length = 0; code = 5;
   }
+  // an approved id (--cancel-staffed) that is not a staffed cancellation from the show's own page: ignored, and said
+  for (const id of approved) if (!cancels.some(c => c.tgt.id === id && c.staffedOk) && !out.held.some(h => h.id === id && h.cancel && h.staffed))
+    out.cancelStaffedIgnored.push({ id, why: approvedWhy.get(id) || ((T.targets || []).some(x => x.id === id) ? 'no longer on the board' : 'not in this research file') });
   // from here on the board may change: the run is marked first, so the tick never starts it again by itself (a second
   // run costs money and can move dates). If the mark cannot be written, this stops before anything is written.
   if (flag('--apply')) markRun(label, RS.meeting, 'writing');
@@ -413,7 +448,7 @@ async function apply() {
       const cur = (await api.events()).find(x => x.id === c.e.id);
       if (!cur) { goneRow(row.id, row.name); continue; }
       const g = everyDayGone(cur);                                    // someone may have picked a day since the board was read
-      if (repsOf(g).length && !cancelStaffed) { out.cancelledAsk.push({ id: row.id, name: row.name, tier: row.tier, source: row.source, reps: repsOf(g) }); continue; }
+      if (repsOf(g).length && !approved.has(row.id)) { out.cancelledAsk.push({ id: row.id, name: row.name, tier: row.tier, source: row.source, reps: repsOf(g) }); continue; }
       Object.assign(row, { affected: g.affected, loose: g.loose });
       const snapshot = { status: cur.status ?? null, dead: cur.dead ?? false, datesNote: cur.datesNote ?? null, datesSource: cur.datesSource ?? null };
       await api.patchEvent(c.e.id, { status: 'Cancelled', dead: true, datesNote: `Cancelled per ${host(c.d.source)} (checked ${TODAY})`, datesSource: { basis: 'researched', url: c.d.source, checkedAt: TODAY } });
@@ -428,7 +463,7 @@ async function apply() {
   out.counts = { targets: (T.targets || []).length, researched: out.researched, reused: out.reused, confirmed: out.confirmed, changes: out.changes.length, vcDisagrees: out.vcDisagrees.length,
     unconfirmed: out.unconfirmed.length, cancelled: out.cancelled.length, failed: out.failed.length, notResearched: out.notResearched.length, questions: out.questions.length,
     fieldChanges: out.fieldChanges.length, fieldNotes: out.fieldNotes.length, vcOnly: out.vcOnlyRows.length, held: out.held.length, cancelledWritten: out.cancelledWritten.length,
-    cancelledAsk: out.cancelledAsk.length, gone: out.gone.length,
+    cancelledAsk: out.cancelledAsk.length, gone: out.gone.length, cancelStaffedIgnored: out.cancelStaffedIgnored.length,
     ...(out.appDates ? { appDatesFound: out.appDates.found.length, appDatesKept: out.appDates.kept.length, appDatesNotFound: out.appDates.notFound.length, appDatesRejected: out.appDates.rejected.length } : {}) };
   const dir = path.join(OUT_BASE, 'research');
   writeJson(path.join(dir, 'latest.json'), out); writeJson(path.join(dir, `${label}-${TODAY}.json`), out);
@@ -451,7 +486,7 @@ export function summaryMd(r) {
   const sec = (title, xs, line) => { if (xs && xs.length) { L.push('', `## ${title}`); for (const x of xs) L.push('- ' + line(x)); } };
   const repLine = xs => xs.map(a => `${a.rep} ${a.to ? `${a.from}->${a.to}` : `${a.from} gone`}`).join(', ');
   sec('Dates moved', r.changes, x => `${x.name}: ${fmt(x.from)} -> ${fmt(x.to)} (${x.basis === 'vc' ? `VectorConnect ${x.vcNumber}, not confirmed online` : x.host})${x.affected.length ? `; reps: ${repLine(x.affected)}` : ''}${x.applied ? '' : ' (not applied)'}`);
-  sec('Held, not moved (more moves than the cap at once; nothing moves until they are applied)', r.held, x => `${x.name}: ${fmt(x.from)} -> ${fmt(x.to)} (${x.basis === 'vc' ? `Vector ${x.vcNumber}, no page found` : x.host})${x.affected.length ? `; reps: ${repLine(x.affected)}` : ''}`);
+  sec('Held, not changed (more changes than the cap at once; nothing changes until they are applied)', r.held, x => `${x.name}: ${fmt(x.from)} -> ${x.cancel ? 'cancelled' : fmt(x.to)} (${x.basis === 'vc' ? `Vector ${x.vcNumber}, no page found` : x.host})${x.affected.length ? `; reps: ${repLine(x.affected)}` : ''}`);
   sec('Days a move could not date (left as they were; set them on the board)', (r.changes || []).flatMap(x => (x.loose || []).map(l => ({ ...l, name: x.name }))),
     x => `${x.name}: "${x.label}"${x.booth ? ` (${x.booth})` : ''}${x.reps.length ? `, ${x.reps.join(', ')} on it` : ''}`);
   sec('VectorConnect disagrees with the event\'s own page (fix VC)', r.vcDisagrees, x => `${x.name}: VC ${x.vc.number} has ${fmt({ start: x.vc.start, end: x.vc.end })}, ${host(x.source)} says ${fmt(x.web)}`);
@@ -460,6 +495,7 @@ export function summaryMd(r) {
   sec('Cancelled, per the show\'s page, but reps are on it (nothing changed; asked)', r.cancelledAsk, x => `${x.name}: ${x.reps.join(', ')} (${host(x.source)})`);
   sec('Vector date only (no page found; Vector\'s dates hold the board\'s)', r.vcOnlyRows, x => `${x.name}: Vector ${x.vcNumber} ${fmt(x.vcRun)}`);
   sec('No longer on the board (nothing written)', r.gone, x => x.name);
+  sec('Approved to cancel (--cancel-staffed) but not written that way', r.cancelStaffedIgnored, x => `${x.id}: ${x.why}`);
   sec('Not confirmed online', r.unconfirmed, x => `${x.name} ${fmt(x.run)}: ${x.why}${x.estimated ? " (still last year's +364 guess)" : ''}`);
   sec('Questions (nothing changed)', r.questions, x => `${x.name}: ${x.why}`);
   sec('Lookups that failed (nothing changed)', r.failed, x => `${x.name}: ${x.why}`);

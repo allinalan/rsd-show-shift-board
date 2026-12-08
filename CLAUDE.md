@@ -326,9 +326,11 @@ routines in `.claude/skills/` keep it true.
   found online and VC disagrees = VC's dates,
   with `datesNote` on the board saying so; a failed lookup changes nothing; multi-week shows are never moved; more than
   25 moves at once moves none (exit 5), each listed in full in the result's `held`. Since 2026-12-08 (the first pass and
-  final check): a page that says this year's show is cancelled marks it Cancelled on the board when nobody is staffed
-  (`cancelledWritten`; same fresh read, write, read-back and put-back as a move), and is a question with its reps when
-  someone is (`cancelledAsk`; `apply --cancel-staffed`, on Alan's word, writes those too and lists the reps' days as gone);
+  final check): the show's own page (`official`) saying this year's show is cancelled marks it Cancelled on the board when
+  nobody is staffed (`cancelledWritten`; same fresh read, write, read-back and put-back as a move), and is a question with
+  its reps when someone is (`cancelledAsk`; `apply --cancel-staffed <id,id,...>`, on Alan's word per show, writes only
+  those ids and lists the reps' days as gone); "cancelled" from any other page is only a question; cancellations count
+  with moves toward the 25 cap, and past it neither is written (both listed in `held`);
   not found with VC's run holding the board's is "Vector date only" (`vcOnlyRows`; a last-year guess becomes
   `datesSource.basis: 'vc'`, "Dates match Vector; no page found"); confirmed rows are in `confirmedRows`; a row deleted
   since the targets were made is listed in `gone`; an `appDatesOnly` result sets only application dates. Only

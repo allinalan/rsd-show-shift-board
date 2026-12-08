@@ -2234,6 +2234,8 @@ def post(route, text, mention=None, fallback=True, **k):
     for (const t of Object.keys(db)) db[t].clear();
     ev('2026-k-free', 'Free Cancel Test Fest', '2026-12-04', 2, []);
     ev('2026-k-staffed', 'Staffed Cancel Test Fest', '2026-12-11', 2, ['Reed', 'Eli']);
+    ev('2026-k-staffed2', 'Second Staffed Cancel Test Fest', '2026-12-18', 2, ['Sam']);
+    ev('2026-k-listing', 'Listing Cancel Test Fest', '2026-12-25', 2, []);
     ev('2026-v-est', 'Vector Est Test Fair', '2027-01-08', 2, [], { datesEstimated: true, status: 'Prospective', vcNumber: '00600001' });
     ev('2026-v-plain', 'Vector Plain Test Fair', '2027-01-15', 2, [], { vcNumber: '00600002' });
     ev('2026-cf-est', 'Confirmed Est Test Fair', '2027-01-22', 2, [], { datesEstimated: true, status: 'Prospective' });
@@ -2244,12 +2246,14 @@ def post(route, text, mention=None, fallback=True, **k):
     const vcOf = (n, s, e2) => ({ number: n, name: '', status: 'Booked', start: s, end: e2 });
     const ntfile = path.join(home, 'br-new-targets.json'), nrfile = path.join(home, 'br-new-research.json');
     fs.writeFileSync(ntfile, JSON.stringify({ targets: [tgOf('2026-k-free'), tgOf('2026-k-staffed', { staffed: true, reps: ['Reed', 'Eli'] }),
+      tgOf('2026-k-staffed2', { staffed: true, reps: ['Sam'] }), tgOf('2026-k-listing'),
       tgOf('2026-v-est', { vc: vcOf('00600001', '2027-01-07', '2027-01-10') }), tgOf('2026-v-plain', { vc: vcOf('00600002', '2027-01-15', '2027-01-16') }),
       tgOf('2026-cf-est'), tgOf('2026-cf-plain'), tgOf('2026-app-only'), tgOf('2026-gone')] }));
-    const cancelledAt = url => ({ ok: true, result: { dates: { found: false, start: '', end: '', confidence: 'official', sourceUrl: url, evidence: 'The 2026 festival is cancelled', cancelled: true, notYetAnnounced: false, note: '' }, summary: '' } });
+    const cancelledAt = (url, confidence = 'official') => ({ ok: true, result: { dates: { found: false, start: '', end: '', confidence, sourceUrl: url, evidence: 'The 2026 festival is cancelled', cancelled: true, notYetAnnounced: false, note: '' }, summary: '' } });
     const appOnly = { ...found('2027-02-12', '2027-02-13', 'https://apponlytest.org/', { application: { url: 'https://apponlytest.org/apply', opens: '', opensQuote: '', deadline: '2027-01-10',
       deadlineQuote: 'Vendor applications are due January 10, 2027', confidence: 'official', sourceUrl: 'https://apponlytest.org/apply' } }), appDatesOnly: true };
     fs.writeFileSync(nrfile, JSON.stringify({ meeting: '2027-01-13', results: { '2026-k-free': cancelledAt('https://www.freecanceltest.org/news'), '2026-k-staffed': cancelledAt('https://staffedcanceltest.org/news'),
+      '2026-k-staffed2': cancelledAt('https://secondstaffedtest.org/news'), '2026-k-listing': cancelledAt('https://azfairs.example/listing-cancelled', 'secondary'),
       '2026-v-est': none, '2026-v-plain': none, '2026-cf-est': found('2027-01-22', '2027-01-23', 'https://www.confirmedesttest.org/'), '2026-cf-plain': found('2027-01-29', '2027-01-30', 'https://confirmedplaintest.org/dates'),
       '2026-app-only': appOnly, '2026-gone': found('2027-02-12', '2027-02-13', 'https://deletedtest.org/') } }));
     const snap = () => JSON.stringify([...T('events').entries()]);
@@ -2259,7 +2263,7 @@ def post(route, text, mention=None, fallback=True, **k):
     r = await newApply();
     let nw = latest();
     ok(r.code === 0 && snap() === fresh && !nw.written, 'first pass (dry): writes nothing: ' + r.stderr.slice(0, 200));
-    ok((nw.cancelledWritten || []).map(x => x.id).join() === '2026-k-free' && (nw.cancelledAsk || []).map(x => x.id).join() === '2026-k-staffed', 'first pass (dry): lists the cancellation it would write and the one it would ask about: ' + JSON.stringify([nw.cancelledWritten, nw.cancelledAsk]));
+    ok((nw.cancelledWritten || []).map(x => x.id).join() === '2026-k-free' && (nw.cancelledAsk || []).map(x => x.id).join() === '2026-k-staffed,2026-k-staffed2', 'first pass (dry): lists the cancellation it would write and the one it would ask about: ' + JSON.stringify([nw.cancelledWritten, nw.cancelledAsk]));
     r = await newApply('--apply');
     nw = latest();
     const KF = T('events').get('2026-k-free'), KS = T('events').get('2026-k-staffed');
@@ -2269,9 +2273,13 @@ def post(route, text, mention=None, fallback=True, **k):
       'cancelled, nobody staffed: marked Cancelled and dead on the board, the page as its source: ' + JSON.stringify([KF.status, KF.dead, KF.datesNote, KF.datesSource]));
     const cw = (nw.cancelledWritten || [])[0] || {};
     ok(nw.cancelledWritten.length === 1 && cw.id === '2026-k-free' && cw.name === 'Free Cancel Test Fest' && cw.tier === 'Traditional' && cw.source === 'https://www.freecanceltest.org/news', 'cancelled, nobody staffed: listed in cancelledWritten: ' + JSON.stringify(nw.cancelledWritten));
-    const ca = (nw.cancelledAsk || [])[0] || {};
-    ok(KS.status === 'Booked' && !KS.dead && !KS.datesNote && nw.cancelledAsk.length === 1 && ca.id === '2026-k-staffed' && ca.tier === 'Traditional' && ca.source === 'https://staffedcanceltest.org/news' && ca.reps.join() === 'Reed,Eli',
+    const ca = (nw.cancelledAsk || []).find(x => x.id === '2026-k-staffed') || {};
+    ok(KS.status === 'Booked' && !KS.dead && !KS.datesNote && nw.cancelledAsk.length === 2 && ca.id === '2026-k-staffed' && ca.tier === 'Traditional' && ca.source === 'https://staffedcanceltest.org/news' && ca.reps.join() === 'Reed,Eli',
       'cancelled, staffed: nothing written, a question in cancelledAsk with its reps: ' + JSON.stringify(nw.cancelledAsk));
+    const KL = T('events').get('2026-k-listing'), kl = nw.questions.find(x => x.id === '2026-k-listing') || {};
+    ok(KL.status === 'Booked' && !KL.dead && !KL.datesNote && kl.source === 'https://azfairs.example/listing-cancelled' && /not the show's own page\) says this year's show is cancelled/.test(kl.why || '')
+      && !['cancelled', 'cancelledWritten', 'cancelledAsk'].some(k => nw[k].some(x => x.id === '2026-k-listing')),
+      'cancelled per a third-party listing (confidence secondary), nobody staffed: a question with the page, the board unchanged: ' + JSON.stringify(kl));
     const VE = T('events').get('2026-v-est');
     ok(VE.datesEstimated === false && VE.datesNote === 'Dates match Vector; no page found (checked 2026-10-01)'
       && JSON.stringify(VE.datesSource) === JSON.stringify({ basis: 'vc', url: null, vcNumber: '00600001', checkedAt: '2026-10-01' }) && VE.startDate === '2027-01-08',
@@ -2289,7 +2297,7 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(AO.applyBy === '2027-01-10' && AO.applyBySource.kind === 'research' && nw.appDates.found.some(x => x.id === '2026-app-only' && x.which === 'deadline'), 'an application-dates-only lookup still sets the application dates: ' + JSON.stringify([AO.applyBy, nw.appDates.found]));
     ok((nw.gone || []).length === 1 && nw.gone[0].id === '2026-gone' && nw.gone[0].name === 'Deleted Test Fair' && !T('events').has('2026-gone') && nw.failed.some(x => x.id === '2026-gone' && /no longer on the board/.test(x.why)),
       'a target no longer on the board is listed in gone (and failed: "no longer on the board"), nothing written: ' + JSON.stringify([nw.gone, nw.failed]));
-    ok(nw.counts.cancelledWritten === 1 && nw.counts.cancelledAsk === 1 && nw.counts.vcOnly === 2 && nw.counts.gone === 1 && nw.counts.held === 0, 'the counts carry the new lists: ' + JSON.stringify(nw.counts));
+    ok(nw.counts.cancelledWritten === 1 && nw.counts.cancelledAsk === 2 && nw.counts.vcOnly === 2 && nw.counts.gone === 1 && nw.counts.held === 0, 'the counts carry the new lists: ' + JSON.stringify(nw.counts));
     const nmd = fs.readFileSync(path.join(outd, 'reports', 'first-pass-2026-10-01.md'), 'utf8');
     ok(/Free Cancel Test Fest/.test(nmd) && /Staffed Cancel Test Fest/.test(nmd) && /Vector Est Test Fair/.test(nmd) && /Deleted Test Fair/.test(nmd), 'the report names the cancelled, Vector-only and gone rows');
     { // only a row the board no longer has: nothing written, exit 0
@@ -2299,33 +2307,51 @@ def post(route, text, mention=None, fallback=True, **k):
       const g = latest();
       ok(r.code === 0 && !g.written && snap() === before2 && g.gone.map(x => x.id).join() === '2026-gone', 'a run whose only target is gone writes nothing and exits 0: ' + r.code + ' ' + r.stderr.slice(0, 200));
     }
+    const noIds = snap();
     r = await newApply('--apply', '--cancel-staffed');
+    ok(r.code === 1 && /--cancel-staffed needs the row ids/.test(r.stderr) && snap() === noIds, '--cancel-staffed with no ids is refused loudly, nothing written: ' + r.code + ' ' + r.stderr.slice(0, 200));
+    const KT2before = JSON.stringify(T('events').get('2026-k-staffed2'));
+    r = await newApply('--apply', '--cancel-staffed', '2026-k-staffed,2026-nope,2026-v-plain');
     nw = latest();
     const KS2 = T('events').get('2026-k-staffed');
     ok(r.code === 0 && KS2.status === 'Cancelled' && KS2.dead === true && KS2.datesNote === 'Cancelled per staffedcanceltest.org (checked 2026-10-01)' && KS2.datesSource.basis === 'researched' && KS2.datesSource.url === 'https://staffedcanceltest.org/news',
       '--cancel-staffed: the staffed cancellation is written the same way: ' + JSON.stringify([KS2.status, KS2.dead, KS2.datesNote]) + r.stderr.slice(0, 200));
     const cs = (nw.cancelledWritten || []).find(x => x.id === '2026-k-staffed') || {};
-    ok(!nw.cancelledAsk.length && cs.source === 'https://staffedcanceltest.org/news' && JSON.stringify(cs.affected) === JSON.stringify([{ rep: 'Reed', from: '2026-12-11', to: null }, { rep: 'Eli', from: '2026-12-12', to: null }]),
+    ok(!nw.cancelledAsk.some(x => x.id === '2026-k-staffed') && cs.source === 'https://staffedcanceltest.org/news' && JSON.stringify(cs.affected) === JSON.stringify([{ rep: 'Reed', from: '2026-12-11', to: null }, { rep: 'Eli', from: '2026-12-12', to: null }]),
       '--cancel-staffed: listed in cancelledWritten, its reps\' days gone as for a move ({rep, from, to: null}): ' + JSON.stringify(nw.cancelledWritten));
+    ok(JSON.stringify(T('events').get('2026-k-staffed2')) === KT2before && nw.cancelledAsk.map(x => x.id).join() === '2026-k-staffed2' && !nw.cancelledWritten.some(x => x.id === '2026-k-staffed2'),
+      '--cancel-staffed <id>: a staffed cancellation whose id was not given stays a question, unchanged: ' + JSON.stringify(nw.cancelledAsk));
+    const ign = Object.fromEntries((nw.cancelStaffedIgnored || []).map(x => [x.id, x.why]));
+    ok(r.code === 0 && ign['2026-nope'] === 'not in this research file' && ign['2026-v-plain'] === 'its page does not say it is cancelled' && Object.keys(ign).length === 2
+      && /2026-nope: not in this research file/.test(fs.readFileSync(path.join(outd, 'reports', 'first-pass-2026-10-01.md'), 'utf8')),
+      '--cancel-staffed: an id that is not a staffed cancellation from the show\'s own page is ignored, with a line in the report: ' + JSON.stringify(nw.cancelStaffedIgnored));
 
     // held moves: more than --max-date-changes moves none, every one listed in held; a higher cap moves them all
     for (const t of Object.keys(db)) db[t].clear();
     const hids = Array.from({ length: 26 }, (_, i) => `2026-h${String(i).padStart(2, '0')}`);
     hids.forEach((id, i) => ev(id, `Held Test Show ${i}`, addD('2027-01-08', 7 * i), 2, []));
+    ev('2026-h-cancel', 'Held Cancel Test Show', '2027-08-06', 2, []);
     const htfile = path.join(home, 'br-held-targets.json'), hrfile = path.join(home, 'br-held-research.json');
-    fs.writeFileSync(htfile, JSON.stringify({ targets: hids.map(id => tgOf(id)) }));
-    fs.writeFileSync(hrfile, JSON.stringify({ meeting: '2027-01-13', results: Object.fromEntries(hids.map((id, i) => [id, found(addD('2027-01-08', 7 * i + 1), addD('2027-01-08', 7 * i + 2), `https://heldtest${i}.org/`)])) }));
+    fs.writeFileSync(htfile, JSON.stringify({ targets: [...hids, '2026-h-cancel'].map(id => tgOf(id)) }));
+    fs.writeFileSync(hrfile, JSON.stringify({ meeting: '2027-01-13', results: Object.fromEntries(hids.map((id, i) => [id, found(addD('2027-01-08', 7 * i + 1), addD('2027-01-08', 7 * i + 2), `https://heldtest${i}.org/`)]).concat([['2026-h-cancel', cancelledAt('https://heldcanceltest.org/news')]])) }));
     const held0 = snap();
     const heldApply = max => node('scripts/board-research.mjs', 'apply', '--targets', htfile, '--research', hrfile, '--mode', 'dates', '--label', 'first-pass', '--date', '2026-10-01', '--apply', '--max-date-changes', max);
     r = await heldApply('25');
     const hd = latest(), h3 = (hd.held || []).find(x => x.id === '2026-h03') || {};
-    ok(r.code === 5 && snap() === held0 && !hd.changes.length && (hd.held || []).length === 26, '26 moves with --max-date-changes 25: exit 5, nothing moved, all 26 held: ' + r.code + ' ' + (hd.held || []).length);
+    const hc = (hd.held || []).find(x => x.id === '2026-h-cancel') || {};
+    ok(r.code === 5 && snap() === held0 && !hd.changes.length && !hd.cancelledWritten.length && (hd.held || []).length === 27 && hd.held.filter(x => !x.cancel).length === 26,
+      '26 moves and 1 cancellation with --max-date-changes 25: exit 5, nothing moved, nothing cancelled, all 27 held: ' + r.code + ' ' + (hd.held || []).length);
+    ok(hc.cancel === true && hc.to === null && hc.source === 'https://heldcanceltest.org/news' && hc.host === 'heldcanceltest.org' && hc.from && hc.from.start === '2027-08-06' && hc.applied === false && !T('events').get('2026-h-cancel').dead,
+      'an unstaffed cancellation from the show\'s own page counts toward the cap: held (cancel: true, a move\'s row shape), not written: ' + JSON.stringify(hc));
+    ok(/27 changes at once \(26 date moves, 1 cancellation\) is more than 25; .*no dates were moved and no show was marked cancelled; all of them are held\. Filled or corrected fields, application dates, and the confirmed and Vector-date-only notes were written\./.test(hd.stopped || ''),
+      'the exit-5 note says what was and was not written: ' + hd.stopped);
     ok(h3.from && h3.from.start === '2027-01-29' && h3.to && h3.to.start === '2027-01-30' && h3.to.end === '2027-01-31' && h3.source === 'https://heldtest3.org/' && h3.host === 'heldtest3.org' && h3.basis === 'researched' && h3.applied === false && Array.isArray(h3.affected),
       'each held row carries its from, to, page and reps, as a move\'s row does: ' + JSON.stringify(h3));
-    ok(hd.counts.held === 26 && /Held/.test(fs.readFileSync(path.join(outd, 'reports', 'first-pass-2026-10-01.md'), 'utf8')), 'the held moves are counted and in the report');
+    ok(hd.counts.held === 27 && /Held/.test(fs.readFileSync(path.join(outd, 'reports', 'first-pass-2026-10-01.md'), 'utf8')), 'the held moves are counted and in the report');
     r = await heldApply('100000');
     const ha = latest();
-    ok(r.code === 0 && ha.changes.length === 26 && ha.changes.every(c => c.applied) && !(ha.held || []).length && T('events').get('2026-h03').startDate === '2027-01-30', 'the same files with --max-date-changes 100000: all 26 applied: ' + r.code + ' ' + ha.changes.length);
+    ok(r.code === 0 && ha.changes.length === 26 && ha.changes.every(c => c.applied) && !(ha.held || []).length && T('events').get('2026-h03').startDate === '2027-01-30'
+      && T('events').get('2026-h-cancel').dead === true && ha.cancelledWritten.map(x => x.id).join() === '2026-h-cancel' && ha.cancelledWritten[0].applied, 'the same files with --max-date-changes 100000: all 26 applied: ' + r.code + ' ' + ha.changes.length);
   });
 
   // ---- the redesigned Show Research runs (2026-12-08): one series key per multi-week show, and a --through range
