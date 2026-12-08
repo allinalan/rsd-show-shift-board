@@ -1865,6 +1865,36 @@ def post(route, text, mention=None, fallback=True, **k):
     fs.writeFileSync(vcFile, JSON.stringify({ rows: rows.slice(0, 3) }));
     r = await ec('--vc', vcFile, '--apply', '--date', '2026-10-01');
     ok(r.code === 4, 'event-check: a VC pull too small to judge against exits 4 and writes nothing');
+
+    // --through (2026-12-08): the first pass and final check research up to the meeting's range, well past 200 days out;
+    // the date replaces only the scopeDaysAhead upper bound (the lower bound and the window padding are unchanged)
+    for (const t of Object.keys(db)) db[t].clear();
+    e('2026-old', 'Old Fall Fair', '2026-10-09', ['Eli'], { vcNumber: '00500000', vcStatus: 'Booked', status: 'Booked' });   // 67 days back: out either way
+    e('2027-near', 'Near Winter Fest', '2027-01-15', ['Eli'], { year: 2027, vcNumber: '00500001', vcStatus: 'Booked', status: 'Booked' });
+    e('2027-far', 'Far Harvest Fest', '2027-09-10', [], { year: 2027, vcNumber: '00500002', vcStatus: 'Booked', status: 'Booked' });  // 269 days out
+    const thruFile = path.join(home, 'ec-thru-vc.json');
+    fs.writeFileSync(thruFile, JSON.stringify({ coordinator: 'Matt Foss', rows: [
+      { eventNumber: '00500000', name: 'Old Fall Fair', status: 'Booked', startDate: '2026-10-09', endDate: '2026-10-11' },
+      { eventNumber: '00500001', name: 'Near Winter Fest', status: 'Booked', startDate: '2027-01-15', endDate: '2027-01-17' },
+      { eventNumber: '00500002', name: 'Far Harvest Fest', status: 'Booked', startDate: '2027-09-10', endDate: '2027-09-12' }, ...filler] }));
+    r = await ec('--window', '--date', '2026-12-15');
+    let tw = JSON.parse(r.stdout || '{}');
+    ok(r.code === 0 && tw.to === '2027-03-01' && tw.from === '2026-12-16' && tw.events === 1,
+      'event-check --window, no --through: the 2027-09-10 show is past the 200 days and does not move `to` (2027-01-15 + 45): ' + r.stdout);
+    r = await ec('--window', '--date', '2026-12-15', '--through', '2027-12-31');
+    tw = JSON.parse(r.stdout || '{}');
+    ok(r.code === 0 && tw.to === '2027-10-25' && tw.from === '2026-12-16' && tw.events === 2,
+      'event-check --window --through: `to` is the latest in-scope show + max(pad, 45) days (2027-09-10 + 45), `from` unchanged: ' + r.stdout);
+    const thruIds = async (...a) => { const x = await ec('--vc', thruFile, '--date', '2026-12-15', ...a);
+      return { code: x.code, ids: JSON.parse(fs.readFileSync(path.join(outd, 'event-check', 'latest.json'), 'utf8')).events.map(v => v.id).sort().join() }; };
+    let ti = await thruIds();
+    ok(ti.code === 0 && ti.ids === '2027-near', 'event-check, no --through: a VC-numbered show 269 days out is out of scope: ' + ti.ids);
+    ti = await thruIds('--through', '2027-12-31');
+    ok(ti.code === 0 && ti.ids === '2027-far,2027-near', 'event-check --through 2027-12-31: it is in scope, and a show 67 days back still is not: ' + ti.ids);
+    for (const bad of [['--through', '2027-02-30'], ['--through', '2027-12'], ['--through']]) {
+      r = await ec('--window', '--date', '2026-12-15', ...bad);
+      ok(r.code === 1 && /--through YYYY-MM-DD \(got (2027-02-30|2027-12|nothing)\)/.test(r.stderr) && !r.stdout, `event-check: a bad --through (${bad.slice(1).join() || 'none'}) exits 1 and says why: ` + r.stderr.split('\n')[0]);
+    }
   });
 
   // ---- fill-dates: a blank Start Date comes from the show's own days, then VC, then a page online (Alan, 2026-10-06)
