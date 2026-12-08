@@ -91,12 +91,14 @@ const section = async (name, fn) => {
 let r;                                           // the last command's result; every block reuses it
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'board-test-'));
 let base = '';
-// The tick reads which research runs already reached the board from <out>/research/done/ (scripts/board-research.mjs
-// apply leaves a file per run there; only the names are read). board() gets a temp out dir, never this checkout's own
-// out/, so no run of these tests depends on what the machine's real research runs have left behind.
+// The tick reads which research runs already finished from <out>/research/done/ (scripts/board-research.mjs apply
+// leaves a file per run there, state "writing" while it writes the board and "done" when it has finished). board()
+// gets a temp out dir, never this checkout's own out/, so no run of these tests depends on what the machine's real
+// research runs have left behind.
 const tickOut = path.join(home, 'tick-out');
-const ranIn = (dir, routine, meeting, on) => { const d = path.join(dir, 'research', 'done'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, `${routine}-${meeting}-on-${on}.json`), '{}'); };
-const ran = (routine, meeting, on) => ranIn(tickOut, routine, meeting, on);      // that run reached the board on that day
+const ranIn = (dir, routine, meeting, on, state = 'done') => { const d = path.join(dir, 'research', 'done'); fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, `${routine}-${meeting}-on-${on}.json`), JSON.stringify({ label: routine, meeting, date: on, state })); };
+const ran = (routine, meeting, on, state) => ranIn(tickOut, routine, meeting, on, state);      // that run's mark, as apply leaves it
 const noRuns = () => fs.rmSync(path.join(tickOut, 'research'), { recursive: true, force: true });
 const board = (args, env = {}) => new Promise(r => execFile(process.execPath, [path.join(REPO, 'scripts/board.mjs'), ...args],
   { env: { ...childEnv(), PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_OUT_DIR: tickOut, ...env } }, (err, stdout, stderr) => r({ code: err ? err.code : 0, stdout, stderr })));
@@ -173,47 +175,49 @@ try {
 
   await section('board.mjs: tick and seed', async () => {
     // ---- tick
-    T('settings').set('division', { meetings: ['2027-01-15'] });
+    // The two show research runs (2026-12-08): the first pass is due from 35 through 21 days before a meeting, the final
+    // check from 10 through 1 days before, each until a "done" mark for that meeting is in out/research/done/. The tick
+    // only shows them: Vector Stat Manager's research drop starts them. The meeting is Jan 13 2027: day 35 is Dec 9,
+    // day 21 Dec 23, day 10 Jan 3, day 1 Jan 12. ran() is the mark scripts/board-research.mjs apply leaves (the
+    // end-to-end check is in the run-mark block).
+    T('settings').set('division', { meetings: ['2027-01-13'] });
     const due = async d => JSON.parse((await board(['tick', '--json', '--date', d])).stdout).due.map(x => x.routine);
     const dueFullEarly = async d => JSON.parse((await board(['tick', '--json', '--date', d])).stdout).due;
-    ok((await due('2027-01-08')).join() === 'date-research', 'tick: the date research 7 days before a meeting');
-    ok((await due('2027-01-13')).join() === 'preflight', 'tick: the preflight 2 days before a meeting');
-    ok((await dueFullEarly('2027-01-08'))[0].auto === true && (await dueFullEarly('2027-01-13'))[0].auto === true, 'tick: both run themselves (auto)');
-    // Each research run is a window with a done mark (2026-11-13), not one day: due from its first day until it has
-    // reached the board for that meeting, or its window ends. The meeting is Jan 15: day 7 is Jan 8, day 3 Jan 12, day 2
-    // Jan 13. ran() is the mark scripts/board-research.mjs apply leaves (the end-to-end check is in its own block).
-    const research = async d => (await due(d)).filter(x => x === 'date-research' || x === 'preflight').join();
+    const research = async d => (await due(d)).filter(x => ['first-pass', 'final-check', 'date-research', 'preflight'].includes(x)).join();
     const each = async (days, want) => { for (const d of days) if ((await research(d)) !== want) return `${d}: ${await research(d)}`; return true; };
+    const span = (from, to) => { const o = []; for (let d = new Date(from + 'T12:00:00Z'); d.toISOString().slice(0, 10) <= to; d.setUTCDate(d.getUTCDate() + 1)) o.push(d.toISOString().slice(0, 10)); return o; };
     noRuns();
-    ok((await research('2027-01-07')) === '', 'window: the date research is never due before day 7');
-    ok((await each(['2027-01-09', '2027-01-10', '2027-01-11', '2027-01-12'], 'date-research')) === true, 'window: a date research that failed on day 7 (it left no mark) is due again on day 6, and on days 5, 4 and 3');
-    const d7 = (await dueFullEarly('2027-01-08'))[0], d6 = (await dueFullEarly('2027-01-09'))[0];
-    ok(d7.retry === false && d7.daysBefore === 7 && d6.retry === true && d6.daysBefore === 6 && d6.auto === true && d6.meeting === '2027-01-15' && /has not reached the board for this meeting yet/.test(d6.note), 'window: a later day says it is a second try, and how many days before the meeting it is');
-    ok((await research('2027-01-13')) === 'preflight', 'window: the date research is never due after day 3, even when it never ran (the preflight takes over on day 2)');
-    ran('date-research', '2027-01-15', '2027-01-08');
-    ok((await each(['2027-01-08', '2027-01-09', '2027-01-10', '2027-01-11', '2027-01-12'], '')) === true, 'window: a date research that reached the board on day 7 is not due again that day, or on days 6, 5, 4 and 3');
-    noRuns(); ran('date-research', '2027-01-15', '2027-01-10');
-    ok((await each(['2027-01-11', '2027-01-12'], '')) === true, 'window: one that failed on days 7 and 6 and reached the board on day 5 is not due on days 4 and 3');
-    noRuns(); ran('date-research', '2027-01-15', '2026-12-10'); ran('date-research', '2027-04-28', '2027-01-08'); ran('preflight', '2027-01-15', '2027-01-08');
-    fs.writeFileSync(path.join(tickOut, 'research', 'done', 'date-research-2027-01-15.json'), '{}'); fs.writeFileSync(path.join(tickOut, 'research', 'done', 'notes.txt'), 'x');
-    ok((await research('2027-01-08')) === 'date-research' && (await research('2027-01-09')) === 'date-research', 'window: a run forced by hand weeks early, another meeting\'s run, the other routine\'s run or a stray file is not this window\'s run');
-    noRuns();
-    ok((await research('2027-01-12')) === 'date-research', 'window: the preflight is never due before day 2');
-    ok((await each(['2027-01-13', '2027-01-14', '2027-01-15'], 'preflight')) === true, 'window: a preflight that failed on day 2 is due again the day before the meeting, and on the meeting day');
-    const p1 = (await dueFullEarly('2027-01-14'))[0], p0 = (await dueFullEarly('2027-01-15'))[0];
-    ok(p1.routine === 'preflight' && p1.retry === true && p1.daysBefore === 1 && p0.daysBefore === 0 && /meeting day/.test(p0.note), 'window: the preflight\'s later days say so too');
-    ok((await research('2027-01-16')) === '', 'window: the preflight is never due after the meeting day');
-    ran('preflight', '2027-01-15', '2027-01-13');
-    ok((await each(['2027-01-13', '2027-01-14', '2027-01-15'], '')) === true, 'window: a preflight that reached the board on day 2 is not due again that day, the next day or the meeting day');
-    noRuns(); ran('preflight', '2027-01-15', '2027-01-14');
-    ok((await research('2027-01-15')) === '', 'window: one that failed on day 2 and reached the board the day before the meeting is not due on the meeting day');
-    noRuns(); ran('date-research', '2027-01-15', '2027-01-08');
-    ok((await research('2027-01-13')) === 'preflight', 'window: the date research having run does not stop the preflight');
+    ok((await research('2026-12-08')) === '', 'tick: no first pass 36 days before a meeting');
+    ok((await research('2026-12-09')) === 'first-pass' && (await research('2026-12-23')) === 'first-pass', 'tick: the first pass is due 35 days before a meeting and still 21 days before');
+    ok((await each(span('2026-12-09', '2026-12-23'), 'first-pass')) === true, 'tick: the first pass is due every day from 35 through 21 days before');
+    ok((await research('2026-12-24')) === '' && (await each(span('2026-12-24', '2027-01-02'), '')) === true, 'tick: nothing from 20 through 11 days before');
+    ok((await research('2027-01-03')) === 'final-check' && (await research('2027-01-12')) === 'final-check', 'tick: the final check is due 10 days before a meeting and still the day before');
+    ok((await each(span('2027-01-03', '2027-01-12'), 'final-check')) === true, 'tick: the final check is due every day from 10 through 1 days before (date-research and preflight never are)');
+    ok((await research('2027-01-13')) === '' && (await research('2027-01-14')) === '', 'tick: nothing on the meeting day or after it');
+    const fp = (await dueFullEarly('2026-12-09'))[0], fc = (await dueFullEarly('2027-01-12'))[0];
+    ok(fp.routine === 'first-pass' && fp.meeting === '2027-01-13' && fp.auto === true && fp.daysBefore === 35 && /drop/.test(fp.note)
+      && fc.routine === 'final-check' && fc.meeting === '2027-01-13' && fc.auto === true && fc.daysBefore === 1 && /drop/.test(fc.note),
+      'tick: each entry names the meeting, how many days before it is, and is auto (the research drop starts it): ' + JSON.stringify([fp, fc]));
+    ran('first-pass', '2027-01-13', '2026-12-15', 'writing');
+    ok((await research('2026-12-16')) === 'first-pass', 'tick: a first pass that started writing the board and never finished (state "writing") is still due');
+    ran('first-pass', '2027-01-13', '2026-12-15');
+    ok((await each(['2026-12-09', '2026-12-15', '2026-12-16', '2026-12-23'], '')) === true, 'tick: a first pass with a "done" mark for the meeting is not due again');
+    ok((await research('2027-01-03')) === 'final-check', 'tick: the first pass being done does not stop the final check');
+    ran('final-check', '2027-01-13', '2027-01-05');
+    ok((await each(['2027-01-05', '2027-01-06', '2027-01-12'], '')) === true, 'tick: a final check with a "done" mark for the meeting is not due again');
+    noRuns(); ran('first-pass', '2027-04-28', '2026-12-10'); ran('final-check', '2027-01-13', '2026-12-10'); ran('preflight', '2027-01-13', '2026-12-10'); ran('date-research', '2027-01-13', '2026-12-10');
+    fs.writeFileSync(path.join(tickOut, 'research', 'done', 'first-pass-2027-01-13.json'), '{"state":"done"}'); fs.writeFileSync(path.join(tickOut, 'research', 'done', 'notes.txt'), 'x');
+    fs.writeFileSync(path.join(tickOut, 'research', 'done', 'first-pass-2027-01-13-on-2026-12-10.json.tmp'), '{"state":"done"}');
+    ok((await research('2026-12-11')) === 'first-pass', 'tick: another meeting\'s mark, the other run\'s mark, a retired run\'s mark, a half-written .tmp or a stray file is not this run\'s');
+    noRuns(); ran('first-pass', '2027-01-13', '2026-12-15'); fs.writeFileSync(path.join(tickOut, 'research', 'done', 'first-pass-2027-01-13-on-2026-12-15.json'), 'not json');
+    r = await board(['tick', '--json', '--date', '2026-12-16']);
+    ok(r.code === 1 && /first-pass-2027-01-13-on-2026-12-15\.json/.test(r.stderr) && r.stdout === '', 'tick: a mark that cannot be read stops the tick and names the file (never a guess that could repeat a run or skip one): ' + r.stderr.slice(0, 160));
     noRuns(); fs.mkdirSync(path.join(tickOut, 'research'), { recursive: true }); fs.writeFileSync(path.join(tickOut, 'research', 'done'), 'not a folder');
-    r = await board(['tick', '--json', '--date', '2027-01-09']);
-    ok(r.code === 1 && /ENOTDIR|not a directory/.test(r.stderr) && r.stdout === '', 'window: marks that cannot be read stop the tick with the reason (never a guess that could repeat a run or skip one): ' + r.stderr.slice(0, 120));
-    // the rest of this block asks about ordinary days: both runs reached the board on their first morning
-    noRuns(); ran('date-research', '2027-01-15', '2027-01-08'); ran('preflight', '2027-01-15', '2027-01-13');
+    r = await board(['tick', '--json', '--date', '2026-12-16']);
+    ok(r.code === 1 && /ENOTDIR|not a directory/.test(r.stderr) && r.stdout === '', 'tick: marks that cannot be read stop the tick with the reason: ' + r.stderr.slice(0, 120));
+    // the rest of this block asks about ordinary days around a Jan 15 meeting: both runs finished on their first morning
+    T('settings').set('division', { meetings: ['2027-01-15'] });
+    noRuns(); ran('first-pass', '2027-01-15', '2026-12-15'); ran('final-check', '2027-01-15', '2027-01-05');
     ok((await due('2027-01-16')).length === 0, 'tick: nothing the day after a meeting (the sweep waits a day for the picks to reach the board)');
     const dueFull = async d => JSON.parse((await board(['tick', '--json', '--date', d])).stdout).due;
     let bs = (await dueFull('2027-01-17')).find(x => x.routine === 'booking-sweep');
@@ -244,14 +248,14 @@ try {
 
     // ---- seed never empties a field the database has filled. seed/settings.json ships
     // meetings: [] because the dates live in seed/private/go-live.md and this repo is public;
-    // a plain upsert wiped them, and tick.py would then never report preflight due.
+    // a plain upsert wiped them, and tick.py would then never report a pre-meeting run due.
     T('settings').set('division', { ...T('settings').get('division'), meetings: ['2027-01-15'], name: 'Hand-edited Division' });
     r = await board(['seed', '--force']);
     ok(r.code === 0, 'seed --force exits 0: ' + r.stderr.slice(-200));
     ok(JSON.stringify(T('settings').get('division').meetings) === '["2027-01-15"]', 'seed: keeps meeting dates the seed file does not carry');
     ok(T('settings').get('division').name === 'Rising Sun Division', 'seed: a filled field in the seed still overwrites the database');
     ok(/kept \d+ field/.test(r.stderr), 'seed: says out loud which fields it kept');
-    ok((await due('2027-01-08')).join() === 'date-research', 'seed: tick still reports the date research due afterwards');
+    ok((await due('2027-01-08')).join() === 'final-check', 'seed: tick still reports the final check due afterwards');
   });
 
   await section('board.mjs: kiosks (the Kiosk Schedule tab)', async () => {
@@ -345,17 +349,21 @@ try {
     for (const f of ['deploy/tick.py', 'scripts/board.mjs', 'scripts/lib/roster-sync.mjs', 'scripts/lib/kiosk-rates.mjs', 'scripts/lib/series.mjs', 'config/event-check.json', '.gitignore']) { fs.mkdirSync(path.dirname(path.join(stage, f)), { recursive: true }); fs.copyFileSync(path.join(REPO, f), path.join(stage, f)); }
     fs.writeFileSync(path.join(stage, 'ROSTER-PAUSED'), '');     // these blocks are about the due list; the roster step has its own block
     // Jan 14 is the "nothing due" day of these blocks. It is the day before the meeting, so it is an ordinary day only
-    // once the preflight has reached the board (the window, 2026-11-13): the stage's own out/ says it did, on day 2.
-    ranIn(path.join(stage, 'out'), 'preflight', '2027-01-15', '2027-01-13');
+    // once the final check has finished (2026-12-08): the stage's own out/ says it did, 10 days before.
+    ranIn(path.join(stage, 'out'), 'final-check', '2027-01-15', '2027-01-05');
     const tickpy = (...a) => run('/usr/bin/python3', ['-B', path.join(stage, 'deploy/tick.py'), '--dry', ...a]);
     r = await tickpy('--date', '2027-01-17');
     ok(r.code === 0 && /WOULD POST TO SLACK/.test(r.stdout) && /WOULD iMESSAGE ALAN/.test(r.stdout) && /training sign-in sheet/.test(r.stdout), 'tick.py --dry: a due routine produces one Slack + one iMessage notice: ' + r.stderr);
-    r = await tickpy('--date', '2027-01-08');
-    ok(r.code === 0 && /due, runs itself: date-research/.test(r.stdout) && !/WOULD/.test(r.stdout), 'tick.py --dry: the date research runs itself, no notice: ' + r.stdout);
+    r = await tickpy('--date', '2026-12-11');
+    ok(r.code === 0 && /due, runs itself: first pass \(meeting 2027-01-15, 35 days before; the research drop starts it\)/.test(r.stdout) && !/WOULD/.test(r.stdout) && !/VectorConnect|\bVC\b/.test(r.stdout),
+      'tick.py --dry: the first pass is logged in words, no notice: ' + r.stdout);
     r = await tickpy('--date', '2027-01-14');
     ok(r.code === 0 && /nothing due/.test(r.stdout) && !/WOULD/.test(r.stdout), 'tick.py --dry: nothing due means no notices');
-    r = await tickpy('--date', '2027-01-09');
-    ok(r.code === 0 && /due, runs itself: date-research/.test(r.stdout) && !/WOULD/.test(r.stdout), 'tick.py --dry: a date research that has not reached the board is logged as due again the next day, still no notice: ' + r.stdout);
+    T('settings').set('division', { meetings: ['2027-01-15', '2027-04-28'] });
+    r = await tickpy('--date', '2027-04-20');
+    T('settings').set('division', { meetings: ['2027-01-15'] });
+    ok(r.code === 0 && /due, runs itself: final check \(meeting 2027-04-28, 8 days before; the research drop starts it\)/.test(r.stdout) && !/WOULD/.test(r.stdout) && !/first.pass|date-research|preflight/.test(r.stdout),
+      'tick.py --dry: the final check is logged in words, no notice: ' + r.stdout);
     r = await tickpy('--date', '2027-01-20');
     ok(r.code === 0 && /due, runs itself: booking-sweep/.test(r.stdout) && !/WOULD/.test(r.stdout), 'tick.py --dry: a routine that runs itself (the booking sweep) is logged, never a "go run it" notice: ' + r.stdout);
     r = await tickpy('--date', '2027-01-17');
@@ -383,9 +391,9 @@ sys.exit(tick.main())
 
     // the kill switch, on a day a routine IS due: one log line, exit 0, nothing decided, nothing sent
     fs.writeFileSync(path.join(stage, 'PAUSED'), '');
-    r = await tickreal('--date', '2027-01-08');
+    r = await tickreal('--date', '2026-12-11');
     ok(r.code === 0 && /PAUSED file present: doing nothing/.test(r.log) && count(r.log, /\n/g) === 1 && r.stdout === '', 'tick.py: PAUSED present logs one line, exits 0, sends no notices: ' + r.stderr + r.stdout);
-    r = await tickpy('--date', '2027-01-08');
+    r = await tickpy('--date', '2026-12-11');
     ok(r.code === 0 && /PAUSED file present: doing nothing/.test(r.stdout) && !/WOULD/.test(r.stdout), 'tick.py --dry: PAUSED present means no notices either');
     fs.rmSync(path.join(stage, 'PAUSED'));
 
@@ -2434,10 +2442,10 @@ def post(route, text, mention=None, fallback=True, **k):
   });
 
   await section('research runs: the done mark, from board-research apply (2026-11-13; first pass and final check 2026-12-08)', async () => {
-    // apply --apply leaves out/research/done/<label>-<meeting>-on-<date>.json when it starts writing the board, and
-    // board.mjs tick reads the names: a run that reached the board is never due again in its window (the tick's side is
-    // tested in 'board.mjs: tick and seed'). Since 2026-12-08 the runs are first-pass and final-check; the retired
-    // date-research and preflight leave no mark.
+    // apply --apply leaves out/research/done/<label>-<meeting>-on-<date>.json when it starts writing the board (state
+    // "writing") and stamps it "done" when it finishes; board.mjs tick reads it: a finished run is not due again (the
+    // tick's own rules are tested in 'board.mjs: tick and seed'; the round trip is checked here). Since 2026-12-08 the
+    // runs are first-pass and final-check; the retired date-research and preflight leave no mark.
     for (const t of Object.keys(db)) db[t].clear();
     const show = (id, name, first, extra = {}) => { const dates = [first, new Date(Date.parse(first + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10)], days = ['Saturday', 'Sunday'];
       T('events').set(id, { year: 2027, name, weekend: first, startDate: dates[0], endDate: dates[1], days, dates, booths: [{ label: '', days, dates, shifts: [{ label: 'Shift 1', slots: [{ rep: '', ft: [] }, { rep: '', ft: [] }] }] }], status: 'Prospective', ...extra }); };
@@ -2466,6 +2474,10 @@ def post(route, text, mention=None, fallback=True, **k):
     const half = marks().length === 1 ? JSON.parse(fs.readFileSync(path.join(doneDir, marks()[0]), 'utf8')) : {};
     ok(r.code === 1 && /this write fails/.test(r.stderr) && T('events').get('2027-wa').startDate === '2027-03-13' && marks().join() === 'first-pass-2027-01-13-on-2026-12-15.json' && half.state === 'writing' && half.meeting === '2027-01-13' && half.label === 'first-pass',
       'run mark: a first pass that dies while writing the board (one show moved, the next write failed) has already left its mark, state "writing": ' + r.code + ' ' + marks().join());
+    // end to end with the tick: it reads these very files (BOARD_OUT_DIR = this block's out dir)
+    T('settings').set('division', { meetings: ['2027-01-13'] });
+    const tickDue = async d => { const t = await board(['tick', '--json', '--date', d], { BOARD_OUT_DIR: outd }); return t.code === 0 ? JSON.parse(t.stdout).due.map(x => x.routine).join() : 'tick failed: ' + t.stderr; };
+    ok((await tickDue('2026-12-16')) === 'first-pass', 'run mark → tick: a first pass that died while writing is still due the next day: ' + await tickDue('2026-12-16'));
     r = await apply('final-check', '2027-01-05', '--apply');
     const fc = 'final-check-2027-01-13-on-2027-01-05.json', full = marks().includes(fc) ? JSON.parse(fs.readFileSync(path.join(doneDir, fc), 'utf8')) : {};
     ok(r.code === 0 && marks().join() === `${fc},first-pass-2027-01-13-on-2026-12-15.json` && full.state === 'done' && full.label === 'final-check' && full.meeting === '2027-01-13' && full.date === '2027-01-05'
@@ -2473,6 +2485,8 @@ def post(route, text, mention=None, fallback=True, **k):
     r = await apply('first-pass', '2026-12-16', '--apply');
     const fp = 'first-pass-2027-01-13-on-2026-12-16.json', fpm = marks().includes(fp) ? JSON.parse(fs.readFileSync(path.join(doneDir, fp), 'utf8')) : {};
     ok(r.code === 0 && fpm.state === 'done' && fpm.label === 'first-pass', 'run mark: first-pass for 2027-01-13 writes first-pass-2027-01-13-on-<today>.json, state "done": ' + marks().join());
+    ok((await tickDue('2026-12-17')) === '' && (await tickDue('2026-12-23')) === '', 'run mark → tick: once a first pass for the meeting finishes, the tick no longer shows it due: ' + await tickDue('2026-12-17'));
+    ok((await tickDue('2027-01-06')) === '' && (await tickDue('2027-01-11')) === '', 'run mark → tick: the finished final check is not due again either: ' + await tickDue('2027-01-06'));
     const n = marks().length;
     r = await apply('preflight', '2027-01-11', '--apply');
     ok(r.code === 0 && marks().length === n, 'run mark: the retired preflight leaves no mark: ' + marks().join());
@@ -2540,7 +2554,7 @@ def post(route, text, mention=None, fallback=True, **k):
     fs.writeFileSync(mfile, JSON.stringify({ reps: master }));
     T('settings').set('division', { meetings: ['2027-01-15'], roster: boardRoster });
     fs.rmSync(path.join(stage, 'ROSTER-PAUSED'), { force: true });
-    ranIn(path.join(stage, 'out'), 'preflight', '2027-01-15', '2027-01-13');   // Jan 14 below is an ordinary day: the preflight ran on day 2
+    ranIn(path.join(stage, 'out'), 'final-check', '2027-01-15', '2027-01-05');   // Jan 14 below is an ordinary day: the final check finished 10 days before
     const tickpy = (...a) => run('/usr/bin/python3', ['-B', path.join(stage, 'deploy/tick.py'), '--dry', ...a]);
     r = await tickpy('--date', '2027-01-14');
     ok(r.code === 0 && /WOULD UPDATE THE ROSTER/.test(r.stdout) && /Off \(left the team\): Drew \(Drew Park\), Emery \(Emery Cole\)/.test(r.stdout) && /nothing due/.test(r.stdout) && JSON.stringify(T('settings').get('division').roster) === JSON.stringify(boardRoster), 'tick.py --dry: the roster change is printed, nothing written, the due list still decided: ' + r.stdout + r.stderr);

@@ -1,15 +1,18 @@
 ---
 name: board-preflight
-description: "The HAND-RUN FALLBACK for the pre-meeting research on the RSD Show Shift Board. Since 2026-09-24 it runs itself from rsd-shift-picking (com.rsd.preflight): the date research 7 days before a shift-picking meeting and the preflight 2 days before, with Claude and web search, writing the board by script and texting/emailing the report. Use this skill only when Alan asks to run the pre-meeting research by hand, or when the unattended run failed and he wants it done now: 'run the preflight by hand', 'verify the dates before shift picking'."
+description: "The HAND-RUN FALLBACK for the pre-meeting show research on the RSD Show Shift Board. It runs itself from rsd-shift-picking: Vector Stat Manager's research drop starts the first pass (35-21 days before a shift-picking meeting) and the final check (10-1 days before), with Claude and web search, writing the board by script and reporting to Alan and the coordinators. Use this skill only when Alan asks to run the pre-meeting research by hand, or when the unattended run failed and he wants it done now: 'run the preflight by hand', 'run the first pass by hand', 'run the final check by hand', 'verify the dates before shift picking'."
 ---
 
 # board-preflight
 
-**Runs itself since 2026-09-24.** rsd-shift-picking's `run-preflight.sh` (launchd com.rsd.preflight, 10:00) does
-this unattended: the date research 7 days before a meeting (every upcoming show's dates) and the full preflight 2
-days before (dates, venue, address, promoter, and the blanks the booking sweep needs). The board side is
-`scripts/board-research.mjs` (read its header for the rules), the research is Claude with web search, the report
-is texted to Alan and emailed to the coordinators, and reps whose days moved get texts once Alan approves.
+**Runs itself.** Since 2026-12-08 the pre-meeting research is two runs, both started by Vector Stat Manager's
+research drop (rsd-shift-picking): the **first pass**, 35 to 21 days before a meeting (every show in the meeting's
+range), and the **final check**, 10 to 1 days before (what is still not sure, plus the full fields: dates, venue,
+address, promoter, and the blanks the booking sweep needs). They replaced the date research (7 days before) and the
+preflight (2 days before). `board tick` only shows when each is due (`first-pass`, `final-check`), until a `done`
+mark for that meeting is in `out/research/done/`. The board side is `scripts/board-research.mjs` (read its header for
+the rules; `--label first-pass` or `--label final-check`), the research is Claude with web search, the report goes to
+Alan and the coordinators, and reps whose days moved get texts once Alan approves.
 Its date rule is Alan's: the date the show's own page states wins; nothing found online and VC disagrees = VC's
 dates, with a note on the board. What follows is the by-hand version, for when Alan asks for it.
 

@@ -284,7 +284,8 @@ export function decideAppDates(e, R, run, { today, manualWins = true } = {}) {
 }
 
 /**
- * The mark board.mjs tick reads (its researchRanOn): this pre-meeting run reached the board on TODAY, for that meeting.
+ * The mark board.mjs tick reads (its researchDone): this pre-meeting run reached the board on TODAY, for that meeting;
+ * the tick counts it once its state is "done".
  * Only the first pass and the final check of a known meeting get one (2026-12-08: the date research and the preflight
  * are retired and leave none). @returns the file, or null when none is due
  */
