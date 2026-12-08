@@ -2153,8 +2153,8 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(T('events').get('2026-m3').booths[0].dates.join() === '2026-11-07,2026-11-08' && out.failed.some(x => x.id === '2026-m3'), 'board-research: a failed lookup changes nothing (it is not "not found")');
     const C1 = T('events').get('2026-c1');
     ok(C1.datesEstimated === false && /confirmed on estimatedtestfair\.com/.test(C1.datesNote) && out.confirmed >= 2, 'board-research: confirmed dates clear the +364 guess');
-    ok(out.cancelled.some(x => x.id === '2026-x1') && out.cancelledAsk.some(x => x.id === '2026-x1' && x.reps.join() === 'Reed') && !out.cancelledWritten.length && !T('events').get('2026-x1').dead,
-      'board-research: a cancellation found online of a show someone is staffed on is a question with its reps, never written without --cancel-staffed');
+    ok(out.cancelled.some(x => x.id === '2026-x1') && !out.cancelledAsk.length && !out.cancelledWritten.length && !T('events').get('2026-x1').dead,
+      'board-research: in a run that is not first-pass or final-check (here --label preflight) a cancellation found online is reported, never written (as before)');
     const P1 = T('events').get('2026-p1'), PC = T('event_contacts').get('2026-p1');
     ok(P1.location === 'Test Park Pavilion' && P1.address === '12 Park Rd, Mesa Verde, AZ 85001' && P1.promoter === 'Promoter Test LLC' && P1.applyUrl === 'https://promotertest.com/apply' && P1.applyBy === '2026-11-15' && P1.cost === '$150' && P1.setting === 'outdoor', 'board-research (full): blanks filled from the official pages');
     ok(P1.applyOpens === '2026-09-01' && P1.applyBySource.kind === 'research' && P1.applyBySource.url === 'https://promotertest.com/apply' && /due November 15/.test(P1.applyBySource.quote)
@@ -2352,6 +2352,29 @@ def post(route, text, mention=None, fallback=True, **k):
     const ha = latest();
     ok(r.code === 0 && ha.changes.length === 26 && ha.changes.every(c => c.applied) && !(ha.held || []).length && T('events').get('2026-h03').startDate === '2027-01-30'
       && T('events').get('2026-h-cancel').dead === true && ha.cancelledWritten.map(x => x.id).join() === '2026-h-cancel' && ha.cancelledWritten[0].applied, 'the same files with --max-date-changes 100000: all 26 applied: ' + r.code + ' ' + ha.changes.length);
+
+    // only the two Show Research runs write cancellations; the booking sweep reports them, as it always has
+    for (const t of Object.keys(db)) db[t].clear();
+    ev('2026-s-free', 'Sweep Cancel Test Fest', '2026-12-04', 2, []);
+    ev('2026-s-staffed', 'Sweep Staffed Cancel Test Fest', '2026-12-11', 2, ['Reed']);
+    ev('2026-s-listing', 'Sweep Listing Cancel Test Fest', '2026-12-18', 2, []);
+    const stfile = path.join(home, 'br-sweep-targets.json'), srfile = path.join(home, 'br-sweep-research.json');
+    fs.writeFileSync(stfile, JSON.stringify({ targets: ['2026-s-free', '2026-s-staffed', '2026-s-listing'].map(id => tgOf(id)) }));
+    fs.writeFileSync(srfile, JSON.stringify({ meeting: '2027-01-13', results: { '2026-s-free': cancelledAt('https://sweepcanceltest.org/news'), '2026-s-staffed': cancelledAt('https://sweepstaffedtest.org/news'),
+      '2026-s-listing': cancelledAt('https://azfairs.example/sweep-listing', 'secondary') } }));
+    const sweep0 = snap();
+    const sweepApply = (lbl, ...more) => node('scripts/board-research.mjs', 'apply', '--targets', stfile, '--research', srfile, '--mode', 'full', '--label', lbl, '--date', '2026-10-01', '--apply', ...more);
+    r = await sweepApply('booking-sweep', '--max-date-changes', '0', '--cancel-staffed', '2026-s-staffed');
+    const sw = latest(), swmd = fs.readFileSync(path.join(outd, 'reports', 'booking-sweep-2026-10-01.md'), 'utf8');
+    ok(r.code === 0 && snap() === sweep0 && !sw.written && sw.cancelled.map(x => x.id).sort().join() === '2026-s-free,2026-s-listing,2026-s-staffed'
+      && !sw.cancelledWritten.length && !sw.cancelledAsk.length && !sw.held.length && !sw.stopped && !sw.questions.length,
+      'booking sweep: an official unstaffed cancellation (and a staffed one, and a listing\'s) is only reported in cancelled, as before: nothing written, held, asked or counted toward the cap: ' + r.code + ' ' + JSON.stringify([sw.cancelled.map(x => x.id), sw.cancelledWritten, sw.held.length, sw.stopped]));
+    ok(sw.cancelled.find(x => x.id === '2026-s-free').why === 'The 2026 festival is cancelled' && /## Cancelled, per the web \(not changed on the board\)\n- Sweep/.test(swmd)
+      && sw.cancelStaffedIgnored.length === 1 && /never writes cancellations/.test(sw.cancelStaffedIgnored[0].why), 'booking sweep: its report still lists them under "Cancelled, per the web (not changed on the board)": ' + JSON.stringify(sw.cancelStaffedIgnored));
+    r = await sweepApply('first-pass');
+    const fpw = latest(), SF = T('events').get('2026-s-free');
+    ok(r.code === 0 && SF.status === 'Cancelled' && SF.dead === true && fpw.cancelledWritten.map(x => x.id).join() === '2026-s-free' && fpw.cancelledAsk.map(x => x.id).join() === '2026-s-staffed'
+      && !T('events').get('2026-s-listing').dead, 'first pass: the same official unstaffed cancellation is written: ' + r.code + ' ' + JSON.stringify([SF.status, SF.dead, fpw.cancelledWritten.map(x => x.id)]));
   });
 
   // ---- the redesigned Show Research runs (2026-12-08): one series key per multi-week show, and a --through range

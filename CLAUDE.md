@@ -326,7 +326,8 @@ routines in `.claude/skills/` keep it true.
   found online and VC disagrees = VC's dates,
   with `datesNote` on the board saying so; a failed lookup changes nothing; multi-week shows are never moved; more than
   25 moves at once moves none (exit 5), each listed in full in the result's `held`. Since 2026-12-08 (the first pass and
-  final check): the show's own page (`official`) saying this year's show is cancelled marks it Cancelled on the board when
+  final check; the booking sweep still only reports cancellations): the show's own page (`official`) saying this year's
+  show is cancelled marks it Cancelled on the board when
   nobody is staffed (`cancelledWritten`; same fresh read, write, read-back and put-back as a move), and is a question with
   its reps when someone is (`cancelledAsk`; `apply --cancel-staffed <id,id,...>`, on Alan's word per show, writes only
   those ids and lists the reps' days as gone); "cancelled" from any other page is only a question; cancellations count

@@ -53,7 +53,9 @@
       id is in --cancel-staffed <id,id,...> (Alan's word, per show; an id that is not a staffed cancellation is
       ignored and listed in cancelStaffedIgnored), each rep's days listed as gone in the shape a move uses ({rep,
       from, to: null}, on the cancelledWritten row's `affected`). "Cancelled" from any other page is a question and
-      nothing is written: a dead show is never researched again
+      nothing is written: a dead show is never researched again. Only --label first-pass or final-check writes
+      cancellations; any other label (the booking sweep) only reports them in `cancelled`, as before, and they do not
+      count toward the cap
     - not found, and VC's run holds the board's -> Vector date only (vcOnlyRows); a last-year guess (datesEstimated)
       becomes "Dates match Vector; no page found" with datesSource basis vc; dates the team set are not touched
     - a failed lookup changes nothing (it is not "not found"); a multi-week show on one VC record is reported, never
@@ -194,7 +196,7 @@ export function decideDates(tgt, res, run) {
     // since 2026-12-08 a cancellation can be written (a dead show is never researched again), so like a move it needs the
     // show's own page: anything else saying "cancelled" (a listing, no confidence) is a question, nothing written
     if (d.confidence === 'official') return { kind: 'cancelled', source: d.sourceUrl, why: t(d.evidence) || t(d.note) };
-    return { kind: 'question', source: d.sourceUrl, confidence: d.confidence,
+    return { kind: 'question', source: d.sourceUrl, confidence: d.confidence, cancelled: true, evidence: t(d.evidence) || t(d.note),
       why: `${host(d.sourceUrl)} (not the show's own page) says this year's show is cancelled${t(d.evidence) ? `: "${t(d.evidence).slice(0, 200)}"` : ''}. Only the show's own page marks a show cancelled, so nothing was changed; if it is, mark it on the board` };
   }
   const found = d && d.found && validRun(d) && d.confidence !== 'none' && /^https?:\/\//i.test(t(d.sourceUrl)) && t(d.evidence)
@@ -308,6 +310,9 @@ async function apply() {
   // cancelled that he approved, by row id. Only those are written; every other staffed cancellation stays a question.
   if (flag('--cancel-staffed') && !opt('--cancel-staffed')) throw new Error('--cancel-staffed needs the row ids Alan approved: --cancel-staffed <id,id,...>');
   const approved = new Set(String(opt('--cancel-staffed') || '').split(',').map(x => x.trim()).filter(Boolean));
+  // only the two Show Research runs write cancellations (2026-12-08). Any other label (the booking sweep) keeps the old
+  // behaviour exactly: every cancellation is only reported in `cancelled`, nothing written, held or counted toward the cap
+  const writesCancels = RUNS.includes(label);
   const approvedWhy = new Map();                                       // an approved id that turned out not to be a staffed cancellation: why
   const out = { date: TODAY, label, mode, apply: flag('--apply'), written: false, researched: 0, confirmed: 0, skippedTiers: T.skippedTiers || [], changes: [], vcDisagrees: [], unconfirmed: [], cancelled: [], failed: [],
     notResearched: [], questions: [], fieldChanges: [], fieldNotes: [], appDates: appDates ? { manualWins, found: [], kept: [], notFound: [], rejected: [] } : null, usage: RS.usage || null, cost: RS.cost ?? null, capped: RS.capped || 0, maxCost: RS.maxCost ?? null,
@@ -342,6 +347,7 @@ async function apply() {
       ? "the page that says it is cancelled is not the show's own" : d.kind === 'failed' ? 'its lookup failed' : d.kind === 'not-researched' ? 'it was not researched' : 'its page does not say it is cancelled');
     if (d.kind === 'not-researched') out.notResearched.push(base);
     else if (d.kind === 'failed') out.failed.push({ ...base, why: d.why });
+    else if (!writesCancels && (d.kind === 'cancelled' || (d.kind === 'question' && d.cancelled))) out.cancelled.push({ ...base, source: d.source, why: d.kind === 'cancelled' ? d.why : d.evidence });
     else if (d.kind === 'cancelled') {
       // the page says this year's edition is cancelled (2026-12-08): nobody staffed = marked Cancelled on the board; someone
       // staffed = a question for Alan with its reps, written only when its id is in --cancel-staffed (his word)
@@ -421,7 +427,7 @@ async function apply() {
   }
   // an approved id (--cancel-staffed) that is not a staffed cancellation from the show's own page: ignored, and said
   for (const id of approved) if (!cancels.some(c => c.tgt.id === id && c.staffedOk) && !out.held.some(h => h.id === id && h.cancel && h.staffed))
-    out.cancelStaffedIgnored.push({ id, why: approvedWhy.get(id) || ((T.targets || []).some(x => x.id === id) ? 'no longer on the board' : 'not in this research file') });
+    out.cancelStaffedIgnored.push({ id, why: !writesCancels ? `a ${label} run never writes cancellations (only first-pass and final-check do)` : approvedWhy.get(id) || ((T.targets || []).some(x => x.id === id) ? 'no longer on the board' : 'not in this research file') });
   // from here on the board may change: the run is marked first, so the tick never starts it again by itself (a second
   // run costs money and can move dates). If the mark cannot be written, this stops before anything is written.
   if (flag('--apply')) markRun(label, RS.meeting, 'writing');
@@ -490,7 +496,8 @@ export function summaryMd(r) {
   sec('Days a move could not date (left as they were; set them on the board)', (r.changes || []).flatMap(x => (x.loose || []).map(l => ({ ...l, name: x.name }))),
     x => `${x.name}: "${x.label}"${x.booth ? ` (${x.booth})` : ''}${x.reps.length ? `, ${x.reps.join(', ')} on it` : ''}`);
   sec('VectorConnect disagrees with the event\'s own page (fix VC)', r.vcDisagrees, x => `${x.name}: VC ${x.vc.number} has ${fmt({ start: x.vc.start, end: x.vc.end })}, ${host(x.source)} says ${fmt(x.web)}`);
-  if (!r.cancelledWritten) sec('Cancelled, per the web (not changed on the board)', r.cancelled, x => `${x.name}: ${x.why} (${host(x.source)})`);   // a report from before 2026-12-08
+  // a run that never writes cancellations (the booking sweep), or a report from before 2026-12-08: reported only, as before
+  if (!r.cancelledWritten || !RUNS.includes(r.label)) sec('Cancelled, per the web (not changed on the board)', r.cancelled, x => `${x.name}: ${x.why} (${host(x.source)})`);
   sec('Cancelled, per the show\'s page (marked Cancelled on the board)', r.cancelledWritten, x => `${x.name} (${host(x.source)})${x.affected.length ? `; reps: ${repLine(x.affected)}` : ''}${x.applied ? '' : ' (not applied)'}`);
   sec('Cancelled, per the show\'s page, but reps are on it (nothing changed; asked)', r.cancelledAsk, x => `${x.name}: ${x.reps.join(', ')} (${host(x.source)})`);
   sec('Vector date only (no page found; Vector\'s dates hold the board\'s)', r.vcOnlyRows, x => `${x.name}: Vector ${x.vcNumber} ${fmt(x.vcRun)}`);
