@@ -314,7 +314,10 @@ routines in `.claude/skills/` keep it true.
   roll-in, `createdBy service:sheet-sync:roll-in`) that nobody has touched since (dates still estimated,
   Prospective, no VC number, no reps) and that starts more than `research.rolledLaterDays` (183) out is left out and listed
   as `rolledLater`, Alan 2026-10-24: a roll must not spend the next meeting's research money or trip the 25-move limit;
-  `rolledForLater()` in lib/dates.mjs, shared with fill-dates);
+  `rolledForLater()` in lib/dates.mjs, shared with fill-dates; `--through YYYY-MM-DD`, 2026-12-08, for the first pass
+  and final check: only shows whose first selling day is on or before it, rolled-for-later off for that call; each
+  target carries `series` = `<year>|<seriesKey(name)>` from `scripts/lib/series.mjs`, the rule board.mjs's Never list
+  uses, the show's id when the name is only month and year words, plus `tier` and `start`, the first selling day);
   `apply` takes the findings and writes the board. Alan's date rule: the date
   the show's own page states for this edition wins (quote and URL kept). Since 2026-11-13 a date MOVE needs that page
   (`confidence: "official"`: the event's, the promoter's or the host city's): dates found only on a third-party listing

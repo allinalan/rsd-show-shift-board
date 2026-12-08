@@ -342,7 +342,7 @@ try {
     fs.mkdirSync(path.join(home, '.rsd'), { recursive: true });
     fs.writeFileSync(path.join(home, '.rsd', 'board.env'), `BOARD_SUPABASE_URL=${base}\nBOARD_SERVICE_KEY=test\nBOARD_ALAN_IMESSAGE=+15555550100\n`);
     T('settings').set('division', { meetings: ['2027-01-15'] });
-    for (const f of ['deploy/tick.py', 'scripts/board.mjs', 'scripts/lib/roster-sync.mjs', 'scripts/lib/kiosk-rates.mjs', 'config/event-check.json', '.gitignore']) { fs.mkdirSync(path.dirname(path.join(stage, f)), { recursive: true }); fs.copyFileSync(path.join(REPO, f), path.join(stage, f)); }
+    for (const f of ['deploy/tick.py', 'scripts/board.mjs', 'scripts/lib/roster-sync.mjs', 'scripts/lib/kiosk-rates.mjs', 'scripts/lib/series.mjs', 'config/event-check.json', '.gitignore']) { fs.mkdirSync(path.dirname(path.join(stage, f)), { recursive: true }); fs.copyFileSync(path.join(REPO, f), path.join(stage, f)); }
     fs.writeFileSync(path.join(stage, 'ROSTER-PAUSED'), '');     // these blocks are about the due list; the roster step has its own block
     // Jan 14 is the "nothing due" day of these blocks. It is the day before the meeting, so it is an ordinary day only
     // once the preflight has reached the board (the window, 2026-11-13): the stage's own out/ says it did, on day 2.
@@ -2227,6 +2227,62 @@ def post(route, text, mention=None, fallback=True, **k):
     r = await node('scripts/board-research.mjs', 'targets', '--mode', 'dates', '--check', check, '--out', tfile, '--date', '2026-10-01');
     const dw = JSON.parse(fs.readFileSync(tfile, 'utf8'));
     ok(mw.count === 0 && dw.targets.filter(x => x.multiWeek).length === 2 && dw.targets.find(x => x.id === '2026-w1').mismatch, 'board-research targets: a multi-week show is researched by the date runs but left out of the sweep\'s mismatches: ' + JSON.stringify({ mm: mw.count, mw: dw.targets.map(x => [x.id, x.multiWeek, x.mismatch]) }));
+  });
+
+  // ---- the redesigned Show Research runs (2026-12-08): one series key per multi-week show, and a --through range
+  await section('board-research targets: series and range', async () => {
+    const { seriesKey } = await import(path.join(REPO, 'scripts/lib/series.mjs'));
+    ok(seriesKey('Tyson Wells Show WK 2') === seriesKey('Tyson Wells Show WK 1') && seriesKey('Tyson Wells Show WK 1') === 'tyson wells show',
+      'lib/series.mjs seriesKey: the week marker is not part of a series: ' + seriesKey('Tyson Wells Show WK 2'));
+    ok(seriesKey('Scottsdale Market January 2027') === seriesKey('Scottsdale Market February 2027') && seriesKey('Scottsdale Market January 2027') === 'scottsdale market',
+      'lib/series.mjs seriesKey: month and year words are not part of a series: ' + seriesKey('Scottsdale Market January 2027'));
+    for (const t of Object.keys(db)) db[t].clear();
+    const addD = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+    const W = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const ev = (id, name, first, n, extra = {}) => { const dates = Array.from({ length: n }, (_, i) => addD(first, i));
+      const days = dates.map(d => W[new Date(d + 'T12:00:00Z').getUTCDay()]);
+      const wk = (() => { const off = (new Date(first + 'T12:00:00Z').getUTCDay() + 6) % 7; return addD(first, 4 - off); })();
+      T('events').set(id, { year: +id.slice(0, 4), name, weekend: wk, startDate: dates[0], endDate: dates[n - 1], days, dates,
+        booths: [{ label: '', days, dates, shifts: [{ label: 'Shift 1', slots: days.map(() => ({ rep: '', ft: [] })) }] }], status: 'Booked', ...extra }); };
+    const rolled = { rolledFrom: '2026', datesEstimated: true, status: 'Prospective' };
+    ev('2027-fall-fest', 'Fall Test Festival', '2027-10-01', 3, rolled);            // rolled, estimated, unstaffed, Prospective, 290 days out
+    ev('2028-jan-fair', 'January Test Fair', '2028-01-08', 2, rolled);              // past a 2027-12-31 bound
+    ev('2027-tyson-wells-1', 'Tyson Wells Show WK 1', '2027-01-08', 3, { tier: 'Gold' });
+    ev('2027-tyson-wells-2', 'Tyson Wells Show WK 2', '2027-01-15', 3, { tier: 'Gold' });
+    ev('2027-scottsdale-jan', 'Scottsdale Market January 2027', '2027-01-23', 2);
+    ev('2027-month-only', 'October 2027', '2027-10-15', 2);                         // no series key: its id keeps it apart
+    const vcRows = Array.from({ length: 22 }, (_, i) => ({ eventNumber: String(520000 + i), name: `Filler Range Show ${String.fromCharCode(65 + i)}`, status: 'Booked', startDate: '2027-02-0' + (1 + (i % 9)), endDate: '2027-02-0' + (1 + (i % 9)) }));
+    const vcFile = path.join(home, 'sr-vc.json'); fs.writeFileSync(vcFile, JSON.stringify({ coordinator: 'Matt Foss', rows: vcRows }));
+    const outd = path.join(home, 'sr-out');
+    const envB = { ...childEnv(), PATH: process.env.PATH, HOME: home, BOARD_SUPABASE_URL: base, BOARD_SERVICE_KEY: 'test', BOARD_OUT_DIR: outd };
+    const node = (script, ...a) => new Promise(res => execFile(process.execPath, [path.join(REPO, script), ...a], { env: envB }, (err, stdout, stderr) => res({ code: err ? err.code : 0, stdout, stderr })));
+    r = await node('scripts/event-check.mjs', '--vc', vcFile, '--apply', '--date', '2026-12-15');
+    ok(r.code === 0, 'series and range fixture: the event check ran: ' + r.stderr.slice(0, 200));
+    const check = path.join(outd, 'event-check', 'latest.json');
+    // with --through: the rolled-for-later rule is off for the call, the bound decides
+    const thru = path.join(home, 'sr-through.json');
+    r = await node('scripts/board-research.mjs', 'targets', '--mode', 'dates', '--check', check, '--out', thru, '--date', '2026-12-15', '--through', '2027-12-31');
+    const th = r.code === 0 ? JSON.parse(fs.readFileSync(thru, 'utf8')) : { targets: [], rolledLater: [] }, tids = th.targets.map(x => x.id);
+    ok(r.code === 0 && tids.includes('2027-fall-fest') && !th.rolledLater.some(x => x.id === '2027-fall-fest'),
+      'targets --through 2027-12-31: a rolled, estimated, unstaffed show on 2027-10-01 is researched, not left for later: ' + r.stderr.slice(0, 300) + ' ' + tids.join());
+    ok(r.code === 0 && !tids.includes('2028-jan-fair') && !th.rolledLater.some(x => x.id === '2028-jan-fair'), 'targets --through 2027-12-31: a show starting 2028-01-08 is past the bound and left out: ' + tids.join());
+    const tw1 = th.targets.find(x => x.id === '2027-tyson-wells-1'), tw2 = th.targets.find(x => x.id === '2027-tyson-wells-2');
+    ok(!!tw1 && !!tw2 && tw1.series === tw2.series && tw1.series === '2027|tyson wells show', 'targets: the two Tyson Wells weeks share one series: ' + JSON.stringify([tw1 && tw1.series, tw2 && tw2.series]));
+    const sc = th.targets.find(x => x.id === '2027-scottsdale-jan');
+    ok(!!sc && sc.series === '2027|scottsdale market' && sc.series !== (tw1 || {}).series, 'targets: another show has its own series: ' + JSON.stringify(sc && sc.series));
+    const mo = th.targets.find(x => x.id === '2027-month-only');
+    ok(!!mo && mo.series === '2027|2027-month-only', 'targets: a name of only month and year words is a series of its own, never "2027|": ' + JSON.stringify(mo && mo.series));
+    ok(th.targets.length > 0 && th.targets.every(x => typeof x.tier === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.start || '') && x.start === (x.run || {}).start && typeof x.series === 'string')
+      && tw1 && tw1.tier === 'Gold' && tw1.start === '2027-01-08', 'targets: every target carries tier, start (its first selling day) and series: ' + JSON.stringify(th.targets.map(x => [x.id, x.tier, x.start, x.series])));
+    // without --through: today's behaviour, pinned
+    const plain = path.join(home, 'sr-plain.json');
+    r = await node('scripts/board-research.mjs', 'targets', '--mode', 'dates', '--check', check, '--out', plain, '--date', '2026-12-15');
+    const pl = r.code === 0 ? JSON.parse(fs.readFileSync(plain, 'utf8')) : { targets: [], rolledLater: [] };
+    ok(r.code === 0 && pl.rolledLater.some(x => x.id === '2027-fall-fest') && !pl.targets.some(x => x.id === '2027-fall-fest') && pl.rolledLater.some(x => x.id === '2028-jan-fair'),
+      'targets without --through: the 2027-10-01 rolled show is left for later as before: ' + JSON.stringify(pl.rolledLater.map(x => x.id)));
+    r = await node('scripts/board-research.mjs', 'targets', '--mode', 'dates', '--check', check, '--out', plain, '--date', '2026-12-15', '--through', '2027-13-40');
+    ok(r.code !== 0 && /--through/.test(r.stderr), 'targets --through: a bound that is not a date is refused, loudly: ' + r.stderr.slice(0, 200));
+    for (const t of Object.keys(db)) db[t].clear();
   });
 
   await section('research runs: the done mark, from board-research apply to the tick (2026-11-13)', async () => {

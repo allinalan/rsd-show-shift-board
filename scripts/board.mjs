@@ -53,6 +53,7 @@ import path from 'path';
 import os from 'os';
 import { fileURLToPath } from 'url';
 import { listRates } from './lib/kiosk-rates.mjs';
+import { seriesKey } from './lib/series.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(__dirname, '..');
@@ -143,9 +144,6 @@ function dayDates(days, startISO) {
   });
 }
 const fridayKey = startISO => { const d = fromISO(startISO); if (!d) return ''; const off = (d.getDay() + 6) % 7; return iso(addDays(d, 4 - off)); };
-const normName = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-const SERIES_STRIP = /\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|week\s*\d+|wk\s*\d+|w\s*\d+|weekend\s*\d+|\d{4})\b/g;
-const seriesKey = e => normName(e.name).replace(SERIES_STRIP, ' ').replace(/\s+/g, ' ').trim();
 const baseId = id => String(id).replace(/^\d{4}-/, '');
 const rollId = (e, Y) => Y + '-' + baseId(e.id).replace(/[^A-Za-z0-9_\-.~:@+]/g, '-');
 const yearOf = e => +(e.year || e.season || 0);
@@ -254,7 +252,7 @@ const commands = {
     const all = await rows('events'), never = await rows('never_work'); const nk = new Set(never.map(n => n.seriesKey));
     const have = new Set(all.map(e => e.id));
     const src = all.filter(e => yearOf(e) === Y - 1);
-    const held = src.filter(e => e.skipNext || e.neverWork || nk.has(seriesKey(e) || e.id));
+    const held = src.filter(e => e.skipNext || e.neverWork || nk.has(seriesKey(e.name) || e.id));
     const todo = src.filter(e => !held.includes(e)).filter(e => flags['include-dead'] || !e.dead).filter(e => !have.has(rollId(e, Y)));
     console.error(`${src.length} in ${Y - 1} → ${todo.length} to roll, ${held.length} held (skip-next / never-work), ${src.length - held.length - todo.length} already in ${Y} or dead`);
     if (flags['dry-run']) return out(todo.map(e => ({ from: e.id, to: rollId(e, Y), name: e.name })));
@@ -269,7 +267,7 @@ const commands = {
   },
   async never() {
     const e = await getDoc('events', pos[0] || die('never <event-id> [--why …]')); if (!e) die('no such event');
-    const key = seriesKey(e) || e.id, nid = key.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+    const key = seriesKey(e.name) || e.id, nid = key.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
     await setDoc('never_work', nid, { name: e.name, seriesKey: key, cityState: e.cityState || '', reason: flags.why || '', lastYear: yearOf(e), fromEventId: e.id, addedAt: new Date().toISOString(), addedBy: ACTOR });
     // the years after, not this one: its dates this year keep their status (Alan, 2026-10-27: Salt River Spooktacular
     // 2026 was worked, and showed as Cancelled once marked). The list is what holds the show back from the roll.

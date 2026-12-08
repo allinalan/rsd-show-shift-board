@@ -14,7 +14,7 @@
   sit inside VC's run (VC often carries a set-up day) is not a disagreement.
 
     board-research.mjs targets --mode dates|full|mismatches --check <out/event-check/latest.json> [--exclude-file <json>] [--skip-tiers Elite,...] [--skip-names golf,builder]
-                               [--out <file>] [--date YYYY-MM-DD]
+                               [--through YYYY-MM-DD] [--out <file>] [--date YYYY-MM-DD]
     board-research.mjs apply --targets <file> --research <file> --mode dates|full [--label date-research|preflight|booking-sweep]
                              [--apply] [--max-date-changes N] [--date YYYY-MM-DD] [--app-dates on|off] [--manual-wins on|off]
 
@@ -24,6 +24,10 @@
   out (Alan, 2026-10-24; listed as rolledLater, researched once inside the window or once touched). Each target
   carries what the research needs (and, for the preflight, the promoter contacts: the file is mode 600, machine-
   local). Refuses an event check that is not from today or did not trust its VC data (exit 4).
+  Each target also carries series ("<year>|<lib/series.mjs seriesKey(name)>": the weeks of one show share it), tier
+  (tierOf) and start (the first selling day). --through YYYY-MM-DD (2026-12-08, the first pass and final check): only
+  shows whose first selling day is on or before it, and the rolled-for-later rule is off for that call; every other
+  rule above stays.
 
   targets --mode mismatches (the booking sweep): only shows whose board days are not inside VC's run, multi-week
   shows left out (never moved; the sweep lists them for Alan).
@@ -72,6 +76,7 @@ import { isMain } from './lib/is-main.mjs';
 import { normName, dayDiff, tierOf, lastDay } from './lib/match.mjs';
 import { sellingRun, within, sameRun, planMove, runDays, isSE, rolledForLater } from './lib/dates.mjs';
 import { APP_DATES, checkFinding, decideAppDate, wantsAppDates, sourceOf } from './lib/app-dates.mjs';
+import { seriesKey } from './lib/series.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -94,6 +99,11 @@ const writeJson = (f, obj) => { fs.mkdirSync(path.dirname(f), { recursive: true,
 async function targets() {
   const mode = opt('--mode');
   if (!['dates', 'full', 'mismatches'].includes(mode)) throw new Error('--mode dates|full|mismatches');
+  // --through (2026-12-08, the first pass and final check): the meeting's range. Only shows whose first selling day is
+  // on or before it, and the rolled-for-later rule is off (the range is the cut-off). Without it nothing changes.
+  const through = opt('--through');
+  const realDay = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d + 'T12:00:00Z')) && new Date(d + 'T12:00:00Z').toISOString().slice(0, 10) === d;
+  if (argv.includes('--through') && !(through && realDay(through))) throw new Error(`--through YYYY-MM-DD (got ${through || 'nothing'})`);
   const checkPath = opt('--check') || path.join(OUT_BASE, 'event-check', 'latest.json');
   const check = fs.existsSync(checkPath) ? JSON.parse(fs.readFileSync(checkPath, 'utf8')) : null;
   if (!check || check.stopped || check.date !== TODAY) { console.error(`board-research: no trustworthy event check from today (${!check ? 'none' : check.stopped ? 'it stopped: ' + check.stopped : 'it is from ' + check.date})`); return 4; }
@@ -114,7 +124,8 @@ async function targets() {
     const run = sellingRun(e);
     const end = lastDay(e) || '';                                      // the show's own days, not a stale End Date cell
     if (!end || end < TODAY || e.dead || e.neverWork || MESA.test(e.name || '') || exclude.has(normName(e.name))) continue;
-    if (rolledForLater(e, TODAY, LATER_DAYS)) { later.push({ id: e.id, name: t(e.name), weekend: e.weekend }); continue; }
+    const start = (run && run.start) || e.startDate || end;            // the first selling day
+    if (through ? start > through : rolledForLater(e, TODAY, LATER_DAYS)) { if (!through) later.push({ id: e.id, name: t(e.name), weekend: e.weekend }); continue; }
     const tier = t(tierOf(e, CFG.tierRules));                          // a tier rule (Maricopa = Elite) wins over the tag
     if (skipTiers.has(tier.toLowerCase())) { skipped.push({ id: e.id, name: t(e.name), tier }); continue; }
     const word = skipNames.find(p => t(e.name).toLowerCase().includes(p));
@@ -124,7 +135,9 @@ async function targets() {
     const mismatch = !!(vc && run && !within(run, { start: vc.start, end: vc.end }));
     if (mismatch === false && mode === 'mismatches') continue;
     if (r && (r.ruling || r.category === 'dead')) continue;
-    const tgt = { id: e.id, name: t(e.name), weekend: e.weekend, run, datesEstimated: !!e.datesEstimated, cityState: t(e.cityState), location: t(e.location),
+    // one key for every row of a show in a year (Tyson Wells WK 1 and WK 2); a name of only month and year words keeps its id
+    const year = +(e.year || e.season || 0) || +start.slice(0, 4);
+    const tgt = { id: e.id, name: t(e.name), weekend: e.weekend, series: `${year}|${seriesKey(e.name) || e.id}`, tier, start, run, datesEstimated: !!e.datesEstimated, cityState: t(e.cityState), location: t(e.location),
       address: t(e.address), promoter: t(e.promoter), website: t(e.website), applyUrl: t(e.applyUrl), applyBy: t(e.applyBy), applyOpens: t(e.applyOpens), cost: t(e.cost), setting: t(e.setting),
       appDatesWanted: wantsAppDates(e, TODAY), staffed: !!(r && r.staffed), reps: r ? r.reps || [] : [], vc, mismatch, multiWeek: !!(vc && (claims.get(vc.number) || 0) > 1), lastYear: e.lastYear || null };
     if (mode === 'full') Object.assign(tgt, { contact: t(e.contact), phone: t(e.phone), email: t(e.email) });
@@ -138,7 +151,7 @@ async function targets() {
   const payload = { date: TODAY, mode, count: out.length, targets: out, skippedTiers: skipped, rolledLater: later };
   if (file) writeJson(file, payload); else console.log(JSON.stringify(payload, null, 1));
   console.error(`board-research targets (${mode}): ${out.length} show(s)${mode !== 'mismatches' ? `, ${out.filter(x => x.mismatch).length} disagree with VC` : ''}` +
-    (later.length ? `; ${later.length} rolled for next year and untouched, left until within ${LATER_DAYS} days` : ''));
+    (through ? `; first day through ${through}` : '') + (later.length ? `; ${later.length} rolled for next year and untouched, left until within ${LATER_DAYS} days` : ''));
   return 0;
 }
 
