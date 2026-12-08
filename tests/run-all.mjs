@@ -690,6 +690,48 @@ def post(route, text, mention=None, fallback=True, **k):
       'index.html: the JV filter shows the Freshmen (Mesa) shows too (Alan, 2026-11-12)');
   });
 
+  await section('index.html: a card\'s date label is Confirmed, Vector date only or Date not confirmed (Alan, 2026-12-08)', async () => {
+    const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
+    const dl = html.match(/\nfunction dateLabel\(e\)\{[\s\S]*?\n\}/), cd = html.match(/\nfunction card\(e\)\{[\s\S]*?\n\}/), es = html.match(/\nconst esc=[^\n]*/);
+    ok(!!dl && !!cd && !!es, 'index.html: dateLabel, card and esc found');
+    // card()'s other helpers, stubbed: a plain closed Traditional show with nothing else on its meta line
+    const stub = { tierOf: () => 'Traditional', accOf: () => 'JV', isDefaultAcc: () => true, pickState: () => ({ key: 'closed' }), open: new Set(),
+      SKEY: {}, KLABEL: { closed: 'Closed' }, BKSHORT: {}, dshort: d => d, fdate: d => d, plan: () => false, seriesOf: e => [e], mixed: () => false,
+      span: () => 'Jan 9–11', resultsLine: () => '', bodyHtml: () => '' };
+    const P = new Function(...Object.keys(stub), es[0] + dl[0] + cd[0] + '\nreturn { dateLabel, card };')(...Object.values(stub));
+    const show = x => ({ id: 'x', name: 'Show', status: 'Booked', booths: [], ...x });
+    const note = 'Dates per example.com (looked up 2026-12-08)';
+    const cases = [
+      [{ datesEstimated: true, datesNote: note }, { cls: 'est', text: 'Date not confirmed', title: note }],
+      [{ datesEstimated: true, datesSource: { basis: 'researched' } }, { cls: 'est', text: 'Date not confirmed', title: '' }],
+      [{ datesSource: { basis: 'researched', url: 'https://example.com' }, datesNote: note }, { cls: 'lbl-ok', text: 'Confirmed', title: note }],
+      [{ datesSource: { basis: 'vc', vcNumber: '123' }, datesNote: 'Dates match Vector; no page found' }, { cls: 'lbl-vc', text: 'Vector date only', title: 'Dates match Vector; no page found' }],
+      [{}, null], [{ datesNote: 'typed in by hand' }, null], [{ datesSource: { basis: 'other' } }, null], [{ datesEstimated: false, datesSource: null }, null],
+    ];
+    const WORDS = ['Confirmed', 'Vector date only', 'Date not confirmed'];
+    const labels = h => [...h.matchAll(/<span class="(est|lbl-ok|lbl-vc)"[^>]*>([^<]*)<\/span>/g)].map(m => m[1] + ':' + m[2]).filter(x => x !== 'est:est.');   // est. is datesStale's own mark
+    cases.forEach(([x, want], i) => {
+      const got = P.dateLabel(show(x));
+      ok(JSON.stringify(got) === JSON.stringify(want), `dateLabel case ${i}: ${JSON.stringify(x)} -> ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
+      const h = P.card(show(x)), l = labels(h);
+      ok(want ? l.length === 1 && l[0] === want.cls + ':' + want.text : l.length === 0, `card case ${i}: one label with the exact words, or none: ${JSON.stringify(l)}`);
+      ok(!/>checked<|>VC dates<|>est\.</.test(h), `card case ${i}: no "checked", "VC dates" or "est." mark`);
+      ok(WORDS.filter(w => h.includes('>' + w + '<')).length === (want ? 1 : 0), `card case ${i}: no second label`);
+      if (want && want.title) ok(h.includes(`title="${want.title}"`), `card case ${i}: the note is the label's hover text`);
+    });
+    // a stale Sheet date keeps its own est. mark, beside the label
+    const st = P.card(show({ datesStale: true, datesSource: { basis: 'researched' }, datesNote: note }));
+    ok(labels(st).join() === 'lbl-ok:Confirmed' && /<span class="est" title="The Sheet row still carries[^"]*">est\.<\/span>/.test(st), 'card: datesStale keeps its est. mark: ' + st.match(/<span class="mono">[^\n]*/));
+    ok(!/>est\.</.test(P.card(show({ datesStale: true, datesEstimated: true }))), 'card: an estimated stale date shows only Date not confirmed');
+    ok(P.card(show({ datesSource: { basis: 'vc' }, datesNote: 'a "quoted" <b>note</b>' })).includes('title="a &quot;quoted&quot; &lt;b&gt;note&lt;/b&gt;"'), 'card: the hover text is escaped');
+    // the styles: green, blue, and the dashed warning edge with --ink-2 text (4.5:1)
+    ok(/\n\.est\{[^}]*color:var\(--ink-2\)[^}]*border:1px dashed var\(--warn\)/.test(html), 'index.html: .est is the dashed warning edge with --ink-2 text');
+    ok(/\n\.lbl-ok\{[^}]*color:var\(--ok\)/.test(html) && /\n\.lbl-vc\{[^}]*color:var\(--info\)/.test(html), 'index.html: Confirmed is green, Vector date only is blue');
+    // the page's own words about rolled dates use the label, not "est."
+    ok(!/marked <b>est\.<\/b>|show <b>est\.<\/b>/.test(html) && /Dates are marked <b>Date not confirmed<\/b>/.test(html) && /Rolled dates show <b>Date not confirmed<\/b>/.test(html),
+      'index.html: the Roll forward panel and the plan note say Date not confirmed');
+  });
+
   await section('the offline mode: the page\'s saved copy (index.html offline block) (Alan, 2026-11-14)', async () => {
     const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
     const m = html.match(/\/\* offline:start[\s\S]*?\*\/([\s\S]*?)\/\* offline:end \*\//);
