@@ -66,10 +66,9 @@ column per mall, **one shift per mall per day**. On a phone it is a list of days
 the malls and who is on them, so nothing scrolls sideways. During the season it opens on today (the
 days already gone fold into one line), and a rep taps their name to see their own days. Two names on a day is a split day (the mall sheet's
 Rep #2). A Prospective mall isn't signed yet, so its empty days are not open shifts; switch it to
-Booked in plan mode once the lease is signed. Under each mall: its captain and its cost with the cost per day (the season's cost
-over the days the kiosk is open, "est." until the season is over). In plan mode, click a day to put
+Booked in plan mode once the lease is signed. Under each mall: its captain, its season cost, and the list rates before freshman caps (weekday, weekend, and peak price per shift, from the season cost, the run, and which days are closed). In plan mode, click a day to put
 a rep on it, split it or mark the mall closed (Christmas is closed already; a closed day raises the
-cost per day); **+ Assign a captain** in a mall's header picks its captain; click a mall's name to
+rates); **+ Assign a captain** in a mall's header picks its captain; click a mall's name to
 rename it or set its cost, dates and notes; **+ Add a mall** adds one, and an empty season offers to
 roll last season's malls forward. 2025 is last year's mall sheet as it was worked. The malls live in their own
 `kiosks` table, so nothing that reads the show board (the event check, the booking sweep, SUNNY)
@@ -91,6 +90,15 @@ can read them, through the page or straight from the database API with the publi
 because reps need to call promoters (Alan's call, re-confirmed 2026-10-02 with that in view). Only
 editors can change them. `scripts/check-public.mjs` (the pre-commit hook) refuses a commit that would
 publish one.
+
+**Charge changes are private.** A rep can tell SUNNY how event charges should be taken (a standing
+choice, or one show). That lives in `charge_requests`, which has row level security and no policy,
+and the published key cannot read it. SUNNY files a row through `charge_request_v2` with
+`SUNNY_COVERAGE_SECRET` and the rep's link fingerprint (`link:` plus its sha256); the Mac mini's
+Shift Cost job reads the new rows with the service key and writes the result back. The page does
+not show them. Paste `supabase/charge-requests.sql` into the SQL editor once. If `coverage_callers`
+does not already have the sunny row from coverage requests, add the sha256 of that same secret
+there (the statement is commented at the top of the file). Do not put the secret itself in the repo.
 
 ## Backups
 `node scripts/board.mjs export` dumps every table to `backups/<date>/`. Do it before a roll-forward.

@@ -150,7 +150,11 @@ body.plan .switch{color:var(--navy)}
 .progress span{position:absolute;right:0;top:12px;font-family:var(--f-num);font-size:var(--t-cap2);color:var(--ink-3)}
 .progress:not([hidden]){margin-bottom:14px}
 .src{font-family:var(--f-num);font-size:var(--t-cap2);color:var(--ink-3);border:1px solid var(--line);border-radius:3px;padding:0 4px;text-transform:uppercase;letter-spacing:.04em}
-.est{font-family:var(--f-num);font-size:var(--t-cap2);color:var(--warn);border:1px dashed var(--warn);border-radius:3px;padding:0 4px}
+/* a card's date label (dateLabel): Date not confirmed on the dashed warning edge (--ink-2 text, 4.5:1), Confirmed green,
+   Vector date only blue */
+.est{font-family:var(--f-num);font-size:var(--t-cap2);color:var(--ink-2);border:1px dashed var(--warn);border-radius:3px;padding:0 4px;white-space:nowrap}
+.lbl-ok{font-family:var(--f-num);font-size:var(--t-cap2);color:var(--ok);background:var(--ok-bg);border-radius:3px;padding:0 4px;white-space:nowrap}
+.lbl-vc{font-family:var(--f-num);font-size:var(--t-cap2);color:var(--info);background:var(--info-bg);border-radius:3px;padding:0 4px;white-space:nowrap}
 .editrow{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch;margin-bottom:12px}
 .editrow .tagfield input[type=date],.editrow .tagfield input[type=text]{border:0;background:none;padding:0 9px;font-size:var(--t-foot);font-weight:600;color:var(--ink);min-width:0;width:150px}
 .danger{color:var(--pend);background:none;border:1px dashed var(--line);border-radius:7px;padding:5px 10px;font-size:var(--t-cap);cursor:pointer;margin-top:10px}
@@ -836,7 +840,15 @@ table.ktbl .namecell.kdim{opacity:.55}
 .kiosk-only{display:none !important}
 body.kioskv.plan .btn.kiosk-only:not([hidden]){display:inline-block !important}
 body.kioskv .ev-only.ev-only{display:none !important}
-.kmh .kcost{display:block;font-family:var(--f-num);font-size:var(--t-cap2);color:var(--ink-2);margin-top:3px;font-variant-numeric:tabular-nums}
+.kmh .kcost{display:block;font-family:var(--f-num);font-size:var(--t-cap2);color:var(--ink-2);margin-top:3px;font-variant-numeric:tabular-nums;min-width:0}
+.kcost .kcost-n{display:block}
+.kcost .kcost-l{display:block;font-family:var(--f-body);font-weight:500;color:var(--ink-3);line-height:1.3;margin-top:1px}
+.kcost .kcost-r{display:flex;flex-direction:column;gap:0;min-width:0}
+.kmv-h .kcost .kcost-r{flex-direction:row;flex-wrap:wrap;column-gap:12px;row-gap:1px}
+.kmv-h .kcost .kcost-r>span{white-space:nowrap}
+.kcard .resline .krates{flex-basis:100%;min-width:0}
+.krate-line{display:flex;flex-wrap:wrap;gap:2px 10px;word-break:normal}
+.krate-line .krate{white-space:nowrap}
 .kmh .kedit{font-size:var(--t-cap2);color:var(--ink-3);margin-left:5px;font-weight:400}
 .kmh .glink:hover .kedit{color:var(--navy)}
 .kmh .glink{display:block;min-height:24px;padding:3px 0}            /* a mall's name is a 24px target, not a 17px line of text */
@@ -877,7 +889,7 @@ table.ktbl .namecell.kcx{text-decoration:line-through;opacity:.55}   /* a cancel
 .kmv-n .gn{font-family:var(--f-disp);font-weight:700;font-size:1.08rem;color:var(--ink)}
 .kmv-n .kedit{font-size:var(--t-cap);color:var(--ink-3);margin-left:6px;font-weight:400}
 .kmv-m{font-size:var(--t-cap);color:var(--ink-2);margin-top:2px}
-.kmv-h .kcost{font-family:var(--f-num);font-size:var(--t-cap);color:var(--ink-2);margin-top:4px;font-variant-numeric:tabular-nums}
+.kmv-h .kcost{display:block;font-family:var(--f-num);font-size:var(--t-cap);color:var(--ink-2);margin-top:4px;font-variant-numeric:tabular-nums;min-width:0}
 .kmv-h .kcapbtn{display:inline-block;margin-top:6px;min-height:38px;font-size:var(--t-foot);padding:6px 10px}
 .kmv-s{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:var(--t-cap);color:var(--ink-2);margin-top:6px}
 .kmv-s b{color:var(--ink)} .kmv-s .o b{color:var(--ok)}
@@ -1209,7 +1221,7 @@ body:not(.gridv):not(.kioskv) .band:not(.past)>.band-h{position:sticky;top:calc(
   </div>
   <div class="panel" id="rollPanel" hidden>
    <div class="panel-h">Roll <b id="rollFrom">2026</b> forward into <b id="rollTarget">2027</b></div>
-   <p>Every event moves ahead one year to the same weekend. Status resets to <b>Prospective</b>, shifts are cleared, VC numbers are blanked. Promoter info, tier, access, cost, best CPO and booth structure carry over. Dates are marked <b>est.</b> until you set them. Events already rolled are skipped, so this is safe to run again.</p>
+   <p>Every event moves ahead one year to the same weekend. Status resets to <b>Prospective</b>, shifts are cleared, VC numbers are blanked. Promoter info, tier, access, cost, best CPO and booth structure carry over. Dates are marked <b>Date not confirmed</b> until you set them. Events already rolled are skipped, so this is safe to run again.</p>
    <label class="ck"><input type="checkbox" id="rollDead"> Include cancelled and no-date shows (<span id="rollDeadN">0</span>)</label>
    <p class="hint" id="rollSkip"></p><p class="hint" id="rollHeld"></p>
    <div class="panel-actions">
@@ -1342,7 +1354,7 @@ const TIERPICK=[['Elite','Elite'],['Key','Key'],['Traditional','Traditional']];
 const ACCESS=['Elite','Varsity','JV','Freshmen','Trade/Industry'];
 const ACCPICK=[['Elite','Elite'],['Varsity','Varsity'],['JV','JV'],['Freshmen','Freshmen'],['Trade/Industry','Trade/Industry'],['Unassigned','— default from tier —']];
 const LS='rsd-shift-board-v4';
-const TODAY=new Date(); TODAY.setHours(0,0,0,0);
+const TODAY=new Date(); TODAY.setHours(0,0,0,0);   // the same Date all day; rollDay() moves it on (the day block, near the end)
 const DEFAULT_SETTINGS={name:'Rising Sun Division',short:'RSD',code:'75',roster:D.roster};
 const BASE_YEARS=[2026,2027,2028];
 
@@ -1810,7 +1822,7 @@ function renderHeader(){
       :`<span class="who">Sign in to edit</span>`); } }
   document.getElementById('reset').hidden=!nS;
   document.getElementById('planNote').innerHTML=nB&&!nS
-    ?`<span>&#9873;</span><span><b>${year()} lives on the board.</b> Every change here is saved and shared instantly. Rolled dates show <b>est.</b> until you set them.</span>`
+    ?`<span>&#9873;</span><span><b>${year()} lives on the board.</b> Every change here is saved and shared instantly. Rolled dates show <b>Date not confirmed</b> until you set them.</span>`
     :nS&&!nB?`<span>&#9873;</span><span><b>${year()} mirrors the Sheet.</b> Details, tier, access and booking edits save for everyone. Shift picks here are a scratchpad on your device this season; the Sheet still holds the record.</span>`
     :`<span>&#9873;</span><span><b>${year()} is mixed.</b> Events tagged <b>sheet</b> mirror the Sheet: their details save for everyone, their shift picks are a device scratchpad. The rest live on the board entirely.</span>`;
   document.getElementById('footNote').textContent=nS&&!nB
@@ -1890,6 +1902,7 @@ function build(){
       (pastAllOpen?`<div class="pastbands">${pastW.map(bandHtml).join('')}</div>`:'')+`</div>`;
   }
   board.innerHTML=pastHtml+liveW.map(bandHtml).join('');
+  if(pickCtx&&!pickCtx.kind&&pickRelink()) placePop();   // the name picker follows its slot to the redrawn board
 }
 /* ---- the never-work list ---- */
 function renderNever(){
@@ -1940,19 +1953,90 @@ function kStats(k){
   kDates([k]).forEach(d=>{ const v=(kDay(k,d)||{}).rep||''; if(v==='__X__') return; if(v) filled++; else if(kStatus(k)==='Booked'&&!kPast(d)) open++; });
   return {filled,open};
 }
-/* the season's cost spread over its days. Before and during the season: every day in its dates that isn't marked
-   closed (an estimate: mark a day closed and it rises). Once the season is over: the days somebody worked, which is
-   how the mall sheet's $/day was figured (Sierra Vista 2025: $500 over 16 days = $31). */
-const kCostNum=k=>{ if(k.costNum!=null&&k.costNum!==''&&!isNaN(+k.costNum)) return +k.costNum; const m=String(k.cost||'').match(/\d[\d,]*(?:\.\d+)?/); return m?parseFloat(m[0].replace(/,/g,'')):null; };
-function kPerDay(k){
-  const c=kCostNum(k), dates=kDates([k]); if(c==null||!dates.length) return null;
-  const over=dates[dates.length-1]<iso(TODAY);
-  const n=over?kStats(k).filled:dates.filter(d=>((kDay(k,d)||{}).rep||'')!=='__X__').length;
-  return n?{per:c/n,n,est:!over,total:c}:null;
+/* kiosk-rates:start (Alan, 2026-09-27 and 2026-11-17). Public list rates, same arithmetic as
+   rsd-shift-picking lib/mall-charge.js and scripts/lib/kiosk-rates.mjs. Every open day of the run is one
+   shift, staffed or not; "__X__" is closed. Weights: weekday 1, Saturday and Sunday 1.25, peak 1.5 (the last
+   14 days, and Black Friday weekend). Price per point is the season cost over those points; a rate is that
+   times the weight, in cents. No per-person adjustment. Change both copies (the tests hold them together). */
+const K_RATE_W={weekday:1,weekend:1.25,peak:1.5}, K_PEAK_DAYS=14, K_CLOSED='__X__';
+const kRateT=v=>String(v==null?'':v).replace(/\s+/g,' ').trim();
+const kRateAdd= (iso,n)=>new Date(Date.parse(`${iso}T12:00:00Z`)+n*864e5).toISOString().slice(0,10);
+function kPeakWeekend(year){
+  const d=new Date(Date.UTC(year,10,1,12));
+  while(d.getUTCDay()!==4) d.setUTCDate(d.getUTCDate()+1);
+  d.setUTCDate(d.getUTCDate()+21);
+  const thu=d.toISOString().slice(0,10);
+  return [kRateAdd(thu,1),kRateAdd(thu,2),kRateAdd(thu,3)];
 }
+function kRateDays(from,to){
+  const out=[];
+  for(let d=from;d&&d<=to&&out.length<400;){ out.push(d); const n=kRateAdd(d,1); if(!n||n<=d) break; d=n; }
+  return out;
+}
+function kRateWeight(date,run){
+  const bf=kPeakWeekend(Number(String(run.start).slice(0,4)));
+  if(date>=kRateAdd(run.end,-(K_PEAK_DAYS-1))||bf.includes(date)) return {w:K_RATE_W.peak,kind:'peak'};
+  const wd=new Date(`${date}T12:00:00Z`).getUTCDay();
+  if(wd===0||wd===6) return {w:K_RATE_W.weekend,kind:'weekend'};
+  return {w:K_RATE_W.weekday,kind:'weekday'};
+}
+function kRateCost(k){
+  if(k&&k.costNum!=null&&k.costNum!==''&&!isNaN(+k.costNum)) return +k.costNum;
+  const s=kRateT(k&&k.cost);
+  if(/^\$?\s*[\d,]+(?:\.\d+)?$/.test(s)) return parseFloat(s.replace(/[$,]/g,''));
+  return null;
+}
+function kListRates(k){
+  const cost=kRateCost(k);
+  if(cost==null) return {problem:'cost not set'};
+  const start=kRateT(k&&k.startDate), end=kRateT(k&&k.endDate);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||start>end) return {problem:'dates not set',cost};
+  const run={start,end}, shifts=(k&&k.shifts)||{};
+  let open=0, closed=0, points=0;
+  const counts={weekday:0,weekend:0,peak:0};
+  for(const date of kRateDays(start,end)){
+    if(kRateT((shifts[date]||{}).rep)===K_CLOSED){ closed++; continue; }
+    const w=kRateWeight(date,run);
+    open++; points+=w.w; counts[w.kind]++;
+  }
+  if(!points) return {problem:'no open day',cost,days:open+closed,open,closed};
+  const costCents=Math.round(cost*100), pointCents=costCents/points;
+  const rates={weekday:Math.round(K_RATE_W.weekday*pointCents),weekend:Math.round(K_RATE_W.weekend*pointCents),peak:Math.round(K_RATE_W.peak*pointCents)};
+  return {cost,costCents,points,pointCents,days:open+closed,open,closed,counts,rates};
+}
+function kRateMoney(cents){
+  const n=Math.round(cents), sign=n<0?'-':'', a=Math.abs(n);
+  const d=String(Math.floor(a/100)), c=String(a%100).padStart(2,'0');
+  return sign+'$'+d.replace(/\B(?=(\d{3})+(?!\d))/g,',')+'.'+c;
+}
+/* kiosk-rates:end */
+const kCostNum=k=>{ if(k.costNum!=null&&k.costNum!==''&&!isNaN(+k.costNum)) return +k.costNum; const m=String(k.cost||'').match(/\d[\d,]*(?:\.\d+)?/); return m?parseFloat(m[0].replace(/,/g,'')):null; };
 const kMoney=v=>'$'+Math.round(v).toLocaleString('en-US');
-function kCostTxt(k,long){ const c=kCostNum(k); if(c==null) return ''; const p=kPerDay(k);
-  return kMoney(c)+(p?` · ${p.est?'est. ':''}${kMoney(p.per)}/day${long?` over ${p.n} ${p.est?'open':'worked'} day${p.n===1?'':'s'}`:''}`:''); }
+function kRateView(k){
+  const r=kListRates(k);
+  if(r.problem==='cost not set') return {kind:'none'};
+  const season=kMoney(r.cost);
+  if(r.problem) return {kind:'problem',season,problem:r.problem};
+  const parts=[['Weekday',r.rates.weekday],['Weekend',r.rates.weekend],['Peak',r.rates.peak]];
+  return {kind:'rates',season,parts,line:parts.map(([n,c])=>n+' '+kRateMoney(c)).join(' · ')};
+}
+function kRatesHtml(k){
+  const v=kRateView(k), label='<span class="kcost-l">List rates, before freshman caps</span>';
+  if(v.kind==='none') return `<span class="kcost">${label}<span class="kcost-r"><span>cost not set</span></span></span>`;
+  if(v.kind==='problem') return `<span class="kcost"><span class="kcost-n">${esc(v.season)}</span>${label}<span class="kcost-r"><span>${esc(v.problem)}</span></span></span>`;
+  return `<span class="kcost"><span class="kcost-n">${esc(v.season)}</span>${label}<span class="kcost-r">${v.parts.map(([n,c])=>`<span>${esc(n+' '+kRateMoney(c))}</span>`).join('')}</span></span>`;
+}
+function kRateDd(k){
+  const v=kRateView(k);
+  if(v.kind!=='rates') return esc(v.kind==='problem'?v.problem:'cost not set');
+  return v.parts.map(([n,c])=>`<span class="krate">${esc(n+' '+kRateMoney(c))}</span>`).join('');
+}
+function kCostTxt(k){
+  const v=kRateView(k);
+  if(v.kind==='none') return 'cost not set';
+  if(v.kind==='problem') return `${v.season} · list rates before freshman caps: ${v.problem}`;
+  return `${v.season} · list rates before freshman caps: ${v.line}`;
+}
 const blackFriday=Y=>{ const d=new Date(Y,10,1); while(d.getDay()!==4) d.setDate(d.getDate()+1); return addDays(d,22); };
 function kDefaultRange(Y){
   const mode=a=>{ const c={}; a.filter(Boolean).forEach(x=>c[x]=(c[x]||0)+1); return Object.keys(c).sort((x,y)=>c[y]-c[x])[0]||''; };
@@ -1964,13 +2048,12 @@ const kErr=err=>err&&err.code==='read_only'?'Read-only preview — this copy isn
 const kNames=v=>kReps(v).map(n=>`<span class="kn">${esc(n)}</span>`).join('<span class="ksp"> / </span>');
 const kDow=d=>fromISO(d).toLocaleDateString('en-US',{weekday:'short'});
 function kHead(k,P){
-  const s=kStats(k), st=kStatus(k), sk=KSKEY[st], pd=kPerDay(k);
+  const s=kStats(k), st=kStatus(k), sk=KSKEY[st];
   const flags=(st==='Booked'?(s.open?`<span class="st st-open mini">${s.open} open</span>`:''):`<span class="bk p-${sk}">${esc(st)}</span>`);
   const cap=P?`<button class="slotpick kcapbtn${k.captain?'':' none'}" data-kcap="${esc(k.id)}" aria-haspopup="listbox" title="Pick the captain">${k.captain?'Captain '+esc(k.captain):'+ Assign a captain'}</button>`
     :(k.captain?`<span class="kcap">Captain <span class="kn">${esc(k.captain)}</span></span>`:'');
-  const cost=P?kCostTxt(k):(pd?`${pd.est?'est. ':''}${kMoney(pd.per)}/day`:'');
   return `<th class="kmh k-${sk}" scope="col"><button class="glink" data-kgo="${esc(k.id)}" title="${P?'Rename it, or set its cost, dates and notes':esc(k.name)+': captain, cost, dates'}"><span class="gn">${esc(k.name)}${P?'<span class="kedit" aria-hidden="true">&#9998;</span>':''}</span></button>`+
-    (flags?`<span class="gsub">${flags}</span>`:'')+cap+(cost?`<span class="kcost">${esc(cost)}</span>`:'')+`</th>`;
+    (flags?`<span class="gsub">${flags}</span>`:'')+cap+kRatesHtml(k)+`</th>`;
 }
 /* the phone's version (Alan, 2026-10-14: "I need to be able to see it by mall not by date"): one mall at a time,
    picked from a row of buttons, its days down the page like one column of the table. The mall picked is
@@ -1990,32 +2073,40 @@ function kMallTop(list,P,td){
     :st==='Prospective'?'<span>Not signed yet: an empty day here isn\'t an open shift</span>':'<span>Cancelled: nobody works it</span>';
   return `<div class="kmv-top"><div class="kmp-row" role="group" aria-label="Malls">${pills}</div>
     <div class="kmv-h ks-${sk}"><div class="kmv-n"><button class="glink" data-kgo="${esc(k.id)}" title="${P?'Rename it, or set its cost, dates and notes':'Captain, cost, dates'}"><span class="gn">${esc(k.name)}${P?'<span class="kedit" aria-hidden="true">&#9998;</span>':''}</span></button><span class="bk p-${sk}">${esc(st)}</span></div>
-    <div class="kmv-m">${k.cityState?esc(k.cityState)+' · ':''}${range}</div>${cap}${kCostTxt(k)?`<div class="kcost">${esc(kCostTxt(k,true))}</div>`:''}<div class="kmv-s">${stats}</div></div></div>`;
+    <div class="kmv-m">${k.cityState?esc(k.cityState)+' · ':''}${range}</div>${cap}${kRatesHtml(k)}<div class="kmv-s">${stats}</div></div></div>`;
 }
 function kMallDays(list,shown,P,td,running){
   const k=kMallPick(list); if(!k) return '';
   const st=kStatus(k), mine=shown.filter(d=>kIn(k,d));
   const rows=mine.map((d,i)=>{ const dw=fromISO(d).getDay(), day=kDay(k,d)||{}, v=day.rep||'', filled=v&&v!=='__X__', hit=!!kRep&&kReps(v).includes(kRep);
+    const nwt=day.notWorked&&v&&v!=='__X__'&&!/\//.test(v)?'<span class="nwtag">didn\'t work</span>':'';
     const cls=['kmr',dw===0||dw===6?'kwe':'',dw===1&&i?'kmon':'',d===td?'ktoday':'',running&&d<td?'kpast':'',st==='Cancelled'?'kcx':!P&&hit?'khit':!P&&kRep&&filled?'kdim':''].filter(Boolean).join(' ');
     const who=P&&st!=='Cancelled'?kCell(k,d,P)
       :v==='__X__'?`<span class="kxw">${esc(day.note||'closed')}</span>`
-      :filled?kNames(v)+(day.note?`<span class="knote">${esc(day.note)}</span>`:'')+covHtml(covAt(covKey.kiosk(k.id,d),v))
+      :filled?kNames(v)+nwt+(day.note?`<span class="knote">${esc(day.note)}</span>`:'')+covHtml(covAt(covKey.kiosk(k.id,d),v))
       :(st==='Booked'&&!kPast(d)?'<span class="kopen">open</span>':'<span class="kxw">—</span>');
     return `<li class="${cls}"><span class="kmd">${kDow(d)} <b>${fdate(d)}</b>${d===td?'<i>today</i>':''}</span><span class="kw">${who}</span></li>`; }).join('');
   return `<div class="kmv-days"><ul>${rows||`<li class="kmr"><span class="kmd">${k.startDate?'No days left to show':'Its dates aren\'t set yet'}</span></li>`}</ul></div>`;
 }
 function kCell(k,d,P){
   const day=kDay(k,d)||{}, v=day.rep||'', st=kStatus(k), hit=!!kRep&&kReps(v).includes(kRep);
+  const nwt=day.notWorked&&v&&v!=='__X__'&&!/\//.test(v)?'<span class="nwtag">didn\'t work</span>':'';
   const note=day.note&&v!=='__X__'?`<div class="knote">${esc(day.note)}</div>`:'';
   const cv=v&&v!=='__X__'?covHtml(covAt(covKey.kiosk(k.id,d),v)):'';
   if(!P||st==='Cancelled'){
     if(v==='__X__') return `<div class="namecell is-x">${esc(day.note||'closed')}</div>`;
     if(!v) return st==='Booked'&&!kPast(d)?`<div class="namecell is-open">open</div>`:`<div class="namecell is-x">—</div>`;
-    return `<div class="namecell${st==='Cancelled'?' kcx':hit?' khit':kRep?' kdim':''}">${kNames(v)}${note}${cv}</div>`;
+    return `<div class="namecell${st==='Cancelled'?' kcx':hit?' khit':kRep?' kdim':''}">${kNames(v)}${nwt}${note}${cv}</div>`;
   }
   const txt=v==='__X__'?(day.note||'closed'):(v||(st==='Booked'?'open':'—'));
   const cls=v==='__X__'?'xd':(v?'filled':'open-slot'+(st==='Booked'?'':' kprosp'));
-  return `<div class="slotbox ${cls}${hit?' khit':''}"><button class="slotpick" data-kid="${esc(k.id)}" data-kday="${d}" aria-haspopup="listbox" aria-label="${esc(k.name)} ${kDow(d)} ${fdate(d)} — ${esc(txt)}">${esc(txt)}</button>${note}${cv}</div>`;
+  return `<div class="slotbox ${cls}${hit?' khit':''}"><button class="slotpick" data-kid="${esc(k.id)}" data-kday="${d}" aria-haspopup="listbox" aria-label="${esc(k.name)} ${kDow(d)} ${fdate(d)} — ${esc(txt)}${nwt?', didn\'t work':''}">${esc(txt)}</button>${nwt}${note}${cv}</div>`;
+}
+function kRateChips(k){
+  const v=kRateView(k);
+  if(v.kind==='none') return `<span class="res krates"><b>List rates, before freshman caps</b> cost not set</span>`;
+  const what=v.kind==='rates'?v.parts.map(([n,c])=>`<span class="res">${esc(n+' '+kRateMoney(c))}</span>`).join(''):`<span class="res">${esc(v.problem)}</span>`;
+  return `<span class="res"><b>Cost</b> ${esc(v.season)}</span><span class="res krates"><b>List rates, before freshman caps</b></span>${what}`;
 }
 function kCard(k,P){
   const s=kStats(k), st=kStatus(k), sk=KSKEY[st], isOpen=kOpen.has(k.id), ly=k.lastYear;
@@ -2027,7 +2118,7 @@ function kCard(k,P){
     <span class="ev-main">
      <span class="ev-name">${esc(k.name)}</span>
      <span class="ev-meta"><span class="mono">${range}</span>${k.cityState?`<span class="sep">&bull;</span><span>${esc(k.cityState)}</span>`:''}${k.captain?`<span class="sep">&bull;</span><span>Captain ${esc(k.captain)}</span>`:''}</span>
-     <span class="resline">${kCostTxt(k)?`<span class="res"><b>Cost</b> ${esc(kCostTxt(k,true))}</span>`:''}<span class="res"><b>Filled</b> ${s.filled} day${s.filled===1?'':'s'}</span>${lyTxt?`<span class="res"><b>${esc(ly.year||'Last yr')}</b> <i>${lyTxt}</i></span>`:''}</span>
+     <span class="resline">${kRateChips(k)}<span class="res"><b>Filled</b> ${s.filled} day${s.filled===1?'':'s'}</span>${lyTxt?`<span class="res"><b>${esc(ly.year||'Last yr')}</b> <i>${lyTxt}</i></span>`:''}</span>
     </span>
     <span class="ev-right"><span class="bk p-${sk}">${esc(st)}</span>${st==='Booked'&&s.open?`<span class="st st-open">Open <b>${s.open}</b></span>`:''}</span>
     <svg class="caret" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6l4 4 4-4"/></svg>
@@ -2036,16 +2127,17 @@ function kCard(k,P){
   </article>`;
 }
 function kBody(k,P){
-  const st=kStatus(k);
+  const st=kStatus(k), v=kRateView(k);
   const d=(label,v,mono)=>`<div class="dl"><dt>${label}</dt><dd class="${mono?'mono':''}${v?'':' empty'}">${v?esc(v):'not set yet'}</dd></div>`;
-  const pd=kPerDay(k), perTxt=pd?`${kMoney(pd.per)} over ${pd.n} ${pd.est?'open':'worked'} day${pd.n===1?'':'s'}`:'';
-  if(!P) return `<div class="detail">${d('Status',st)}${d('Captain',k.captain)}${d('City, state',k.cityState)}${d('Cost for the season',kCostNum(k)!=null?kMoney(kCostNum(k)):k.cost,true)}${d(pd&&!pd.est?'Cost per day':'Est. cost per day',perTxt,true)}${d('First day',k.startDate?fdate(k.startDate):'',true)}${d('Last day',k.endDate?fdate(k.endDate):'',true)}`+
+  const seasonShown=v.kind==='none'?(k.cost||''):v.season;
+  const rateRow=`<div class="dl wide"><dt>List rates, before freshman caps</dt><dd class="mono krate-line">${kRateDd(k)}</dd></div>`;
+  if(!P) return `<div class="detail">${d('Status',st)}${d('Captain',k.captain)}${d('City, state',k.cityState)}${d('Cost for the season',seasonShown,true)}${rateRow}${d('First day',k.startDate?fdate(k.startDate):'',true)}${d('Last day',k.endDate?fdate(k.endDate):'',true)}`+
     `${k.notes?`<div class="dl wide"><dt>Notes</dt><dd class="notes">${esc(k.notes)}</dd></div>`:''}</div>`;
   const f=(label,key,ph,type)=>`<div class="dl"><dt>${label}</dt><dd><input class="fld" type="${type||'text'}" data-kf="${key}" value="${esc(k[key]==null?'':k[key])}" placeholder="${esc(ph||'')}" aria-label="${esc(label)}"></dd></div>`;
   return `<div class="tagrow"><label class="tagfield"><span>Status</span><select data-kf="status" aria-label="Status">${KSTATUS.map(s=>`<option${s===st?' selected':''}>${s}</option>`).join('')}</select></label></div>
-   <div class="detail">${f('Mall name','name')}<div class="dl"><dt>Captain</dt><dd><button class="slotpick kcapbtn wide${k.captain?'':' none'}" data-kcap="${esc(k.id)}" aria-haspopup="listbox">${k.captain?esc(k.captain):'+ Assign a captain'}</button></dd></div>${f('Cost for the season','cost','$7,300')}<div class="dl"><dt>${pd&&!pd.est?'Cost per day':'Est. cost per day'}</dt><dd class="mono${perTxt?'':' empty'}">${perTxt?esc(perTxt):'set the cost first'}</dd></div>${f('First day','startDate','','date')}${f('Last day','endDate','','date')}${f('City, state','cityState','Chandler, AZ')}${f('Column','order','1 = first','number')}
+   <div class="detail">${f('Mall name','name')}<div class="dl"><dt>Captain</dt><dd><button class="slotpick kcapbtn wide${k.captain?'':' none'}" data-kcap="${esc(k.id)}" aria-haspopup="listbox">${k.captain?esc(k.captain):'+ Assign a captain'}</button></dd></div>${f('Cost for the season','cost','$7,300')}${rateRow}${f('First day','startDate','','date')}${f('Last day','endDate','','date')}${f('City, state','cityState','Chandler, AZ')}${f('Column','order','1 = first','number')}
     <div class="dl wide"><dt>Notes</dt><dd><textarea class="fld" data-kf="notes" rows="3" placeholder="Kiosk location, lease terms, what the captain needs to know">${esc(k.notes||'')}</textarea></dd></div></div>
-   <p class="legend">Shifts are set in the schedule above: click a day. Two names on a day is a split. The cost per day is the season's cost over the days the kiosk is open; mark a day closed and it goes up.</p>
+   <p class="legend">Shifts are set in the schedule above: click a day. Two names on a day is a split. List rates, before freshman caps, spread the season's cost over every open day: a weekday is 1, Saturday and Sunday are 1.25, and a peak day is 1.5 (the last 14 days, and Black Friday weekend). A closed day is left out, so marking one closed raises the rates.</p>
    <div class="lifecycle"><div class="lifecycle-btns">${isArmed('kiosk:'+k.id)
       ?`<button class="danger arm" data-kdel="2">Tap again to remove ${esc(k.name)} and every shift on it</button><button class="linkbtn" data-kdelno="1">keep it</button>`
       :`<button class="danger" data-kdel="1">Remove ${esc(k.name)} from ${esc(k.year)}</button>`}</div></div>`;
@@ -2116,17 +2208,14 @@ function renderKiosks(){
     return `<tr class="${cls}"><th class="gname kday" scope="row">${kDow(d)}<span>${fdate(d)}</span>${d===td?'<i>today</i>':''}</th>`+
       list.map(k=>kIn(k,d)?`<td class="gcell">${kCell(k,d,P)}</td>`:`<td class="gcell na"></td>`).join('')+`</tr>`; }).join('');
   board.innerHTML=`<section class="band kiosk">${head(sub,cov)}
-    <p class="legend">Who's working each mall's kiosk, day by day. Two names on a day share it (a split day).${notIn.length?` Prospective: ${esc(notIn.join(', '))}.`:''}${P?' Click a day to put someone on it, split it, or mark the mall closed.':''}</p>
+    <p class="legend">Who's working each mall's kiosk, day by day. Two names on a day share it (a split day). List rates, before freshman caps, are the season's cost over every open day: weekday, weekend (Saturday and Sunday) and peak (the last 14 days, and Black Friday weekend).${notIn.length?` Prospective: ${esc(notIn.join(', '))}.`:''}${P?' Click a day to put someone on it, split it, or mark the mall closed.':''}</p>
     ${kMallTop(list,P,td)}${chips}${mine}${fold}
     <div class="gridwrap gridwrap-w kgrid"><table class="wgrid ktbl" style="--kn:${list.length}"><caption class="ksr">Kiosk schedule ${Y}: who works each mall's kiosk each day</caption><thead>${thead}</thead><tbody>${rows}</tbody></table></div>
     ${kMallDays(list,shown,P,td,running)}
     <div class="kmalls"><h3 class="sec-l">The malls</h3>${list.map(k=>kCard(k,P)).join('')}</div>
   </section>`;
   kRestoreFocus(keepFocus);
-  if(pickCtx&&pickCtx.kind==='kiosk'&&!document.contains(pickCtx.btn)){
-    const nb=[...document.querySelectorAll(`.slotpick[data-kid="${pickCtx.id}"][data-kday="${pickCtx.date}"]`)].find(b=>b.offsetParent!==null);
-    if(nb){ pickCtx.btn=nb; nb.classList.add('picking'); placePop(); }
-  }
+  if(pickCtx&&pickCtx.kind&&!document.contains(pickCtx.btn)&&pickRelink()) placePop();
   if(pickCtx&&pickCtx.kind==='kiosk') kRunMark();
 }
 async function patchKiosk(k,patch){
@@ -2141,15 +2230,22 @@ async function kFresh(k){
   if(db.client){ const {data,error}=await db.client.from('kiosks').select('data').eq('id',k.id).maybeSingle(); if(!error&&data&&data.data) base=data.data.shifts||{}; }
   return base;
 }
-const kSame=(a,b)=>((a&&a.rep)||'')===((b&&b.rep)||'')&&((a&&a.note)||'')===((b&&b.note)||'');
-async function setKioskDay(id,date,rep){
+const kSame=(a,b)=>((a&&a.rep)||'')===((b&&b.rep)||'')&&((a&&a.note)||'')===((b&&b.note)||'')&&!!(a&&a.notWorked)===!!(b&&b.notWorked);
+/* the day a name pick writes: the day's note stays with the same person, and so does "didn't work" (ALMA Stats marks a mall
+   day a rep didn't work, set_kiosk_day, 2026-12-06); another person starts clean. notWorked true / false sets or clears the
+   mark, which is one person's: never a split or a closed day. */
+const kDayNext=(prev,rep,notWorked)=>{ const p=prev||{}, same=rep===(p.rep||''), d={rep}; if(same&&p.note) d.note=p.note; const nw=notWorked===true||(notWorked==null&&same&&!!p.notWorked); if(nw&&rep&&rep!=='__X__'&&!/\//.test(rep)) d.notWorked=true; return d; };
+async function setKioskDay(id,date,rep,notWorked){
   const k=kiosks.find(x=>x.id===id); if(!k) return;
   if(!db){toastErr('Shared storage not available');return;}
   try{
     const base=await kFresh(k);
     const shifts=Object.assign({},base), prev=base[date]||{};
+    /* "didn't work" / "worked it after all" is about the person the picker showed: a day someone moved since (ALMA Stats'
+       cover, another screen) is never written back over them */
+    if(typeof notWorked==='boolean'&&(prev.rep||'')!==rep){ toastErr(`That day is ${prev.rep==='__X__'?'closed':kReps(prev.rep||'').join(' / ')||'open'} now: nothing was changed.`); build(); return false; }
     if(!rep) delete shifts[date];
-    else shifts[date]=Object.assign({rep},rep===prev.rep&&prev.note?{note:prev.note}:{});
+    else shifts[date]=kDayNext(prev,rep,notWorked);
     await db.doc('kiosks/'+id).update({shifts});
     k.shifts=shifts; build(); return true;
   }catch(err){ toastErr(kErr(err)); return false; }
@@ -2174,7 +2270,7 @@ async function setKioskRun(id,dates,rep){
       const prev=base[d]||{}, v=prev.rep||'';
       if(i>0&&v===rep){ on.push(d); return; }                       // already theirs: counted, nothing to write
       if(i>0&&v){ skip.push(d); return; }                             // someone else's day, or closed
-      const next=Object.assign({rep},rep===v&&prev.note?{note:prev.note}:{});
+      const next=kDayNext(prev,rep);
       if(!kSame(prev,next)){ was[d]=base[d]||null; shifts[d]=next; }
       on.push(d);
     });
@@ -2390,6 +2486,18 @@ function gridTable(w,evs){
   }).join('');
   return `<div class="gridwrap gridwrap-w"><table class="wgrid${anyLbl?'':' nolbl'}"><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
 }
+// The card's one date label (the words are Alan's, 2026-12-08). Research writes datesSource.basis: 'researched' when the
+// show's own page backed the dates, 'vc' when only Vector's dates are known. Dates typed in with no research verdict get
+// no label, and so does a dead show (research marks a cancellation with basis 'researched': it is not Confirmed).
+// The note (page, checked date) is the hover text.
+function dateLabel(e){
+  const title=e.datesNote||'', basis=e.datesSource&&e.datesSource.basis;
+  if(e.dead||e.status==='Cancelled'||e.status==='Declined') return null;
+  if(e.datesEstimated) return {cls:'est',text:'Date not confirmed',title};
+  if(basis==='researched') return {cls:'lbl-ok',text:'Confirmed',title};
+  if(basis==='vc') return {cls:'lbl-vc',text:'Vector date only',title};
+  return null;
+}
 function card(e){
   const t=tierOf(e), ac=accOf(e), ps=pickState(e), isOpen=open.has(e.id);
   const sk=SKEY[e.status]||'X';
@@ -2409,7 +2517,7 @@ function card(e){
       ${(()=>{const n=seriesOf(e).length; return n>1?`<span class="acc acc-series" title="Repeats ${n} times this year — details are shared">&#8635; ${n} dates</span>`:'';})()}
       ${mixed()&&e.source==='sheet'?'<span class="src">sheet</span>':''}
       ${vcflag}
-      <span class="mono">${span(e)}</span>${e.datesEstimated?' <span class="est">est.</span>':''}${e.datesStale&&!e.datesEstimated?' <span class="est" title="The Sheet row still carries a previous year\'s date; days were placed from the weekend header">est.</span>':''}${e.datesNote&&!e.datesEstimated?` <span class="est" title="${esc(e.datesNote)}">${e.datesSource&&e.datesSource.basis==='vc'?'VC dates':'checked'}</span>`:''}
+      <span class="mono">${span(e)}</span>${(l=>l?` <span class="${l.cls}"${l.title?` title="${esc(l.title)}"`:''}>${l.text}</span>`:'')(dateLabel(e))}${e.datesStale&&!e.datesEstimated?' <span class="est" title="The Sheet row still carries a previous year\'s date; days were placed from the weekend header">est.</span>':''}
       ${e.cityState?`<span class="sep">&bull;</span><span>${esc(e.cityState)}</span>`:''}
      </span>
      ${resultsLine(e)}
@@ -2932,6 +3040,10 @@ function renderPickList(){
       if(rep==='__X__') u+=`<button class="pickrow util" data-v="" role="option">Open this day back up</button>`;
       if(reps.length===1) u+=`<button class="pickrow util" data-v="__SPLIT__" role="option">Split this day: ${esc(reps[0])} + someone</button>`;
       if(reps.length>1) reps.forEach((r,i)=>{ u+=`<button class="pickrow util" data-v="__DROP${i}__" role="option">Take ${esc(r)} off — ${esc(reps.filter((_,j)=>j!==i).join(' / '))} keeps the day</button>`; });
+      /* "didn't work" on a mall day (ALMA Stats marks one when a rep says so, 2026-12-06): one person, a past day */
+      const c=pickCtx;
+      if(c.past&&reps.length===1) u+=c.nw?`<button class="pickrow util" data-v="__WORKED__" role="option">${esc(reps[0])} worked it after all</button>`
+        :`<button class="pickrow util" data-v="__NOTWORKED__" role="option">${esc(reps[0])} didn't work this day</button>`;
       if(reps.length) u+=`<button class="pickrow util" data-v="" role="option">Remove ${esc(reps.join(' and '))} — leave it open</button>`;
       if(rep!=='__X__') u+=`<button class="pickrow util" data-v="__X__" role="option">Closed — no shift this day</button>`;
     }
@@ -2987,6 +3099,18 @@ function kRunMark(){
   kRunDates(c).forEach((d,i)=>{ const taken=i>0&&((kDay(k,d)||{}).rep||'');
     document.querySelectorAll(`.slotpick[data-kid="${c.id}"][data-kday="${d}"]`).forEach(b=>{ const box=b.closest('.slotbox'); if(box) box.classList.add(taken?'krunskip':'krun'); }); });
 }
+/* A redraw (a save half a second later, anyone's change over realtime, the hourly sync) swaps every slot button for a new
+   one while the picker is open. The picker follows its slot to the new button; with none in sight it stays where it is.
+   A button no longer on the page measures 0,0, and placing the box by it threw it into the top-left corner on the next
+   letter typed (2026-12-06). True when pickCtx.btn is on the page. */
+function pickRelink(){
+  const c=pickCtx; if(!c) return false; if(document.contains(c.btn)) return true;
+  const sel=c.kind==='kcap'?`.slotpick[data-kcap="${CSS.escape(c.id)}"]`
+    :c.kind==='kiosk'?`.slotpick[data-kid="${CSS.escape(c.id)}"][data-kday="${c.date}"]`
+    :`[data-id="${CSS.escape(c.id)}"] .slotpick[data-b="${c.bi}"][data-s="${c.si}"][data-d="${c.di}"]`;
+  const nb=[...document.querySelectorAll(sel)].find(b=>b.offsetParent!==null); if(!nb) return false;
+  c.btn=nb; nb.classList.add('picking'); return true;
+}
 function placePop(){
   if(!pickCtx) return;
   /* a phone's kiosk picker is a sheet; it rides above the on-screen keyboard (visualViewport), which a plain
@@ -3000,6 +3124,7 @@ function placePop(){
     Object.assign(pop.style,{left:'0px',width:'auto',top:'auto',bottom:kb+'px',maxHeight:Math.round((vv?vv.height:innerHeight)*.64)+'px',transformOrigin:''});
     return;
   }
+  if(!pickRelink()) return;   // its slot is gone from the board for now (a filter, a fold): the box stays put
   pop.style.bottom=''; pop.style.maxHeight='';
   const r=screenRect(pickCtx.btn);
   const kiosk=pickCtx.kind==='kiosk', w=Math.min(Math.max(r.width,kiosk?264:214), innerWidth-16);
@@ -3019,8 +3144,8 @@ function openPick(btn){
   if(btn.dataset.kcap){ const k=kiosks.find(x=>x.id===btn.dataset.kcap); if(!k) return;
     pickCtx={kind:'kcap',id:k.id,btn,v:k.captain||'',rep:k.captain||'',se:false};
     btn.classList.add('picking'); pop.hidden=false; popQ.value=''; renderPickList(); pickFocus(); return; }
-  if(btn.dataset.kday){ const k=kiosks.find(x=>x.id===btn.dataset.kid); if(!k) return; const rep=(kDay(k,btn.dataset.kday)||{}).rep||'';
-    pickCtx={kind:'kiosk',id:k.id,date:btn.dataset.kday,btn,v:rep,rep,se:false,split:'',n:1,ending:false};
+  if(btn.dataset.kday){ const k=kiosks.find(x=>x.id===btn.dataset.kid); if(!k) return; const kd=kDay(k,btn.dataset.kday)||{}, rep=kd.rep||'';
+    pickCtx={kind:'kiosk',id:k.id,date:btn.dataset.kday,btn,v:rep,rep,se:false,split:'',n:1,ending:false,past:btn.dataset.kday<=iso(TODAY),nw:!!kd.notWorked};
     btn.classList.add('picking'); pop.hidden=false; popQ.value=''; renderPickList(); pickFocus();
     if(pop.classList.contains('sheet')) scrollBy(0,screenRect(btn).top-12);   // the day tapped to the top: the days after it show above the sheet
     return; }
@@ -3051,6 +3176,7 @@ async function applyPick(v){
     if(v==='__SPLIT__'){ c.split=kReps(c.rep)[0]||''; popQ.value=''; renderPickList(); pickFocus(); return; }
     if(v==='__NOSPLIT__'){ c.split=''; renderPickList(); pickFocus(); return; }
     const typed=popQ.value; closePick();
+    if(v==='__NOTWORKED__'||v==='__WORKED__'){ if(kReps(c.rep).length!==1) return; await savingSlot(c.btn,setKioskDay(c.id,c.date,c.rep,v==='__NOTWORKED__')); return; }
     let rep;
     if(v==='__USE__'){ rep=splitRep(typed).rep; if(!rep) return; }
     else if(/^__DROP\d__$/.test(v)){ const i=+v.slice(6,-2); rep=kReps(c.rep).filter((_,j)=>j!==i).join(' / '); }
@@ -3636,7 +3762,17 @@ function retryLive(mayReload){ if(!notLive()) return;
   else if(wired&&(mayReload||(dbState==='none'&&navigator.onLine!==false))) location.reload(); }   // the Supabase library never loaded: only loading the page again can bring it (by itself only when there is nothing on screen to lose)
 addEventListener('online',()=>retryLive(true));
 addEventListener('offline',()=>{ if(!wired) return; if(live.has('events')) lostLive(); else useCopy('offline'); });
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden) retryLive(false); });
+/* ---- the day ----
+   A Home Screen app, or a tab left open, is resumed rather than loaded again, so a TODAY set once at load stays on the
+   day the page was opened (Alan, 2026-12-05: Saturday the 5th, and the board still said Friday the 4th was today).
+   The page is shown again, or a minute passes, and the day has changed: TODAY moves on (in place: everything reads it
+   when it draws) and the board is drawn again. Never while someone is typing: a redraw would lose it; the next minute. */
+function rollDay(){ const m=new Date(Date.now()); m.setHours(0,0,0,0); if(m.getTime()===TODAY.getTime()) return false;
+  const a=document.activeElement; if(a&&a!==document.body&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName||'')) return false;
+  TODAY.setTime(m.getTime()); build(); return true; }
+/* ---- end the day ---- */
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ rollDay(); retryLive(false); } });
+setInterval(()=>{ if(!document.hidden) rollDay(); },60e3);
 setInterval(()=>{ if(notLive()&&!document.hidden) retryLive(false); },30e3);
 P('offRetry').addEventListener('click',()=>{ const b=P('offRetry'); b.disabled=true; b.textContent='Trying…'; retryLive(true);
   setTimeout(()=>{ b.disabled=false; b.textContent='Try again'; },3000); });

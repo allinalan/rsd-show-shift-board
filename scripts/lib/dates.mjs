@@ -89,6 +89,33 @@ function oldDates(b, run) {
   return own.map((d, i) => d || (read[i] && read.indexOf(read[i]) === read.lastIndexOf(read[i]) ? read[i] : null));
 }
 
+/** The reps on one day of a booth: every shift row's name there ("A / B" is two), never "__X__". */
+const repsOn = (b, i) => (b.shifts || []).flatMap(s => {
+  const r = s.slots && s.slots[i] && String(s.slots[i].rep || '').trim();
+  return !r || r === '__X__' ? [] : r.split(' / ').map(x => x.trim()).filter(Boolean);
+});
+
+/**
+ * Every rep on every day of a show, each day read as planMove reads it (its own date, or the date its weekday label
+ * stands for). For a cancellation (2026-12-08): every one of those days is gone, in the shape a move reports a gone day.
+ * A day whose date can't be read is listed in `loose`, as a move lists it.
+ * @returns { affected: [{ rep, from, to: null }], loose: [{ booth, label, reps }] }
+ */
+export function everyDayGone(e) {
+  const run = sellingRun(e), affected = [], loose = [];
+  for (const b of e.booths || []) {
+    const days = b.days || [], when = run ? oldDates(b, run) : days.map((_, i) => (ISO.test((b.dates || [])[i] || '') ? b.dates[i] : null));
+    days.forEach((label, i) => {
+      const reps = repsOn(b, i);
+      if (!reps.length) return;
+      if (when[i]) for (const rep of reps) affected.push({ rep, from: when[i], to: null });
+      else loose.push({ booth: b.label || '', label, reps });
+    });
+  }
+  affected.sort((a, b) => a.from.localeCompare(b.from));
+  return { affected, loose };
+}
+
 /**
  * Where a set-up or tear-down day goes when its show moves: on its own weekday and the same side of the run, at most
  * one day further from the run than it was (Bluegrass on the Beach 2027's "Mon SE" after a Fri-Sun run stays the
@@ -129,10 +156,6 @@ export function planMove(e, target) {
   (e.booths || []).forEach((b, k) => whens[k].forEach((d, i) => { if (d && !isSE((b.days || [])[i])) { if (d < span.start) span.start = d; if (d > span.end) span.end = d; } }));
   const oldAll = new Set(runDays(old));
   const affected = [], added = new Set(), removed = new Set(), loose = [];
-  const repsOn = (b, i) => (b.shifts || []).flatMap(s => {
-    const r = s.slots && s.slots[i] && String(s.slots[i].rep || '').trim();
-    return !r || r === '__X__' ? [] : r.split(' / ').map(x => x.trim()).filter(Boolean);
-  });
   const booths = (e.booths || []).map((b, k) => {
     const days = b.days || [], when = whens[k];
     const sell = [], se = [], undated = [];
