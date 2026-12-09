@@ -18,7 +18,9 @@
         submissionNotes= is what Cutco reads in the Booking Request's Comments (at most 350 characters)
     board add --name "…" --start 2027-03-06 [--end 2027-03-07] [--city "Prescott, AZ"] [field=value ...]
     board delete <id>
-    board rollforward <year> [--include-dead] [--dry-run]
+    board rollforward <year> [--include-dead] [--dry-run] [--through YYYY-MM [--json]]
+                                                        (--through: only shows whose rolled first day is on or before
+                                                         that month's end; --json prints {rolled, held, skipped})
                                                         (a Maricopa show's booth names come along as last year's spot,
                                                          tagged until someone fixes them: config boothSpots)
     board never <event-id> [--why "…"]
@@ -33,8 +35,9 @@
                                                          --apply, which refuses before config stage3.cutover unless --force)
     board history set <baseId> <year> <cpo> [orders]
     board tick [--date 2027-01-08]                      (which routines are due today; "auto": true = runs itself.
-                                                         The two pre-meeting research runs are windows: due each day
-                                                         until scripts/board-research.mjs apply has left its mark in
+                                                         The show research's first pass (35-21 days before a meeting)
+                                                         and final check (10-1 days before) are due each day until
+                                                         scripts/board-research.mjs apply has left a "done" mark in
                                                          out/research/done/ for that meeting, or the window ends)
     board changelog [--limit 50]
     board kiosks [--year 2026] [--json]                 (the Kiosk Schedule: each mall's status, captain, days staffed
@@ -53,6 +56,7 @@ import path from 'path';
 import os from 'os';
 import { fileURLToPath } from 'url';
 import { listRates } from './lib/kiosk-rates.mjs';
+import { seriesKey } from './lib/series.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(__dirname, '..');
@@ -99,7 +103,7 @@ const emptyish = v => v == null || (typeof v === 'string' && v.trim() === '') ||
  * A seed must never destroy state the seed file does not carry. `settings` holds `meetings`,
  * which comes from seed/private/go-live.md and can never be committed to this public repo — a
  * plain upsert replaced the whole row and silently emptied it, which would have stopped
- * tick.py ever reporting preflight due (caught at cutover, 2026-09-20). So an empty value in
+ * tick.py ever reporting a pre-meeting run due (caught at cutover, 2026-09-20). So an empty value in
  * the seed never overwrites a filled value in the database. To blank a field, use `set`.
  */
 function keepFilled(data, liveDoc) {
@@ -143,32 +147,37 @@ function dayDates(days, startISO) {
   });
 }
 const fridayKey = startISO => { const d = fromISO(startISO); if (!d) return ''; const off = (d.getDay() + 6) % 7; return iso(addDays(d, 4 - off)); };
-const normName = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-const SERIES_STRIP = /\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|week\s*\d+|wk\s*\d+|w\s*\d+|weekend\s*\d+|\d{4})\b/g;
-const seriesKey = e => normName(e.name).replace(SERIES_STRIP, ' ').replace(/\s+/g, ' ').trim();
 const baseId = id => String(id).replace(/^\d{4}-/, '');
 const rollId = (e, Y) => Y + '-' + baseId(e.id).replace(/[^A-Za-z0-9_\-.~:@+]/g, '-');
 const yearOf = e => +(e.year || e.season || 0);
 const isSE = d => /\bSE\b/i.test(d || '');
 const today = () => { const d = flags.date ? fromISO(flags.date) : new Date(); d.setHours(0, 0, 0, 0); return d; };
-// The days a pre-meeting research run reached the board for a meeting (2026-11-13). scripts/board-research.mjs apply
-// leaves one small file per run in <out>/research/done/, named <routine>-<meeting>-on-<day>.json, the moment it starts
-// writing the board. Only the names are read, so a half-written file still counts. No folder yet = no run yet; a folder
-// that cannot be read stops the tick (loud), because guessing either way could repeat a run or skip one.
+// Has this show research run finished for this meeting? (2026-11-13; first pass and final check 2026-12-08.)
+// scripts/board-research.mjs apply leaves one small file per run in <out>/research/done/, named
+// <run>-<meeting>-on-<day>.json, state "writing" the moment it starts writing the board and "done" when it has
+// finished. Only "done" counts: a run that died while writing is run again by the next research drop in its window.
+// No folder yet = no run yet; a folder or a mark that cannot be read stops the tick (loud), because guessing either way
+// could repeat a run or skip one. Marks are written whole (temp file + rename), so a mark that does not parse is not
+// a run caught mid-write.
 const OUT_DIR = process.env.BOARD_OUT_DIR || path.join(REPO, 'out');
-function researchRanOn(routine, meeting) {
+function researchDone(run, meeting) {
+  const dir = path.join(OUT_DIR, 'research', 'done');
   let names;
-  try { names = fs.readdirSync(path.join(OUT_DIR, 'research', 'done')); } catch (e) { if (e.code === 'ENOENT') return []; throw e; }
-  const days = [];
-  for (const n of names) { const m = n.match(/^(date-research|preflight)-(\d{4}-\d{2}-\d{2})-on-(\d{4}-\d{2}-\d{2})\.json$/); if (m && m[1] === routine && m[2] === meeting) days.push(m[3]); }
-  return days;
+  try { names = fs.readdirSync(dir); } catch (e) { if (e.code === 'ENOENT') return false; throw e; }
+  return names.some(n => {
+    const m = n.match(/^(first-pass|final-check)-(\d{4}-\d{2}-\d{2})-on-\d{4}-\d{2}-\d{2}\.json$/);
+    if (!m || m[1] !== run || m[2] !== meeting) return false;
+    let mark;
+    try { mark = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); } catch (e) { throw new Error(`research mark ${path.join(dir, n)} cannot be read (${e.message}); fix or move it, then run the tick again`); }
+    return !!mark && mark.state === 'done';
+  });
 }
 
+// the rolled show's first day: last start + 364 days per year rolled (same weekday), null when it has no start date
+const rolledStart = (e, Y) => { const sd = parseUS(e.startDate); return sd ? iso(addDays(sd, 364 * Math.max(0, Y - sd.getFullYear()))) : null; };
 // spot(b) = the booth's "last year's spot" tag on a Maricopa show (scripts/lib/booth-spots.mjs), {} on any other
 function rollDoc(e, Y, spot = () => ({}), rollAppDates = () => ({})) {
-  const sd = parseUS(e.startDate);
-  const n = sd ? Math.max(0, Y - sd.getFullYear()) : 1;
-  const nsd = sd ? addDays(sd, 364 * n) : null, startISO = nsd ? iso(nsd) : null;
+  const startISO = rolledStart(e, Y);
   const booths = (e.booths || []).map(b => ({ label: b.label || '', ...spot(b), status: '', days: b.days, dates: startISO ? dayDates(b.days, startISO) : b.days.map(() => null),
     shifts: (b.shifts || []).map(s => ({ label: s.label, slots: b.days.map(() => ({ rep: '', ft: [] })) })) }));
   let weekend = startISO ? fridayKey(startISO) : '';
@@ -251,25 +260,46 @@ const commands = {
   async delete() { await delDoc('events', pos[0] || die('delete <id>')); await delDoc(CONTACTS, pos[0]); out('deleted ' + pos[0]); },
   async rollforward() {
     const Y = +pos[0] || die('rollforward <year>');
+    // --through YYYY-MM (2026-12-08): only the shows whose rolled first day is on or before that month's last day, so the
+    // show research's final check can copy forward just the months it is about to research. --json then prints
+    // {rolled, held, skipped} as the one document on stdout. Without --through, everything below is as it was.
+    const thru = flags.through;
+    if (thru !== undefined && !(typeof thru === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(thru))) die(`--through wants a month as YYYY-MM, got ${thru === true ? 'nothing' : thru}`);
+    const thruEnd = thru ? iso(new Date(+thru.slice(0, 4), +thru.slice(5, 7), 0)) : null;
     const all = await rows('events'), never = await rows('never_work'); const nk = new Set(never.map(n => n.seriesKey));
     const have = new Set(all.map(e => e.id));
     const src = all.filter(e => yearOf(e) === Y - 1);
-    const held = src.filter(e => e.skipNext || e.neverWork || nk.has(seriesKey(e) || e.id));
-    const todo = src.filter(e => !held.includes(e)).filter(e => flags['include-dead'] || !e.dead).filter(e => !have.has(rollId(e, Y)));
-    console.error(`${src.length} in ${Y - 1} → ${todo.length} to roll, ${held.length} held (skip-next / never-work), ${src.length - held.length - todo.length} already in ${Y} or dead`);
-    if (flags['dry-run']) return out(todo.map(e => ({ from: e.id, to: rollId(e, Y), name: e.name })));
+    const held = src.filter(e => e.skipNext || e.neverWork || nk.has(seriesKey(e.name) || e.id));
+    const inBound = e => !thruEnd || (rolledStart(e, Y) !== null && rolledStart(e, Y) <= thruEnd);
+    const todo = src.filter(e => !held.includes(e)).filter(e => flags['include-dead'] || !e.dead).filter(e => !have.has(rollId(e, Y))).filter(inBound);
+    console.error(`${src.length} in ${Y - 1} → ${todo.length} to roll, ${held.length} held (skip-next / never-work), ${src.length - held.length - todo.length} already in ${Y}${thru ? `, dead or past ${thru}` : ' or dead'}`);
+    const item = e => ({ from: e.id, to: rollId(e, Y), name: e.name });
+    const report = !thru ? null : {
+      rolled: todo.map(item),
+      held: held.map(e => ({ ...item(e), why: e.skipNext ? 'skip next year' : 'never work' })),
+      skipped: src.filter(e => !held.includes(e) && !todo.includes(e)).map(e => ({ ...item(e),
+        why: have.has(rollId(e, Y)) ? `already in ${Y}` : (e.dead && !flags['include-dead']) ? 'dead' : rolledStart(e, Y) ? `starts ${rolledStart(e, Y)}, after ${thru}` : 'no start date' }))
+    };
+    if (flags['dry-run']) return out(report && json ? report : todo.map(item));
     const cm = await contactMap();
     const { spotShow, rollSpot } = await import('./lib/booth-spots.mjs');
     const { rollAppDates } = await import('./lib/app-dates.mjs');
     const spots = JSON.parse(fs.readFileSync(path.join(REPO, 'config', 'event-check.json'), 'utf8')).boothSpots;
     const spotOf = e => spotShow(e.name, spots) ? b => rollSpot(b, yearOf(e)) : undefined;
     let n = 0; for (const e of todo) { const to = rollId(e, Y); await setDoc('events', to, splitPriv(rollDoc(e, Y, spotOf(e), rollAppDates)).pub); const c = pickPriv(cm[e.id]); if (hasValue(c)) await setDoc(CONTACTS, to, c); n++; }
-    await setDoc('seasons', String(Y), { id: String(Y), label: String(Y), source: 'board', rolledFrom: String(Y - 1), rolledAt: new Date().toISOString(), count: n, by: ACTOR });
-    out(`rolled ${n} events into ${Y}`);
+    if (!thru) {
+      await setDoc('seasons', String(Y), { id: String(Y), label: String(Y), source: 'board', rolledFrom: String(Y - 1), rolledAt: new Date().toISOString(), count: n, by: ACTOR });
+      return out(`rolled ${n} events into ${Y}`);
+    }
+    // a roll in parts: the season's count adds up across the parts, and `through` is the furthest month rolled so far
+    const prev = (await getDoc('seasons', String(Y))) || {};
+    await setDoc('seasons', String(Y), { id: String(Y), label: String(Y), source: 'board', rolledFrom: String(Y - 1), rolledAt: new Date().toISOString(),
+      count: (+prev.count || 0) + n, through: prev.through && prev.through > thru ? prev.through : thru, by: ACTOR });
+    out(json ? report : `rolled ${n} events into ${Y} through ${thru}`);
   },
   async never() {
     const e = await getDoc('events', pos[0] || die('never <event-id> [--why …]')); if (!e) die('no such event');
-    const key = seriesKey(e) || e.id, nid = key.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+    const key = seriesKey(e.name) || e.id, nid = key.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
     await setDoc('never_work', nid, { name: e.name, seriesKey: key, cityState: e.cityState || '', reason: flags.why || '', lastYear: yearOf(e), fromEventId: e.id, addedAt: new Date().toISOString(), addedBy: ACTOR });
     // the years after, not this one: its dates this year keep their status (Alan, 2026-10-27: Salt River Spooktacular
     // 2026 was worked, and showed as Cancelled once marked). The list is what holds the show back from the roll.
@@ -356,26 +386,18 @@ const commands = {
     // have to reach the board (and the coordinators finish the Sheet) before the requests go in. It stays due for a
     // follow-up week (days 3-8), when it texts Alan only if something new is ready: a held show whose missing fields
     // were filled on the board, a late pick, a show that turned Prospective.
-    // Before a meeting, both run themselves too (Alan, 2026-09-24), from rsd-shift-picking's com.rsd.preflight:
-    // the date research 7 days before (every upcoming show's dates: reps are already looking), the preflight 2 days
-    // before (dates, venue, promoter, and the blanks the booking sweep needs). Each texts Alan and e-mails the
-    // coordinators its report.
-    // Each is a WINDOW with a done mark, not one day (2026-11-13). Until then each had exactly one morning (day 7, day 2):
-    // if that morning's VectorConnect pull, API or network failed, the run alerted and was never tried again. Now the
-    // date research is due from 7 days before a meeting through 3 days before, and the preflight from 2 days before
-    // through the meeting day, each until it has reached the board for that meeting (researchRanOn above: the mark
-    // scripts/board-research.mjs apply leaves when it starts writing). A run that got that far is never started again
-    // by itself: it costs money and can move dates. A failure before that leaves no mark, so the next morning tries again.
-    // A mark from outside the window (a run forced by hand weeks early) does not count as this window's run.
+    // Before a meeting, the show research (2026-12-08; it replaced the date research 7 days before and the preflight 2
+    // days before): the first pass is due from 35 through 21 days before a meeting, the final check from 10 through 1
+    // days before, each until it has finished for that meeting (researchDone above: the "done" mark
+    // scripts/board-research.mjs apply leaves). The tick only shows them: Vector Stat Manager's research drop starts
+    // them (rsd-shift-picking), and a drop inside the window runs one that has not finished. So both are "auto": logged
+    // by deploy/tick.py, never a "go run it" notice.
     for (const m of ms) {
       const d = Math.round((m - t) / 864e5);
-      const ran = (routine, first, last) => researchRanOn(routine, iso(m)).some(day => { const b = Math.round((m - fromISO(day)) / 864e5); return b <= first && b >= last; });
-      if (d <= 7 && d >= 3 && !ran('date-research', 7, 3)) due.push({ routine: 'date-research', meeting: iso(m), auto: true, daysBefore: d, retry: d < 7,
-        note: d === 7 ? 'runs itself (rsd-shift-picking com.rsd.preflight): research every upcoming show\'s dates, fix the board, text the reps whose days moved'
-          : `${d} days before: the date research has not reached the board for this meeting yet, so it runs itself again today (through 3 days before)` });
-      if (d <= 2 && d >= 0 && !ran('preflight', 2, 0)) due.push({ routine: 'preflight', meeting: iso(m), auto: true, daysBefore: d, retry: d < 2,
-        note: d === 2 ? 'runs itself (rsd-shift-picking com.rsd.preflight): research every upcoming show: dates, venue, promoter, and the blanks the booking sweep needs'
-          : `${d === 0 ? 'meeting day' : '1 day before'}: the preflight has not reached the board for this meeting yet, so it runs itself again today (through the meeting day)` });
+      if (d <= 35 && d >= 21 && !researchDone('first-pass', iso(m))) due.push({ routine: 'first-pass', meeting: iso(m), auto: true, daysBefore: d,
+        note: `${d} days before: the show research's first pass (due 35 through 21 days before); the research drop starts it` });
+      if (d <= 10 && d >= 1 && !researchDone('final-check', iso(m))) due.push({ routine: 'final-check', meeting: iso(m), auto: true, daysBefore: d,
+        note: `${d === 1 ? '1 day' : d + ' days'} before: the show research's final check (due 10 through 1 days before); the research drop starts it` });
       if (d <= -2 && d >= -8) due.push({ routine: 'booking-sweep', meeting: iso(m), auto: true, day: -d, followUp: d < -2,
         note: d === -2 ? 'runs itself (rsd-shift-picking com.rsd.bookingsweep): booking requests for staffed shows VC does not have, the Prospective list to Olean, board dates that disagree with VC researched and corrected; Alan approves by text'
           : `follow-up day ${-d}: runs itself, and texts Alan only when something new is ready` });

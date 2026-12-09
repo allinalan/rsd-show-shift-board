@@ -11,6 +11,9 @@ Since 2026-09-23 this is scripts, not a Claude routine. The Wednesday 08:00 job 
 1. `pull-vc-events.js` (rsd-shift-picking): My Events for Matt Foss over a window this repo computes
    (`node scripts/event-check.mjs --window`), through the Keychain login and the JSON store behind the
    grid. No Chrome, no ExtJS clicking, no ~/Downloads. Refuses partial or unfiltered data.
+   The show research runs (first pass, final check) add `--through YYYY-MM-DD` to `--window` and to the check
+   itself: the scope then ends on that day (the meeting's range) instead of 200 days out. Without it,
+   nothing changes.
 2. `node scripts/sheet-sync.mjs --apply --vc <pull>`: the Sheet's shift changes onto the board (three-way,
    VC wins, board edits win ties). Report: `out/reports/sheet-sync-<date>.md`.
 3. `node scripts/event-check.mjs --vc <pull> --apply --sync-report ... --status-defs ...`: matching

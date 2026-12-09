@@ -150,7 +150,11 @@ body.plan .switch{color:var(--navy)}
 .progress span{position:absolute;right:0;top:12px;font-family:var(--f-num);font-size:var(--t-cap2);color:var(--ink-3)}
 .progress:not([hidden]){margin-bottom:14px}
 .src{font-family:var(--f-num);font-size:var(--t-cap2);color:var(--ink-3);border:1px solid var(--line);border-radius:3px;padding:0 4px;text-transform:uppercase;letter-spacing:.04em}
-.est{font-family:var(--f-num);font-size:var(--t-cap2);color:var(--warn);border:1px dashed var(--warn);border-radius:3px;padding:0 4px}
+/* a card's date label (dateLabel): Date not confirmed on the dashed warning edge (--ink-2 text, 4.5:1), Confirmed green,
+   Vector date only blue */
+.est{font-family:var(--f-num);font-size:var(--t-cap2);color:var(--ink-2);border:1px dashed var(--warn);border-radius:3px;padding:0 4px;white-space:nowrap}
+.lbl-ok{font-family:var(--f-num);font-size:var(--t-cap2);color:var(--ok);background:var(--ok-bg);border-radius:3px;padding:0 4px;white-space:nowrap}
+.lbl-vc{font-family:var(--f-num);font-size:var(--t-cap2);color:var(--info);background:var(--info-bg);border-radius:3px;padding:0 4px;white-space:nowrap}
 .editrow{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch;margin-bottom:12px}
 .editrow .tagfield input[type=date],.editrow .tagfield input[type=text]{border:0;background:none;padding:0 9px;font-size:var(--t-foot);font-weight:600;color:var(--ink);min-width:0;width:150px}
 .danger{color:var(--pend);background:none;border:1px dashed var(--line);border-radius:7px;padding:5px 10px;font-size:var(--t-cap);cursor:pointer;margin-top:10px}
@@ -1217,7 +1221,7 @@ body:not(.gridv):not(.kioskv) .band:not(.past)>.band-h{position:sticky;top:calc(
   </div>
   <div class="panel" id="rollPanel" hidden>
    <div class="panel-h">Roll <b id="rollFrom">2026</b> forward into <b id="rollTarget">2027</b></div>
-   <p>Every event moves ahead one year to the same weekend. Status resets to <b>Prospective</b>, shifts are cleared, VC numbers are blanked. Promoter info, tier, access, cost, best CPO and booth structure carry over. Dates are marked <b>est.</b> until you set them. Events already rolled are skipped, so this is safe to run again.</p>
+   <p>Every event moves ahead one year to the same weekend. Status resets to <b>Prospective</b>, shifts are cleared, VC numbers are blanked. Promoter info, tier, access, cost, best CPO and booth structure carry over. Dates are marked <b>Date not confirmed</b> until you set them. Events already rolled are skipped, so this is safe to run again.</p>
    <label class="ck"><input type="checkbox" id="rollDead"> Include cancelled and no-date shows (<span id="rollDeadN">0</span>)</label>
    <p class="hint" id="rollSkip"></p><p class="hint" id="rollHeld"></p>
    <div class="panel-actions">
@@ -1818,7 +1822,7 @@ function renderHeader(){
       :`<span class="who">Sign in to edit</span>`); } }
   document.getElementById('reset').hidden=!nS;
   document.getElementById('planNote').innerHTML=nB&&!nS
-    ?`<span>&#9873;</span><span><b>${year()} lives on the board.</b> Every change here is saved and shared instantly. Rolled dates show <b>est.</b> until you set them.</span>`
+    ?`<span>&#9873;</span><span><b>${year()} lives on the board.</b> Every change here is saved and shared instantly. Rolled dates show <b>Date not confirmed</b> until you set them.</span>`
     :nS&&!nB?`<span>&#9873;</span><span><b>${year()} mirrors the Sheet.</b> Details, tier, access and booking edits save for everyone. Shift picks here are a scratchpad on your device this season; the Sheet still holds the record.</span>`
     :`<span>&#9873;</span><span><b>${year()} is mixed.</b> Events tagged <b>sheet</b> mirror the Sheet: their details save for everyone, their shift picks are a device scratchpad. The rest live on the board entirely.</span>`;
   document.getElementById('footNote').textContent=nS&&!nB
@@ -2482,6 +2486,18 @@ function gridTable(w,evs){
   }).join('');
   return `<div class="gridwrap gridwrap-w"><table class="wgrid${anyLbl?'':' nolbl'}"><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
 }
+// The card's one date label (the words are Alan's, 2026-12-08). Research writes datesSource.basis: 'researched' when the
+// show's own page backed the dates, 'vc' when only Vector's dates are known. Dates typed in with no research verdict get
+// no label, and so does a dead show (research marks a cancellation with basis 'researched': it is not Confirmed).
+// The note (page, checked date) is the hover text.
+function dateLabel(e){
+  const title=e.datesNote||'', basis=e.datesSource&&e.datesSource.basis;
+  if(e.dead||e.status==='Cancelled'||e.status==='Declined') return null;
+  if(e.datesEstimated) return {cls:'est',text:'Date not confirmed',title};
+  if(basis==='researched') return {cls:'lbl-ok',text:'Confirmed',title};
+  if(basis==='vc') return {cls:'lbl-vc',text:'Vector date only',title};
+  return null;
+}
 function card(e){
   const t=tierOf(e), ac=accOf(e), ps=pickState(e), isOpen=open.has(e.id);
   const sk=SKEY[e.status]||'X';
@@ -2501,7 +2517,7 @@ function card(e){
       ${(()=>{const n=seriesOf(e).length; return n>1?`<span class="acc acc-series" title="Repeats ${n} times this year — details are shared">&#8635; ${n} dates</span>`:'';})()}
       ${mixed()&&e.source==='sheet'?'<span class="src">sheet</span>':''}
       ${vcflag}
-      <span class="mono">${span(e)}</span>${e.datesEstimated?' <span class="est">est.</span>':''}${e.datesStale&&!e.datesEstimated?' <span class="est" title="The Sheet row still carries a previous year\'s date; days were placed from the weekend header">est.</span>':''}${e.datesNote&&!e.datesEstimated?` <span class="est" title="${esc(e.datesNote)}">${e.datesSource&&e.datesSource.basis==='vc'?'VC dates':'checked'}</span>`:''}
+      <span class="mono">${span(e)}</span>${(l=>l?` <span class="${l.cls}"${l.title?` title="${esc(l.title)}"`:''}>${l.text}</span>`:'')(dateLabel(e))}${e.datesStale&&!e.datesEstimated?' <span class="est" title="The Sheet row still carries a previous year\'s date; days were placed from the weekend header">est.</span>':''}
       ${e.cityState?`<span class="sep">&bull;</span><span>${esc(e.cityState)}</span>`:''}
      </span>
      ${resultsLine(e)}

@@ -314,15 +314,28 @@ routines in `.claude/skills/` keep it true.
   roll-in, `createdBy service:sheet-sync:roll-in`) that nobody has touched since (dates still estimated,
   Prospective, no VC number, no reps) and that starts more than `research.rolledLaterDays` (183) out is left out and listed
   as `rolledLater`, Alan 2026-10-24: a roll must not spend the next meeting's research money or trip the 25-move limit;
-  `rolledForLater()` in lib/dates.mjs, shared with fill-dates);
+  `rolledForLater()` in lib/dates.mjs, shared with fill-dates; `--through YYYY-MM-DD`, 2026-12-08, for the first pass
+  and final check: only shows whose first selling day is on or before it, rolled-for-later off for that call; each
+  target carries `series` = `<year>|<seriesKey(name)>` from `scripts/lib/series.mjs`, the rule board.mjs's Never list
+  uses, the show's id when the name is only month and year words, plus `tier` and `start`, the first selling day);
   `apply` takes the findings and writes the board. Alan's date rule: the date
   the show's own page states for this edition wins (quote and URL kept). Since 2026-11-13 a date MOVE needs that page
   (`confidence: "official"`: the event's, the promoter's or the host city's): dates found only on a third-party listing
   never move a show. They are a question in the report and nothing is written, unless VC already disagrees with the
   board and the listing sits inside VC's run, which leaves it to the VC rule (`decideDates`, kind `question`). Nothing
   found online and VC disagrees = VC's dates,
-  with `datesNote` on the board saying so; a failed lookup changes nothing; a cancellation is reported, never
-  written; multi-week shows are never moved; more than 25 moves at once moves none (exit 5). When the page backs the
+  with `datesNote` on the board saying so; a failed lookup changes nothing; multi-week shows are never moved; more than
+  25 moves at once moves none (exit 5), each listed in full in the result's `held`. Since 2026-12-08 (the first pass and
+  final check; the booking sweep still only reports cancellations): the show's own page (`official`) saying this year's
+  show is cancelled marks it Cancelled on the board when
+  nobody is staffed (`cancelledWritten`; same fresh read, write, read-back and put-back as a move), and is a question with
+  its reps when someone is (`cancelledAsk`; `apply --cancel-staffed <id,id,...>`, on Alan's word per show, writes only
+  those ids and lists the reps' days as gone); "cancelled" from any other page is only a question; cancellations count
+  with moves toward the 25 cap, and past it neither is written (both listed in `held`);
+  not found with VC's run holding the board's is "Vector date only" (`vcOnlyRows`; a last-year guess becomes
+  `datesSource.basis: 'vc'`, "Dates match Vector; no page found"); confirmed rows are in `confirmedRows`; a row deleted
+  since the targets were made is listed in `gone`; an `appDatesOnly` result sets only application dates. Only
+  `first-pass` and `final-check` leave a done mark. When the page backs the
   board and VC's run does not cover it (VC holds one day of two), the report says VC is the one to fix. Each show is
   looked up once (rsd-shift-picking keeps the findings and reuses them; `counts.reused` says how many). A move
   (`planMove`) keeps reps on days that still happen, carries a rep to the same weekday in the new run, and reports
@@ -335,25 +348,27 @@ routines in `.claude/skills/` keep it true.
   corrects venue/promoter/website/application from official pages; an existing contact, cost, address or
   indoor/outdoor answer is only reported, never overwritten. Every move writes `datesNote` (shown on the board as
   "checked" or "VC dates"), `datesSource`, `datesMoved`. Output `out/research/<label>-<date>.json` (600) and a
-  report without contacts. Runs: the date research 7 days before a meeting, the preflight 2 days before
-  (rsd-shift-picking com.rsd.preflight), and the booking sweep's disagreements. Since 2026-11-13 each of the two
-  pre-meeting runs is a window, not one day: `board tick` lists the date research from 7 days before through 3 days
-  before, and the preflight from 2 days before through the meeting day, each until it has reached the board for that
-  meeting. "Reached the board" is a file: `apply --apply` leaves `out/research/done/<label>-<meeting>-on-<date>.json`
-  the moment it starts writing (stamped "done" at the end), and the tick reads the names. So a morning that fails
-  before the board step (the VC pull, the event check, the API) is tried again the next day, and a run that got as
-  far as writing is never started again by itself (it costs money and can move dates). A dry apply leaves no mark; a
-  mark from outside the window (a run forced by hand weeks early) does not count. To let a run go again, delete its file.
+  report without contacts. Runs (2026-12-08): the show research's **first pass** (35 to 21 days before a meeting)
+  and **final check** (10 to 1 days before), and the booking sweep's disagreements. They replaced the date research
+  (7 days before) and the preflight (2 days before), which are retired. Vector Stat Manager's research drop starts
+  each run (rsd-shift-picking); `board tick` only shows them: it lists `first-pass` from 35 through 21 days before and
+  `final-check` from 10 through 1 days before, each until it has finished for that meeting. "Finished" is a file:
+  `apply --apply` leaves `out/research/done/<run>-<meeting>-on-<date>.json` (state `writing`) the moment it starts
+  writing the board and stamps it `done` at the end; the tick counts only `done`, for that run and meeting, whatever
+  day it was written. So a run that never reached the board, or died while writing it, is due again and the next
+  research drop in its window runs it. A mark that cannot be read stops the tick (loud). A dry apply leaves no mark;
+  the retired labels leave none. To let a finished run go again, delete its file.
 - Both run from rsd-shift-picking's Wednesday 08:00 job (`run-event-check.sh` there), which owns the VC
   login (Playwright + Keychain; this repo has no node_modules) and all texting. `scripts/lib/board-api.mjs`
   is their REST layer (same env file and changelog path as board.mjs).
 - `deploy/tick.py` — the launchd entry point (`com.allinalan.rsd-board-tick`, 07:00 daily on the
   mini): keeps `settings.roster` in step with the rep master list (above), then decides what is due and notifies Alan.
   It does not run routines. `--dry`, `--status`. Wednesday is
-  no longer "due" (the event check runs unattended); the date research (from 7 days before a meeting, until it has
-  reached the board or day 3), the preflight (from 2 days before, until it has or the meeting day) and the booking
-  sweep (days 2-8 after) are marked `auto` (they run themselves from
-  rsd-shift-picking), so they are logged, never a "go run it" notice. It reminds Alan to send the freshmen training sign-in
+  no longer "due" (the event check runs unattended); the first pass (35-21 days before a meeting, until it has
+  finished), the final check (10-1 days before, the same) and the booking sweep (days 2-8 after) are marked `auto`
+  (they run themselves from rsd-shift-picking: the research drop starts the two research runs), so they are logged
+  ("due, runs itself: first pass (meeting ..., N days before; the research drop starts it)"), never a "go run it"
+  notice. It reminds Alan to send the freshmen training sign-in
   sheet two days after a January/August meeting (Jan 20 / Aug 15 when none is set), and wakes Messages with a cheap
   read before texting (a cold Messages after the 2026-09-22 reboot timed out the 2026-09-23 notice). The Dec 28
   "add the Jan-May book" reminder is gone: the sync has followed both books since 2026-10-23.
@@ -380,7 +395,8 @@ routines in `.claude/skills/` keep it true.
 - `docs/ROADMAP.md` — the staged plan to replace the Sheet by Fall 2027. `docs/stage-3-january.md` — stage 3 moved to the
   January 13, 2027 meeting (Alan, 2026-10-27): what the board still needs, the board → Sheet mirror, the parallel run, the
   cutover. `docs/HANDOFF.md` — go-live steps.
-- `.claude/skills/` — the routines: `board-tick` (daily), `board-preflight` and `board-booking-sweep` (hand-run fallbacks),
+- `.claude/skills/` — the routines: `board-tick` (daily), `board-preflight` (the hand-run fallback for the show
+  research's first pass and final check) and `board-booking-sweep` (hand-run fallback),
   `board-event-check`, `board-rollforward`. They lean on the account skills
   `vectorconnect-booking-request`, `event-check`, `vectorconnect-event-export`, `humanizer`.
 
@@ -607,7 +623,7 @@ their place. Never `__X__` (a mall closed is Alan's to set). The page's own kios
   one or two events is the team editing the Sheet; differing on most of them is the parser having
   drifted. Rep names are stored as `settings.roster` spells them, not as the Sheet does.
 - Headless `claude -p` on the mini cannot see the account skills the routines need, so roll-forward is
-  still hand-run from the desktop app. The event check, the booking sweep and the preflight no longer need them:
+  still hand-run from the desktop app. The event check, the booking sweep and the show research no longer need them:
   they are scripts (above); `board-event-check`, `board-booking-sweep` and `board-preflight` are their hand-run
   fallbacks.
 - **Board statuses** (index.html SORDER): Booked, Pending Promoter Acceptance, OK to Book - Need Contract, Pending

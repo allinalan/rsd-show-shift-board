@@ -10,6 +10,14 @@ node scripts/board.mjs rollforward <year> --dry-run      # shows what would roll
 node scripts/board.mjs rollforward <year>                # does it
 ```
 
+Only some months: `--through YYYY-MM` rolls just the shows whose rolled first day (last start + 364 days)
+is on or before that month's last day; the rest wait for a later run. The show research's final check uses
+`node scripts/board.mjs rollforward <year> --through YYYY-MM --json` to copy forward only the months it is
+about to research. With `--json` the one document on stdout is `{rolled:[{from,to,name}], held:[{from,to,name,why}],
+skipped:[{from,to,name,why}]}` (skipped = already in the year, dead, no start date, or past the month); the
+count line goes to stderr. A roll in parts adds up the season's `count` and keeps the furthest `through`.
+Without `--through` nothing changes.
+
 Idempotent — an event already in the target year is skipped, so it's safe to run twice. Held back:
 `skipNext` events (one-year skip; they roll the following year), `neverWork` events, and any event
 whose series key is on the Never list. Dead (cancelled / no-date) events are held unless

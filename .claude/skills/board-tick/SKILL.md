@@ -1,6 +1,6 @@
 ---
 name: board-tick
-description: "The daily entry point for the RSD Show Shift Board routines. Run it once a day (launchd on the Mac mini, or by hand): it asks the board which routines are due today and runs what is not already unattended. The date research (7 days before a shift-picking meeting), the preflight (2 days before), the booking sweep (days 2-8 after) and the Wednesday Event Check run themselves from rsd-shift-picking. Use it whenever Alan says 'run the tick', 'what's due today on the board', 'run today's board routines', or when a scheduled job invokes it."
+description: "The daily entry point for the RSD Show Shift Board routines. Run it once a day (launchd on the Mac mini, or by hand): it asks the board which routines are due today and runs what is not already unattended. The show research's first pass (35-21 days before a shift-picking meeting) and final check (10-1 days before) start when Vector Stat Manager's research drop comes; the booking sweep (days 2-8 after) and the Wednesday Event Check run themselves from rsd-shift-picking. Use it whenever Alan says 'run the tick', 'what's due today on the board', 'run today's board routines', or when a scheduled job invokes it."
 ---
 
 # board-tick
@@ -12,17 +12,17 @@ shift-picking meeting dates; `tick` turns today's date into a to-do list.
 node scripts/board.mjs tick --json
 ```
 
-returns `{ date, due: [{ routine, meeting?, note }] }`. Then, in this order:
+returns `{ date, due: [{ routine, meeting?, daysBefore?, note }] }`. Then, in this order:
 
 | routine | run |
 |---|---|
-| `date-research` | runs itself (`"auto": true`, from 7 days before a meeting through 3 days before, until it has reached the board: rsd-shift-picking com.rsd.preflight researches every upcoming show's dates; `"retry": true` on the later days) |
-| `preflight` | runs itself (`"auto": true`, from 2 days before a meeting through the meeting day, until it has reached the board: rsd-shift-picking com.rsd.preflight). Do not run the **board-preflight** skill unless Alan asks for the hand-run fallback |
+| `first-pass` | the show research's first pass (`"auto": true`, from 35 through 21 days before a meeting, until a `done` mark for that meeting is in `out/research/done/`). The tick only shows it: Vector Stat Manager's research drop starts it (rsd-shift-picking). Do not run the **board-preflight** skill unless Alan asks for the hand-run fallback |
+| `final-check` | the show research's final check (`"auto": true`, from 10 through 1 days before a meeting, the same way). It does the full fields the retired preflight did. Same rule: the drop starts it, **board-preflight** only on Alan's word |
 | `booking-sweep` | runs itself (`"auto": true`, days 2-8 after a meeting: rsd-shift-picking com.rsd.bookingsweep). Do not run the **board-booking-sweep** skill unless Alan asks for the hand-run fallback |
 | `event-check` | runs itself (rsd-shift-picking's Wednesday 08:00 job); **board-event-check** is the hand-run fallback |
 
-If nothing is due, say so in one line and stop. Never run a routine that isn't due — a preflight
-on the wrong day rewrites dates nobody asked about.
+`date-research` and `preflight` are retired (2026-12-08) and never due. If nothing is due, say so in one line
+and stop. Never run a routine that isn't due: a research run on the wrong day rewrites dates nobody asked about.
 
 ## How it is scheduled (stage 1)
 
