@@ -3224,6 +3224,38 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(/neverKeys\(\)\.has\(seriesKey\(e\)\|\|e\.id\)/.test(html), 'index.html: a show already on the Never list says so on its card instead of offering the button again');
   });
 
+  await section('coverage principal (A3)', async () => {
+    // static contract checks: no database here, so the SQL itself is read (the live grants are read back at release)
+    const rd = (f) => fs.readFileSync(path.join(REPO, 'supabase', f), 'utf8');
+    const step1 = rd('coverage-principal.sql'), step3 = rd('coverage-revoke-anon.sql'), schema = rd('schema.sql');
+    const v2 = (step1.match(/create or replace function coverage_request_v2\(p jsonb, caller_secret text\)[\s\S]*?end \$\$;/) || [''])[0];
+    ok(!!v2, 'A3: coverage_request_v2(p, caller_secret) is defined in step 1');
+    const iCaller = v2.indexOf('from coverage_callers c'), iInsert = v2.indexOf('insert into coverage');
+    ok(iCaller > 0 && iInsert > iCaller && v2.indexOf("principal !~ '^link:[0-9a-f]{64}$'") > iCaller && v2.indexOf("principal !~ '^link:[0-9a-f]{64}$'") < iInsert,
+      'A3: the caller secret and the link fingerprint are checked before anything is written');
+    ok(/secret_hash = encode\(sha256\(convert_to\(caller_secret, 'UTF8'\)\), 'hex'\)/.test(v2) && /length\(coalesce\(caller_secret, ''\)\) >= 32/.test(v2),
+      'A3: only a hash of the caller secret is compared, and a secret under 32 characters is never accepted');
+    ok(/'principal', caller \|\| ':' \|\| principal/.test(v2) && /'via', caller/.test(v2), 'A3: the row records which caller and which verified link asked');
+    for (const keep of ["pg_advisory_xact_lock(hashtext('coverage_request'))", "if n >= 3 then", "if n >= 30 then", "'Pick between 1 and 8 shifts.'",
+                        "already has a coverage request waiting", "That person is not on the team roster."]) {
+      ok(v2.includes(keep), 'A3: v2 keeps v1\'s rule: ' + keep);
+    }
+    ok(/grant execute on function coverage_request_v2\(jsonb, text\) to anon;/.test(step1) && !/coverage_request_v2\(jsonb, text\) to [^;]*authenticated/.test(step1)
+      && /revoke all on function coverage_request_v2\(jsonb, text\) from public, anon, authenticated, service_role;/.test(step1),
+      'A3: v2 is executable by anon only: Supabase\'s default EXECUTE for authenticated and service_role is taken back first');
+    ok(/enable row level security/.test(step1) && /revoke all on table coverage_callers from public, anon, authenticated, service_role;/.test(step1), 'A3: the caller table is closed to the API');
+    ok(!/insert into coverage_callers[^\n]*values \('sunny', '[0-9a-f]{64}'\)/.test(step1 + schema), 'A3: no real secret hash is committed');
+    ok(/revoke execute on function coverage_request\(jsonb\) from anon, authenticated;/.test(step3), 'A3: step 3 takes anon EXECUTE off the old function');
+    ok(!/grant execute on function coverage_request\(jsonb\) to anon/.test(schema + step1 + step3), 'A3: nothing grants the old function to anon any more');
+    ok(/never re-grant coverage_request\(jsonb\) to anon/.test(step1) && /Rollback: NOT a re-grant/.test(step3), 'A3: rollback keeps the protection');
+    ok(schema.includes(v2) && schema.includes('create table if not exists coverage_callers'), 'A3: schema.sql carries the same v2 (whole text) and caller table');
+    const rb = rd('coverage-rollback-pause.sql') + rd('coverage-rollback-disable.sql');
+    ok(!/grant[^;]*coverage_request\(jsonb\)[^;]*to[^;]*anon/i.test(rb) && /update coverage_callers set active = false/.test(rb) && /revoke execute on function coverage_request_v2/.test(rb),
+      'A3: both rollbacks keep the old function closed (pause = caller inactive, disable = v2 revoked)');
+    ok(fs.existsSync(path.join(REPO, 'supabase', 'tests', 'run-db-tests.sh')) && fs.existsSync(path.join(REPO, 'supabase', 'tests', 'mirror', 'live-fingerprint.json')),
+      'A3: the executed database tests are checked in (supabase/tests/run-db-tests.sh, a live-mirror Postgres; not run here)');
+  });
+
   await section('charge requests: a private table SUNNY files and the mini applies (2026-12-05)', async () => {
     const { chargeRequestTests } = await import(path.join(REPO, 'tests/charge-requests.mjs'));
     await chargeRequestTests({ ok, REPO });

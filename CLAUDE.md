@@ -710,3 +710,25 @@ reads or writes it; the tab shows once `main` carries it.
 
 The full spec and clarifications log lives in the RSD Events Team Cowork project
 (`claude/show-shift-board-spec.md`); a copy belongs in `docs/spec.md` once Alan brings it over.
+
+## Coverage requests: a verified caller for a verified rep (2026-11-30, portfolio hardening finding A3)
+`coverage_request(p)` was executable by anon and took the requester as free text. Its replacement,
+`coverage_request_v2(p, caller_secret)`, records a request only when the sha256 of `caller_secret` (at least 32
+characters) is an active row of `coverage_callers` (closed to every API role) and `p.principal` is
+`link:<sha256 of the rep's link>` that SUNNY verified; the row keeps `via` = the caller (`sunny`) and `principal`. The
+database cannot see links: it trusts the caller for "this link is this requester" (SUNNY refuses anything else first)
+and records both. All of v1's rules are kept (switch, requesters, roster, 1-8 future shifts, no duplicate slot, 3 open
+per requester, 30 an hour, the same advisory lock, so v1 and v2 never race each other). EXECUTE on v2 is anon only:
+Supabase's default privileges also grant new functions to authenticated and service_role, so the file revokes those
+first (found by executing it, 2026-11-30). Release order, each step read back first: 1. `supabase/coverage-principal.sql`;
+2. Alan inserts the secret's HASH and sets `SUNNY_COVERAGE_SECRET` in Vercel; 3. SUNNY's v2 caller is deployed;
+4. one real request read back; 5. `supabase/coverage-revoke-anon.sql`; 6. its read-back. Rollback keeps the
+protection: `supabase/coverage-rollback-pause.sql` (caller row inactive) or `coverage-rollback-disable.sql` (v2 revoked),
+never a re-grant of v1 to anon. Switching coverage off in settings alone does not stick: the mini's coverage tick
+re-publishes `on` from rsd-shift-picking `data/coverage-config.json` every 15 minutes.
+**Executed tests:** `bash supabase/tests/run-db-tests.sh` (Postgres 17; makes a throwaway socket-only cluster) builds a
+mirror of the live project (roles, auth stubs, default privileges, event trigger, `schema.sql` as deployed), proves it
+matches `supabase/tests/mirror/live-fingerprint.json` (read from the live catalog, read-only), then runs every release
+step, SUNNY's exact call, concurrency races, the mini's query shapes and both rollbacks as the real roles. Refresh the
+fingerprint from the live project with `supabase/tests/fingerprint.sql` (catalog only) when the live schema changes.
+The mini's `coverage.js` reads `requester`, `cover`, `slots`, `via` as before (it ignores `principal`).
