@@ -26,7 +26,9 @@
   carries what the research needs (and, for the preflight, the promoter contacts: the file is mode 600, machine-
   local). Refuses an event check that is not from today or did not trust its VC data (exit 4).
   Each target also carries series ("<year>|<lib/series.mjs seriesKey(name)>": the weeks of one show share it), tier
-  (tierOf) and start (the first selling day). --through YYYY-MM-DD (2026-12-08, the first pass and final check): only
+  (tierOf), start (the first selling day) and datesSource (2026-12-08: the board's datesSource.basis for its current
+  dates, 'researched' or 'vc', or null when the board has none; the Show Research email says where the old dates of a
+  moved show came from). --through YYYY-MM-DD (2026-12-08, the first pass and final check): only
   shows whose first selling day is on or before it, and the rolled-for-later rule is off for that call; every other
   rule above stays.
 
@@ -156,7 +158,7 @@ async function targets() {
     if (r && (r.ruling || r.category === 'dead')) continue;
     // one key for every row of a show in a year (Tyson Wells WK 1 and WK 2); a name of only month and year words keeps its id
     const year = +(e.year || e.season || 0) || +start.slice(0, 4);
-    const tgt = { id: e.id, name: t(e.name), weekend: e.weekend, series: `${year}|${seriesKey(e.name) || e.id}`, tier, start, run, datesEstimated: !!e.datesEstimated, cityState: t(e.cityState), location: t(e.location),
+    const tgt = { id: e.id, name: t(e.name), weekend: e.weekend, series: `${year}|${seriesKey(e.name) || e.id}`, tier, start, run, datesEstimated: !!e.datesEstimated, datesSource: (e.datesSource && e.datesSource.basis) || null, cityState: t(e.cityState), location: t(e.location),
       address: t(e.address), promoter: t(e.promoter), website: t(e.website), applyUrl: t(e.applyUrl), applyBy: t(e.applyBy), applyOpens: t(e.applyOpens), cost: t(e.cost), setting: t(e.setting),
       appDatesWanted: wantsAppDates(e, TODAY), staffed: !!(r && r.staffed), reps: r ? r.reps || [] : [], vc, mismatch, multiWeek: !!(vc && (claims.get(vc.number) || 0) > 1), lastYear: e.lastYear || null };
     if (mode === 'full') Object.assign(tgt, { contact: t(e.contact), phone: t(e.phone), email: t(e.email) });

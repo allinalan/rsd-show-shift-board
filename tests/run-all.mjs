@@ -2208,6 +2208,16 @@ def post(route, text, mention=None, fallback=True, **k):
     r = await node('scripts/board-research.mjs', 'targets', '--mode', 'full', '--check', check, '--out', tfile, '--date', '2026-10-01');
     const tg = JSON.parse(fs.readFileSync(tfile, 'utf8'));
     ok(r.code === 0 && tg.count === 6 && tg.targets[0].mismatch && tg.targets.find(x => x.id === '2026-p1').contact === 'Existing Person' && (fs.statSync(tfile).mode & 0o777) === 0o600, 'board-research targets (full): every upcoming show, disagreements first, contacts included, mode 600');
+    { // where each show's board dates came from (2026-12-08): the report says "typed by hand" only when the board has no source
+      const src = path.join(home, 'br-source.json');
+      T('events').set('2026-m3', { ...T('events').get('2026-m3'), datesSource: { basis: 'researched', url: 'https://pagetest.org/', checkedAt: '2026-09-01' } });
+      T('events').set('2026-p1', { ...T('events').get('2026-p1'), datesSource: { basis: 'vc', url: null, vcNumber: null, checkedAt: '2026-09-01' } });
+      r = await node('scripts/board-research.mjs', 'targets', '--mode', 'full', '--check', check, '--out', src, '--date', '2026-10-01');
+      const by = Object.fromEntries(JSON.parse(fs.readFileSync(src, 'utf8')).targets.map(x => [x.id, x]));
+      ok(r.code === 0 && by['2026-m3'].datesSource === 'researched' && by['2026-p1'].datesSource === 'vc' && by['2026-m1'].datesSource === null && 'datesSource' in by['2026-c1'] && by['2026-c1'].datesSource === null,
+        'board-research targets: each target carries its dates\' source (researched, vc, or null for none): ' + JSON.stringify(Object.values(by).map(x => [x.id, x.datesSource])));
+      for (const id of ['2026-m3', '2026-p1']) { const e = T('events').get(id); delete e.datesSource; T('events').set(id, e); }
+    }
     T('events').set('2026-x1', { ...T('events').get('2026-x1'), tier: 'Elite' });
     const efile = path.join(home, 'br-elite.json');
     r = await node('scripts/board-research.mjs', 'targets', '--mode', 'full', '--check', check, '--out', efile, '--date', '2026-10-01', '--skip-tiers', 'Elite');
