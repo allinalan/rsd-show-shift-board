@@ -187,6 +187,38 @@ try {
       if (SHOTS) await page.screenshot({ path: path.join(SHOT_DIR, `${size.w}-card-open.png`) });
     } else check(false, `${size.name}: there is a show card to open`);
 
+    // the name picker stays under its slot while you type, even when the board redraws meanwhile (2026-12-06: a redraw,
+    // from a save or anyone's change over realtime, swapped the slot's button for a new one; the old one measured 0,0,
+    // and the next letter typed threw the box into the top-left corner)
+    // the page's code is private to it, so this drives it as a person would: Plan mode by its switch, a redraw by the
+    // search box's input event (the board redraws on it, and the name box keeps the focus)
+    await page.evaluate(() => { const s = document.getElementById('planMode'); if (!s.checked) s.click(); });
+    await page.waitForTimeout(150);
+    const pk = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const redraw = () => document.getElementById('q').dispatchEvent(new Event('input'));
+      const btn = [...document.querySelectorAll('#board .slotpick[data-b]')].find(b => b.offsetParent !== null);
+      if (!btn) return { none: true };
+      btn.scrollIntoView({ block: 'center' }); btn.click(); await wait(100);
+      const pop = document.getElementById('pickpop'), q = document.getElementById('pickq');
+      const at = () => { const r = pop.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; };
+      const typed = () => q.dispatchEvent(new Event('input'));   // what a letter typed does: the list is drawn and placed again
+      q.value = 'a'; typed(); const before = at();
+      redraw(); await wait(50);                        // the board redraws while the picker is open
+      typed(); const afterType = at();                 // the same letters, so a shorter list can't move it (it flips above/below)
+      dispatchEvent(new Event('scroll')); const afterScroll = at();
+      const open = !pop.hidden, marked = !!document.querySelector('#board .slotpick.picking');
+      dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); q.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      document.getElementById('planMode').click();
+      return { before, afterType, afterScroll, open, marked };
+    });
+    if (pk.none) check(false, `${size.name}: there is a slot to open the name picker on`);
+    else {
+      const near = (a, b) => Math.abs(a[0] - b[0]) <= 2 && Math.abs(a[1] - b[1]) <= 2;
+      check(pk.open && near(pk.before, pk.afterType) && near(pk.before, pk.afterScroll) && pk.marked,
+        `${size.name}: the name picker stays under its slot while typing through a board redraw`, [JSON.stringify(pk)]);
+    }
+
     check(!errors.length, `${size.name}: no JavaScript errors`, errors);
     check(!strays.length, `${size.name}: the page asked nothing of any other site`, strays);
     await ctx.close();

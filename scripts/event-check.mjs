@@ -23,8 +23,9 @@
   and is flagged as a stale request. Once VC has the record, VC's status takes over as for any show.
 
   Usage:
-    event-check.mjs --window                         print the VC window for today's scope as JSON
-    event-check.mjs --vc <pull.json> [--apply] [--sync-report <sheet-sync.json>] [--status-defs <defs.json>] [--rulings <event-rulings.json>] [--date YYYY-MM-DD]
+    event-check.mjs --window [--through YYYY-MM-DD]  print the VC window for today's scope as JSON
+    event-check.mjs --vc <pull.json> [--through YYYY-MM-DD] [--apply] [--sync-report <sheet-sync.json>] [--status-defs <defs.json>] [--rulings <event-rulings.json>] [--date YYYY-MM-DD]
+  --through: the research runs' scope ends on that day instead of scopeDaysAhead (200) days from today.
   --rulings: rsd-shift-picking's data/event-rulings.json. A global (not rep-scoped) "not-worked" ruling
   whose event text is inside the board name and whose dates cover the event means Alan ruled the show is
   not happening: it is dead on the board whatever VC still says (Cochise County Fair 2026, "we could not
@@ -75,15 +76,21 @@ export function sellingDays(e) {
 }
 const shiftCount = e => (e.booths || []).reduce((n, b) => n + (b.shifts || []).reduce((m, s) => m + (s.slots || []).filter((sl, i) => t(sl.rep) && t(sl.rep) !== '__X__' && !isSEday((b.days || [])[i])).length, 0), 0);
 
+// --through YYYY-MM-DD (2026-12-08, the first pass and final check): the meeting's range, up to about 8 months past it,
+// replaces only the scopeDaysAhead upper bound. The lower bound and the --window padding are as they were; without it
+// nothing changes.
+const THROUGH = opt('--through');
+const realDay = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d + 'T12:00:00Z')) && new Date(d + 'T12:00:00Z').toISOString().slice(0, 10) === d;
 function inScope(e) {
   const d = e.weekend || e.startDate;
-  return d && d >= addDaysIso(TODAY, -(CFG.scopeDaysBack ?? 60)) && d <= addDaysIso(TODAY, CFG.scopeDaysAhead ?? 200);
+  return d && d >= addDaysIso(TODAY, -(CFG.scopeDaysBack ?? 60)) && d <= (THROUGH || addDaysIso(TODAY, CFG.scopeDaysAhead ?? 200));
 }
 // VC's own text varies in case ("OK to Book" vs the list's "Ok To Book") and truncates long names
 // ("Pending CO - See Timeline"); both are on the list. Anything else is worth telling Alan about.
 const onList = (s, list) => { const l = String(s || '').toLowerCase(); return list.some(x => x.toLowerCase() === l || (l.length >= 12 && x.toLowerCase().startsWith(l))); };
 
 async function main() {
+  if (flag('--through') && !(THROUGH && realDay(THROUGH))) throw new Error(`--through YYYY-MM-DD (got ${THROUGH || 'nothing'})`);
   const api = boardApi({ actor: 'service:event-check' });
   const allEvents = await api.events(), events = allEvents.filter(inScope);
 

@@ -314,15 +314,28 @@ routines in `.claude/skills/` keep it true.
   roll-in, `createdBy service:sheet-sync:roll-in`) that nobody has touched since (dates still estimated,
   Prospective, no VC number, no reps) and that starts more than `research.rolledLaterDays` (183) out is left out and listed
   as `rolledLater`, Alan 2026-10-24: a roll must not spend the next meeting's research money or trip the 25-move limit;
-  `rolledForLater()` in lib/dates.mjs, shared with fill-dates);
+  `rolledForLater()` in lib/dates.mjs, shared with fill-dates; `--through YYYY-MM-DD`, 2026-12-08, for the first pass
+  and final check: only shows whose first selling day is on or before it, rolled-for-later off for that call; each
+  target carries `series` = `<year>|<seriesKey(name)>` from `scripts/lib/series.mjs`, the rule board.mjs's Never list
+  uses, the show's id when the name is only month and year words, plus `tier` and `start`, the first selling day);
   `apply` takes the findings and writes the board. Alan's date rule: the date
   the show's own page states for this edition wins (quote and URL kept). Since 2026-11-13 a date MOVE needs that page
   (`confidence: "official"`: the event's, the promoter's or the host city's): dates found only on a third-party listing
   never move a show. They are a question in the report and nothing is written, unless VC already disagrees with the
   board and the listing sits inside VC's run, which leaves it to the VC rule (`decideDates`, kind `question`). Nothing
   found online and VC disagrees = VC's dates,
-  with `datesNote` on the board saying so; a failed lookup changes nothing; a cancellation is reported, never
-  written; multi-week shows are never moved; more than 25 moves at once moves none (exit 5). When the page backs the
+  with `datesNote` on the board saying so; a failed lookup changes nothing; multi-week shows are never moved; more than
+  25 moves at once moves none (exit 5), each listed in full in the result's `held`. Since 2026-12-08 (the first pass and
+  final check; the booking sweep still only reports cancellations): the show's own page (`official`) saying this year's
+  show is cancelled marks it Cancelled on the board when
+  nobody is staffed (`cancelledWritten`; same fresh read, write, read-back and put-back as a move), and is a question with
+  its reps when someone is (`cancelledAsk`; `apply --cancel-staffed <id,id,...>`, on Alan's word per show, writes only
+  those ids and lists the reps' days as gone); "cancelled" from any other page is only a question; cancellations count
+  with moves toward the 25 cap, and past it neither is written (both listed in `held`);
+  not found with VC's run holding the board's is "Vector date only" (`vcOnlyRows`; a last-year guess becomes
+  `datesSource.basis: 'vc'`, "Dates match Vector; no page found"); confirmed rows are in `confirmedRows`; a row deleted
+  since the targets were made is listed in `gone`; an `appDatesOnly` result sets only application dates. Only
+  `first-pass` and `final-check` leave a done mark. When the page backs the
   board and VC's run does not cover it (VC holds one day of two), the report says VC is the one to fix. Each show is
   looked up once (rsd-shift-picking keeps the findings and reuses them; `counts.reused` says how many). A move
   (`planMove`) keeps reps on days that still happen, carries a rep to the same weekday in the new run, and reports
@@ -335,25 +348,27 @@ routines in `.claude/skills/` keep it true.
   corrects venue/promoter/website/application from official pages; an existing contact, cost, address or
   indoor/outdoor answer is only reported, never overwritten. Every move writes `datesNote` (shown on the board as
   "checked" or "VC dates"), `datesSource`, `datesMoved`. Output `out/research/<label>-<date>.json` (600) and a
-  report without contacts. Runs: the date research 7 days before a meeting, the preflight 2 days before
-  (rsd-shift-picking com.rsd.preflight), and the booking sweep's disagreements. Since 2026-11-13 each of the two
-  pre-meeting runs is a window, not one day: `board tick` lists the date research from 7 days before through 3 days
-  before, and the preflight from 2 days before through the meeting day, each until it has reached the board for that
-  meeting. "Reached the board" is a file: `apply --apply` leaves `out/research/done/<label>-<meeting>-on-<date>.json`
-  the moment it starts writing (stamped "done" at the end), and the tick reads the names. So a morning that fails
-  before the board step (the VC pull, the event check, the API) is tried again the next day, and a run that got as
-  far as writing is never started again by itself (it costs money and can move dates). A dry apply leaves no mark; a
-  mark from outside the window (a run forced by hand weeks early) does not count. To let a run go again, delete its file.
+  report without contacts. Runs (2026-12-08): the show research's **first pass** (35 to 21 days before a meeting)
+  and **final check** (10 to 1 days before), and the booking sweep's disagreements. They replaced the date research
+  (7 days before) and the preflight (2 days before), which are retired. Vector Stat Manager's research drop starts
+  each run (rsd-shift-picking); `board tick` only shows them: it lists `first-pass` from 35 through 21 days before and
+  `final-check` from 10 through 1 days before, each until it has finished for that meeting. "Finished" is a file:
+  `apply --apply` leaves `out/research/done/<run>-<meeting>-on-<date>.json` (state `writing`) the moment it starts
+  writing the board and stamps it `done` at the end; the tick counts only `done`, for that run and meeting, whatever
+  day it was written. So a run that never reached the board, or died while writing it, is due again and the next
+  research drop in its window runs it. A mark that cannot be read stops the tick (loud). A dry apply leaves no mark;
+  the retired labels leave none. To let a finished run go again, delete its file.
 - Both run from rsd-shift-picking's Wednesday 08:00 job (`run-event-check.sh` there), which owns the VC
   login (Playwright + Keychain; this repo has no node_modules) and all texting. `scripts/lib/board-api.mjs`
   is their REST layer (same env file and changelog path as board.mjs).
 - `deploy/tick.py` — the launchd entry point (`com.allinalan.rsd-board-tick`, 07:00 daily on the
   mini): keeps `settings.roster` in step with the rep master list (above), then decides what is due and notifies Alan.
   It does not run routines. `--dry`, `--status`. Wednesday is
-  no longer "due" (the event check runs unattended); the date research (from 7 days before a meeting, until it has
-  reached the board or day 3), the preflight (from 2 days before, until it has or the meeting day) and the booking
-  sweep (days 2-8 after) are marked `auto` (they run themselves from
-  rsd-shift-picking), so they are logged, never a "go run it" notice. It reminds Alan to send the freshmen training sign-in
+  no longer "due" (the event check runs unattended); the first pass (35-21 days before a meeting, until it has
+  finished), the final check (10-1 days before, the same) and the booking sweep (days 2-8 after) are marked `auto`
+  (they run themselves from rsd-shift-picking: the research drop starts the two research runs), so they are logged
+  ("due, runs itself: first pass (meeting ..., N days before; the research drop starts it)"), never a "go run it"
+  notice. It reminds Alan to send the freshmen training sign-in
   sheet two days after a January/August meeting (Jan 20 / Aug 15 when none is set), and wakes Messages with a cheap
   read before texting (a cold Messages after the 2026-09-22 reboot timed out the 2026-09-23 notice). The Dec 28
   "add the Jan-May book" reminder is gone: the sync has followed both books since 2026-10-23.
@@ -364,9 +379,15 @@ routines in `.claude/skills/` keep it true.
 - `tests/run-all.mjs` — CLI, launcher, Sheet-parser, matcher, sync and event-check tests against an in-memory fake database. Run before every commit.
   Each block is a `section()`: one that throws is a single named failure, the blocks after it still run, and the count
   always prints. `./install.sh --arm` refuses while this fails.
+  It must also pass contained (the workroom runs every suite with no IP socket, 127.0.0.1 included, and holds a
+  "needs network" failure against the change): a stand-in server listens through `listenLocal()` in
+  `tests/helpers/local-server.cjs`, which falls back to a socket file and hands child processes `childEnv()`; give every
+  child env `...childEnv()` and never `listen(0, '127.0.0.1')` directly (2026-12-02, Drop Shift was held by it).
 - `tests/phone-check.mjs` — the page itself in a real browser at 375 and 390px (iPhones) and 1000px, every view (Cards, Grid,
   each season, Kiosk, Never), the Filters panel and an opened card: no sideways scroll, nothing cut off at the edge, every
-  button/tab/field at least 24x32px on a phone, no text under 11px, the Kiosk layout right for the width, no JS errors. Blank
+  button/tab/field at least 24x32px on a phone, no text under 11px, the Kiosk layout right for the width, no JS errors, and the
+  name picker staying under its slot through a board redraw (2026-12-06: a redraw swapped the slot's button out, the old
+  one measured 0,0, and the next letter typed threw the box into the top-left corner; `pickRelink()` in index.html). Blank
   config.js (the seed preview), every other site blocked but Google Fonts, so it never reads or writes the real board. Needs
   Playwright (found at ~/.local/share/playwright on the mini); exit 2 = couldn't run. `--shots` saves every view to
   out/phone-check/. Run it after any change to the page's look. Not in run-all.mjs (that suite needs no browser). Added
@@ -374,7 +395,8 @@ routines in `.claude/skills/` keep it true.
 - `docs/ROADMAP.md` — the staged plan to replace the Sheet by Fall 2027. `docs/stage-3-january.md` — stage 3 moved to the
   January 13, 2027 meeting (Alan, 2026-10-27): what the board still needs, the board → Sheet mirror, the parallel run, the
   cutover. `docs/HANDOFF.md` — go-live steps.
-- `.claude/skills/` — the routines: `board-tick` (daily), `board-preflight` and `board-booking-sweep` (hand-run fallbacks),
+- `.claude/skills/` — the routines: `board-tick` (daily), `board-preflight` (the hand-run fallback for the show
+  research's first pass and final check) and `board-booking-sweep` (hand-run fallback),
   `board-event-check`, `board-rollforward`. They lean on the account skills
   `vectorconnect-booking-request`, `event-check`, `vectorconnect-event-export`, `humanizer`.
 
@@ -412,19 +434,25 @@ back on read, so everything else treats them as event fields. `history` — resu
 keyed by series key. `kiosks` — the Kiosk Schedule: id `YYYY-<mall>` (base stable across seasons), `name, year,
 cityState, status (Booked | Prospective | Cancelled), captain, cost (free text, "$7,038 ($230/day)"), startDate, endDate,
 order (column), notes, shifts{ISO date: {rep, note?}}, lastYear{year, status, captain, cost, costNum, days}, rolledFrom`,
-`costNum` (the season's cost as a number; the page sets both from what is typed). Cost per day (Alan, 2026-10-14) is
-worked out, never stored: before and during the season, `costNum` over the days in its dates not marked closed (an
-estimate, "est." on the page); once the season is over, over the days worked, which is how the mall sheet's $/day was
-figured (Sierra Vista 2025: $500 / 16 = $31.25). One shift
+`costNum` (the season's cost as a number; the page sets both from what is typed). List rates (Alan, 2026-09-27 and
+2026-11-17, the same weights as rsd-shift-picking `lib/mall-charge.js`) are worked out on the page, never stored:
+every open day of the run is one shift, staffed or not; weekday 1, Saturday and Sunday 1.25, peak 1.5 (the last 14
+days of the run, and Black Friday weekend). Price per point is the season cost over those points; each rate is that
+times the weight, in cents. A closed day is left out. No freshman cap and no leftover spread: the page labels them
+list rates before freshman caps. A mall with no season cost says "cost not set". `scripts/lib/kiosk-rates.mjs` is the
+copy the tests hold to the page. `board kiosks` still also reports the older flat figure (`perDay`: before the season
+is over, cost over the days not closed; once it is over, over the days worked, Sierra Vista 2025: $500 / 16 = $31.25). One shift
 per day: `rep` is a roster name, two joined by " / " for a split day, or `__X__` for no shift (the mall is closed; `note`
-says why, e.g. Christmas). Open = a Booked mall's upcoming day with no rep; a Prospective mall has none. The page writes a
+says why, e.g. Christmas). `notWorked: true` marks a day one person was on and didn't work (2026-12-06: ALMA Stats sets it
+when the rep says so; the page draws "didn't work" and offers "<name> didn't work this day" / "worked it after all" on a
+past day with one person; picking the same person keeps it, another person clears it; never on a split or closed day). Open = a Booked mall's upcoming day with no rep; a Prospective mall has none. The page writes a
 day by re-reading the row and sending the whole `shifts` map through `merge_doc` (shallow), so a concurrent edit to
 another day survives. Its own table on purpose: nothing that reads `events` may ever see a mall. `coverage` — reps' shift
 coverage requests (2026-10-22): `requester` and `cover` (board spellings), `slots[]` (`{kind: show, event, booth, shift, day, date}`
 indexes into `booths[].shifts[].slots[]`, or `{kind: kiosk, event, date}`), `status` (new → waiting-approval → asking-requester →
 asking-cover → done | partial | declined | cancelled | expired | refused), `why`, `code`, `moved`. Readable by everyone; a rep makes a
 `new` row only through `coverage_request()` (schema.sql: on/requesters/roster/1-8 future shifts/no open request on a slot/3 open
-per rep/30 an hour), called by SUNNY; rsd-shift-picking's coverage agent (`coverage.js`, docs/shift-coverage.md there) moves
+per rep/30 an hour), called by SUNNY, or a drop (`kind: "drop"`, no cover, `partner` filled by the mini) through `drop_request()` (2026-12-01); rsd-shift-picking's coverage agent (`coverage.js`, docs/shift-coverage.md there) moves
 it on, texts both reps and moves the shift only after both reply YES. Who may ask is `settings/division.coverage` (`on`, `tiers`,
 `requesters`), written only by that agent from the rep master list. `editors` — who may write. `changelog` — every write. `sheet_syncs` — a plain table (not
 `{id, data}`): one row per Sync press or `--apply` sync run (`status` pending → running → done | stopped | failed,
@@ -433,6 +461,7 @@ the service key moves them on. `show_lookups` (2026-11-25, Look it up) — a pla
 characters), `year`, `status` pending → running → done | failed | refused, `result` (the form's fields, the dates and
 where they came from, what was left out, `onBoard`, the cost; can carry a promoter's contact from their own page, so
 editors only). Editors read and ask, at most 3 open each; only the service key moves a row on. Also `supabase/show-lookups.sql`.
+`charge_requests` (2026-12-05) — how a rep wants event charges taken, asked from SUNNY and applied by the mini's Shift Cost job (rsd-shift-picking). **Private**, unlike the tables above: row level security on, no policy, and no grant for anon or authenticated, so the published key cannot read it. Columns are the contract: `requester_name`, `principal` (`link:<sha256 hex>` of the rep's private Sunny link, the same fingerprint coverage uses), `scope` (`standing` or `one-off`), `style` (`Default`, `Full`, `Bonus`, `AfterBonus`), `board_event_id` (required for one-off, null for standing), `status` (`new`, `applied`, `refused`, `too-late`), `why`, `applied_at`. SUNNY inserts only through `charge_request_v2` and reads that principal's own rows through `charge_request_status_v2` (anon key plus `SUNNY_COVERAGE_SECRET`, checked the way `coverage_request_v2` checks it: 32 or more characters, sha256 matches an active `coverage_callers` row). The mini reads new rows and writes `status`, `why` and `applied_at` with the service key. No phone, no e-mail, no rep number. Not in realtime, not on the page, not in `board export`. Paste `supabase/charge-requests.sql` (also in schema.sql). The live `coverage_request(jsonb)` does not check a secret, and `coverage_callers` is not on the live database until this paste or the coverage v2 paste creates it; a hash already stored is left as it is.
 
 ## Rules that are easy to get wrong
 
@@ -482,6 +511,10 @@ editors only). Editors read and ask, at most 3 open each; only the service key m
   walked away thinking they had it. A new collection the page reads joins `COPY_PARTS` and calls `gotLive('<part>')` where it
   is read (the tests hold the two together), or it is blank offline. A new file the page needs to start goes into `sw.js`'s
   lists (the tests check every outside script and stylesheet in index.html is kept).
+- **`TODAY` in index.html is one Date that `rollDay()` moves on in place** (2026-12-05: a Home Screen app opened Friday and
+  brought back Saturday still said Friday the 4th was today; iOS resumes the page, it never loads it again). Checked when
+  the page is shown again and once a minute, then the board is redrawn, never while a field has focus. Read `TODAY` when
+  drawing; never copy it (or `iso(TODAY)`) into a value set once at load.
 - **Upcoming or past is the show's last day, `lastDay()` (lib/match.mjs), never the raw End Date cell** (2026-10-14).
   Its own selling days, then the End Date only when the Start Date sits within a week of them. Cells from another
   edition kept Pinetop-Lakeside (ran Sep 25-27, cells Oct 27) on JP's list weeks after it ran, and made Havasu Island
@@ -513,7 +546,13 @@ editors only). Editors read and ask, at most 3 open each; only the service key m
   coverage agent since 2026-10-27, and ALMA Stats since 2026-11-18 (actor `service:alma-stats`, ALMA's write gate #20: a rep's
   own tapped "What happened?" for a day they didn't work marks their place "didn't work" (set-up, cancelled, no shift; every
   filled place that day only when Vector shows nobody sold there) or moves it to the rep who covered; no approval, Alan gets
-  the week's changes on Fridays in #rsd-stats; source allinalan/alma `src/pocket/shiftboard.js`). The Sheet sync, the research and roll-forward still write whole shows through
+  the week's changes on Fridays in #rsd-stats; source allinalan/alma `src/pocket/shiftboard.js`). **A mall day** (2026-12-06,
+plan 3 of the mall kiosk stats build, Alan's defaults) goes through `set_kiosk_day` (`supabase/kiosk-day.sql`, also in
+schema.sql; `setKioskDay` in board-api): one day of one `kiosks` row, written only if that day is still exactly what was
+read (rep, note, notWorked), never the whole `shifts` map. ALMA Stats uses it for a rep's own mall day: alone on it,
+marked `notWorked`; on a split, their name taken off with a note saying who didn't work and why; covered, the teammate in
+their place. Never `__X__` (a mall closed is Alan's to set). The page's own kiosk saves still send the whole map through
+`merge_doc` after a fresh read. The Sheet sync, the research and roll-forward still write whole shows through
   `merge_doc` (they rebuild a show, not one slot; the sync stops on January 13).
 - A shift is a slot with a `rep` that isn't empty or `__X__`. **SE days are never shifts.** Nor are set-up / tear-down
   days ("set-up" with a hyphen too) or a day column that names no day ("Tucson, AZ", "Service Events"): the page's
@@ -584,7 +623,7 @@ editors only). Editors read and ask, at most 3 open each; only the service key m
   one or two events is the team editing the Sheet; differing on most of them is the parser having
   drifted. Rep names are stored as `settings.roster` spells them, not as the Sheet does.
 - Headless `claude -p` on the mini cannot see the account skills the routines need, so roll-forward is
-  still hand-run from the desktop app. The event check, the booking sweep and the preflight no longer need them:
+  still hand-run from the desktop app. The event check, the booking sweep and the show research no longer need them:
   they are scripts (above); `board-event-check`, `board-booking-sweep` and `board-preflight` are their hand-run
   fallbacks.
 - **Board statuses** (index.html SORDER): Booked, Pending Promoter Acceptance, OK to Book - Need Contract, Pending
@@ -598,6 +637,15 @@ editors only). Editors read and ask, at most 3 open each; only the service key m
   that file is both books' current part combined, written by every sync, so a show in either book is found there; keep
   it an array of shows with their board `id`). SUNNY is the only caller of `coverage_request()`; nothing in this repo
   texts a rep about it.
+- **A drop empties a shift on the board, never on the Sheet** (2026-12-01, SUNNY's Drop shift). `drop_request()`
+  (`supabase/drop-request.sql`, also in schema.sql) makes a `new` coverage row with `kind: "drop"`, no cover, one shift,
+  only while `settings/division.coverage.drop` is true (written by the mini, shipped off); the same lock and the same
+  "already a request waiting" check as `coverage_request()`, so one shift never has a drop and a coverage ask open at once.
+  rsd-shift-picking's coverage agent checks it (the show still Prospective, or the one other rep on that booth that day
+  says YES by text), waits for Alan's approve, and writes `rep: ''` through `set_slot`; the row's `partner` is that other
+  rep once they are texted. The page shows "Drop asked" (· "waiting on <partner>") under the name. **Not in the live
+  database until Alan pastes `supabase/drop-request.sql` into the SQL editor**; SUNNY shows no Drop shift button until the
+  mini publishes `drop: true`, and that config change waits for this.
 - **Nothing here writes the team's Sheet** (Alan, 2026-09-23: VC status lives on the board now; the Sheet's
   Z/AA columns froze "as of 9/9"). The sync only reads it; the team keeps editing it until stage 3. The mirror
   (`scripts/sheet-mirror.mjs`) writes only its own copies until the January 13 cutover; `scripts/lib/sheets-api.mjs` refuses any
@@ -632,6 +680,13 @@ com.allinalan.rsd-board-tick; tail logs/tick.log; rm PAUSED`. If how a job start
 `install.sh`, this file and `~/ai-system/REGISTRY.yaml` in the same change.
 
 `set_slot` took the didn't-work mark the same day (create or replace, its grants kept; 7 cases rolled back before and after).
+`set_kiosk_day` went into the live database on 2026-12-06 (Alan's default 6 of plan 3: "once its tests pass") as SQL through the
+Supabase connector's execute_sql, the same statements as `supabase/kiosk-day.sql`, after a rehearsal that rolled itself back
+(service key: mark, stale read, split with note, gone, a mark on a split refused; the changelog named `service:alma-stats`;
+afterwards no function, row or changelog line was left). Read back: the stored body's md5 equals the file's, security definer
+with `search_path=public`, anon has no execute (and the anon key over REST gets "permission denied"), authenticated and the
+service role do; a service-key call on Arrowhead 2026-11-27 with a stale `p_seen` answered `changed` and left the row and the
+changelog as they were.
 `set_slot` and `set_booths` went into the live database on 2026-10-27 as SQL (the Supabase connector's execute_sql, the
 same statements as `supabase/schema.sql`), after 22 cases ran against them in a transaction that rolled itself back
 (editor, service key and anon; nothing stayed), then again on the deployed functions, and a call over the REST API to an

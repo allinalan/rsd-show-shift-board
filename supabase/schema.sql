@@ -195,6 +195,63 @@ revoke execute on function set_booths(text, jsonb, jsonb, jsonb, text) from anon
 grant execute on function set_slot(text, int, int, int, jsonb, jsonb, text) to authenticated, service_role;
 grant execute on function set_booths(text, jsonb, jsonb, jsonb, text) to authenticated, service_role;
 
+-- kiosk-day:start
+-- ---------- one kiosk day, written only if it still holds what was read (2026-12-06) ----------
+-- The Kiosk tab's set_slot. ALMA Stats changes one rep's mall day when they tell it they didn't work it (ALMA's write
+-- gate #20; plan 3 of the mall kiosk stats build, Alan's answers of 2026-12-06): their day marked "didn't work", their
+-- name taken off a split day with a note, or the day moved to the teammate who covered. The page's own kiosk saves still
+-- send the whole `shifts` map through merge_doc; this is the guarded write a routine uses for one day.
+--   set_kiosk_day  one day of one mall (`kiosks` row p_kiosk, `shifts[p_date]`), written only if that day is still
+--                  exactly `p_seen` (the whole day object: rep, note, notWorked); otherwise nothing changes and the answer
+--                  says what the day holds now. `p_value.rep` replaces the person (two joined by " / " for a split);
+--                  `p_value.note` sets the day's note ('' removes it; left out keeps it); `p_value.notWorked` (true / false)
+--                  marks or clears "didn't work", only on one person (never an empty day, a closed day or a split), and a
+--                  different person always clears it. Only a day the mall already has can be written.
+-- Answers { ok: true, day } or { ok: false, why: 'changed' (with now) | 'gone' | 'bad' } and never raises for a stale
+-- write; only a non-editor gets an error. Only the service key may name the changelog actor.
+-- Also in supabase/schema.sql. Safe to run again.
+create or replace function set_kiosk_day(p_kiosk text, p_date text, p_seen jsonb, p_value jsonb, p_actor text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare d jsonb; cur jsonb; nv jsonb; rep text; note text; nw boolean;
+begin
+  if not (is_editor() or auth.role() = 'service_role') then raise exception 'not an editor' using errcode = '42501'; end if;
+  if p_kiosk is null or p_date is null or p_date !~ '^\d{4}-\d{2}-\d{2}$'
+     or jsonb_typeof(p_seen) is distinct from 'object' or jsonb_typeof(p_value) is distinct from 'object'
+     or jsonb_typeof(p_value->'rep') is distinct from 'string' then
+    return jsonb_build_object('ok', false, 'why', 'bad');
+  end if;
+  rep := btrim(p_value->>'rep');
+  if length(rep) > 120 then return jsonb_build_object('ok', false, 'why', 'bad'); end if;
+  if p_value ? 'note' then
+    if jsonb_typeof(p_value->'note') is distinct from 'string' then return jsonb_build_object('ok', false, 'why', 'bad'); end if;
+    note := btrim(p_value->>'note');
+    if length(note) > 200 then return jsonb_build_object('ok', false, 'why', 'bad'); end if;
+  end if;
+  if p_value ? 'notWorked' then
+    if jsonb_typeof(p_value->'notWorked') is distinct from 'boolean' then return jsonb_build_object('ok', false, 'why', 'bad'); end if;
+    nw := (p_value->>'notWorked')::boolean;
+    if nw and (rep = '' or rep = '__X__' or position('/' in rep) > 0) then return jsonb_build_object('ok', false, 'why', 'bad'); end if;
+  end if;
+  select data into d from kiosks where id = p_kiosk for update;
+  if d is null then return jsonb_build_object('ok', false, 'why', 'gone'); end if;
+  if jsonb_typeof(d->'shifts'->p_date) is distinct from 'object' then return jsonb_build_object('ok', false, 'why', 'gone'); end if;
+  cur := d->'shifts'->p_date;
+  if cur <> p_seen then return jsonb_build_object('ok', false, 'why', 'changed', 'now', cur); end if;
+  nv := cur || jsonb_build_object('rep', rep);
+  if note is not null then nv := case when note = '' then nv - 'note' else nv || jsonb_build_object('note', note) end; end if;
+  if nw is not null then nv := case when nw then nv || '{"notWorked": true}'::jsonb else nv - 'notWorked' end;
+  elsif coalesce(cur->>'rep', '') <> rep then nv := nv - 'notWorked';
+  end if;
+  if p_actor is not null and auth.role() = 'service_role' then perform set_config('board.actor', p_actor, true); end if;
+  update kiosks set data = jsonb_set(data, array['shifts', p_date], nv) where id = p_kiosk;
+  return jsonb_build_object('ok', true, 'day', nv);
+end $$;
+revoke all on function set_kiosk_day(text, text, jsonb, jsonb, text) from public;
+-- Supabase grants anon execute on every new function in public by default: take it back (the function refuses anon anyway)
+revoke execute on function set_kiosk_day(text, text, jsonb, jsonb, text) from anon;
+grant execute on function set_kiosk_day(text, text, jsonb, jsonb, text) to authenticated, service_role;
+-- kiosk-day:end
+
 -- ---------- row-level security ----------
 do $$ declare t text; begin
   foreach t in array array['events','history','settings','seasons','never_work','overrides','kiosks','coverage'] loop
@@ -449,6 +506,256 @@ end $$;
 revoke all on function coverage_request_v2(jsonb, text) from public, anon, authenticated, service_role;
 grant execute on function coverage_request_v2(jsonb, text) to anon;
 
+
+-- ---------- dropping a shift: the one way in for a rep (2026-12-01) ----------
+-- SUNNY's Drop shift calls this with the anon key (POST /rest/v1/rpc/drop_request, body {"p": {...}}), as Request coverage
+-- calls coverage_request. It checks only what it can check cheaply and safely: drops are on
+-- (settings/division.coverage.drop, which only the mini writes), the requester may ask (coverage.requesters), exactly one
+-- well-formed shift after today in Phoenix, no open request already on it (a drop or a coverage ask: one table, one lock),
+-- at most 3 open per requester and 30 new in an hour (all reps, both kinds). It does NOT check that the shift is theirs,
+-- that the show is Prospective or that someone else works that day: the mini (rsd-shift-picking's coverage agent) checks
+-- all of it again against the board, posts every drop for Alan's approve, and refuses (status "refused", with the reason)
+-- what does not match. Never raises for a bad request: { ok: false, why } in words a rep can read. Only "new" rows are
+-- made here (kind "drop", no cover); only the mini moves one on.
+-- Also alone in supabase/drop-request.sql, to paste into the SQL editor.
+create or replace function drop_request(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  st jsonb; req text; s jsonb; k jsonb; n int; new_id text;
+  today date := (now() at time zone 'America/Phoenix')::date;
+  open_st text[] := array['new','waiting-approval','asking-requester','asking-cover'];
+  bad constant text := 'That request did not come through right. Try again from SUNNY.';
+begin
+  perform pg_advisory_xact_lock(hashtext('coverage_request'));        -- coverage_request's own lock: a drop and a coverage ask on one shift cannot both pass
+  if p is null or jsonb_typeof(p) <> 'object' then return jsonb_build_object('ok', false, 'why', bad); end if;
+  select data into st from settings where id = 'division';
+  if st is null or coalesce(st->'coverage'->>'on', '') <> 'true' or coalesce(st->'coverage'->>'drop', '') <> 'true' then
+    return jsonb_build_object('ok', false, 'why', 'Drop shift is switched off right now. Text a coordinator.');
+  end if;
+  req := btrim(coalesce(p->>'requester', ''));
+  if req = '' or length(req) > 60 then return jsonb_build_object('ok', false, 'why', bad); end if;
+  if jsonb_typeof(st->'coverage'->'requesters') is distinct from 'array' or not (st->'coverage'->'requesters') ? req then
+    return jsonb_build_object('ok', false, 'why', 'Drop shift is not open to you yet. Text a coordinator.');
+  end if;
+  if jsonb_typeof(p->'slots') is distinct from 'array' or jsonb_array_length(p->'slots') <> 1 then
+    return jsonb_build_object('ok', false, 'why', 'Drop one shift at a time.');
+  end if;
+  s := p->'slots'->0;
+  if jsonb_typeof(s) <> 'object' or coalesce(s->>'date', '') !~ '^\d{4}-\d{2}-\d{2}$'
+     or length(coalesce(s->>'event', '')) not between 1 and 100 then
+    return jsonb_build_object('ok', false, 'why', bad);
+  end if;
+  if (s->>'date')::date <= today then return jsonb_build_object('ok', false, 'why', 'That shift is today or already over.'); end if;
+  if s->>'kind' = 'show' then
+    if coalesce(s->>'booth', '') !~ '^\d{1,2}$' or coalesce(s->>'shift', '') !~ '^\d{1,2}$' or coalesce(s->>'day', '') !~ '^\d{1,2}$' then
+      return jsonb_build_object('ok', false, 'why', bad);
+    end if;
+    k := jsonb_build_object('kind', 'show', 'event', s->>'event', 'booth', (s->>'booth')::int, 'shift', (s->>'shift')::int, 'day', (s->>'day')::int);
+  elsif s->>'kind' = 'kiosk' then
+    k := jsonb_build_object('kind', 'kiosk', 'event', s->>'event', 'date', s->>'date');
+  else
+    return jsonb_build_object('ok', false, 'why', bad);
+  end if;
+  if exists (select 1 from coverage c where c.data->>'status' = any(open_st) and c.data->'slots' @> jsonb_build_array(k)) then
+    return jsonb_build_object('ok', false, 'why', 'That shift already has a request waiting.');
+  end if;
+  select count(*) into n from coverage c where c.data->>'requester' = req and c.data->>'status' = any(open_st);
+  if n >= 3 then return jsonb_build_object('ok', false, 'why', 'You already have 3 requests waiting. Let those finish first.'); end if;
+  select count(*) into n from coverage c where c.id > 'cv-' || to_char((now() - interval '1 hour') at time zone 'America/Phoenix', 'YYYYMMDD-HH24MI');
+  if n >= 30 then return jsonb_build_object('ok', false, 'why', 'Too many requests right now. Try again in an hour, or text a coordinator.'); end if;
+  new_id := 'cv-' || to_char(now() at time zone 'America/Phoenix', 'YYYYMMDD-HH24MI') || '-' || substr(md5(random()::text || clock_timestamp()::text), 1, 6);
+  perform set_config('board.actor', 'sunny:drop_request', true);
+  insert into coverage (id, data) values (new_id, jsonb_build_object(
+    'kind', 'drop', 'requester', req, 'cover', '', 'partner', '',
+    'slots', jsonb_build_array(k || jsonb_build_object('date', s->>'date', 'label', left(coalesce(s->>'label', ''), 120))),
+    'via', 'sunny', 'status', 'new', 'why', '', 'code', '',
+    'moved', '[]'::jsonb, 'createdAt', to_jsonb(now()), 'updatedAt', to_jsonb(now())));
+  return jsonb_build_object('ok', true, 'id', new_id);
+end $$;
+revoke all on function drop_request(jsonb) from public;
+grant execute on function drop_request(jsonb) to anon, authenticated;
+
+-- ---------- charge requests (private; Alan pastes supabase/charge-requests.sql on a live database) ----------
+-- charge-requests:start
+create extension if not exists pgcrypto;
+
+-- The caller secret, as coverage_request_v2 stores it. Closed to every API role: only the
+-- security-definer functions below (and postgres) read it. No policy, so a grant would still
+-- return no rows. Create-if-missing: coverage-principal.sql uses this same table.
+create table if not exists coverage_callers (
+  name text primary key check (name ~ '^[a-z][a-z0-9-]{1,30}$'),
+  secret_hash text not null check (secret_hash ~ '^[0-9a-f]{64}$'),
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+alter table coverage_callers enable row level security;
+revoke all on table coverage_callers from public, anon, authenticated, service_role;
+
+create table if not exists charge_requests (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz,
+  requester_name text not null,
+  principal text not null,
+  scope text not null check (scope in ('standing', 'one-off')),
+  style text not null check (style in ('Default', 'Full', 'Bonus', 'AfterBonus')),
+  board_event_id text,
+  status text not null default 'new' check (status in ('new', 'applied', 'refused', 'too-late')),
+  why text,
+  applied_at timestamptz,
+  constraint charge_requests_principal check (principal ~ '^link:[0-9a-f]{64}$'),
+  constraint charge_requests_name check (
+    char_length(btrim(requester_name)) between 1 and 60
+    and position('@' in requester_name) = 0
+    and requester_name !~ '[0-9]{7}'
+  ),
+  constraint charge_requests_event check (
+    (scope = 'standing' and board_event_id is null)
+    or (
+      scope = 'one-off'
+      and board_event_id is not null
+      and char_length(btrim(board_event_id)) between 1 and 200
+      and position('@' in board_event_id) = 0
+      and board_event_id !~ '[0-9]{7}'
+    )
+  )
+);
+alter table charge_requests enable row level security;
+-- Supabase grants anon, authenticated and service_role every privilege on a new public table.
+-- Take them all, then give the mini select and update only. No policy is added: service_role
+-- bypasses row level security, and anon/authenticated are left with nothing.
+revoke all on table charge_requests from public, anon, authenticated, service_role;
+grant select, update on table charge_requests to service_role;
+
+create index if not exists charge_requests_principal_idx on charge_requests (principal, created_at desc);
+create index if not exists charge_requests_new_idx on charge_requests (created_at) where status = 'new';
+
+-- Same touch as every other board table: a status write stamps updated_at. Null until then.
+create or replace function touch_updated_at() returns trigger language plpgsql set search_path = public as $$
+begin new.updated_at = now(); return new; end $$;
+drop trigger if exists charge_requests_touch on charge_requests;
+create trigger charge_requests_touch before update on charge_requests
+  for each row execute function touch_updated_at();
+
+-- SUNNY files one charge change. Returns the new id, or raises and writes nothing.
+-- Rate limit is coverage_request's: at most 3 still-new rows for this principal, and at most 30
+-- new rows in the last hour from everyone. Counted on created_at (these ids are uuids, not the
+-- time-prefixed coverage ids). The lock is charge_request's own, taken only after the secret
+-- checks out, so a call with no secret does not queue behind a real one.
+create or replace function charge_request_v2(
+  p_secret text,
+  p_requester_name text,
+  p_principal text,
+  p_scope text,
+  p_style text,
+  p_board_event_id text default null
+) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+  caller text;
+  v_name text;
+  v_event text;
+  n int;
+  new_id uuid;
+begin
+  -- coverage_request_v2's check: at least 32 characters, and the sha256 is an active caller row.
+  -- A short secret is never accepted, even if its hash is a row. 512 is the top: SUNNY's is 64 hex.
+  if length(coalesce(p_secret, '')) between 32 and 512 then
+    select c.name into caller from coverage_callers c
+     where c.active and c.secret_hash = encode(sha256(convert_to(p_secret, 'UTF8')), 'hex');
+  end if;
+  if caller is null then
+    raise exception 'Charge changes aren''t available right now. Text a coordinator.'
+      using errcode = 'P0001', detail = 'caller';
+  end if;
+  if coalesce(p_principal, '') !~ '^link:[0-9a-f]{64}$' then
+    raise exception 'Charge changes aren''t available right now. Text a coordinator.'
+      using errcode = 'P0001', detail = 'principal';
+  end if;
+
+  v_name := btrim(coalesce(p_requester_name, ''));
+  if v_name = '' or char_length(v_name) > 60 or position('@' in v_name) > 0 or v_name ~ '[0-9]{7}' then
+    raise exception 'That request did not come through right. Try again from SUNNY.'
+      using errcode = 'P0001', detail = 'input';
+  end if;
+  if coalesce(p_scope, '') not in ('standing', 'one-off')
+     or coalesce(p_style, '') not in ('Default', 'Full', 'Bonus', 'AfterBonus') then
+    raise exception 'That request did not come through right. Try again from SUNNY.'
+      using errcode = 'P0001', detail = 'input';
+  end if;
+  v_event := nullif(btrim(coalesce(p_board_event_id, '')), '');
+  if p_scope = 'standing' and v_event is not null then
+    raise exception 'A standing change does not name a show.'
+      using errcode = 'P0001', detail = 'input';
+  end if;
+  if p_scope = 'one-off' and (v_event is null or char_length(v_event) > 200
+     or position('@' in v_event) > 0 or v_event ~ '[0-9]{7}') then
+    raise exception 'Name the show for a one-off change.'
+      using errcode = 'P0001', detail = 'input';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('charge_request'));
+  select count(*) into n from charge_requests where principal = p_principal and status = 'new';
+  if n >= 3 then
+    raise exception 'You already have 3 charge changes waiting. Let those finish first.'
+      using errcode = 'P0001', detail = 'rate';
+  end if;
+  select count(*) into n from charge_requests where created_at > now() - interval '1 hour';
+  if n >= 30 then
+    raise exception 'Too many charge changes right now. Try again in an hour, or text a coordinator.'
+      using errcode = 'P0001', detail = 'rate';
+  end if;
+
+  insert into charge_requests (requester_name, principal, scope, style, board_event_id)
+  values (v_name, p_principal, p_scope, p_style, v_event)
+  returning id into new_id;
+  return new_id;
+end $$;
+
+-- That principal's own rows, newest first, at most 20. Same secret check. Does not return the
+-- requester's name. A bad secret or a bad principal raises, so an empty list means "none yet".
+create or replace function charge_request_status_v2(p_secret text, p_principal text)
+returns table (
+  id uuid,
+  created_at timestamptz,
+  scope text,
+  style text,
+  board_event_id text,
+  status text,
+  why text,
+  applied_at timestamptz
+)
+language plpgsql security definer set search_path = public as $$
+declare
+  caller text;
+begin
+  if length(coalesce(p_secret, '')) between 32 and 512 then
+    select c.name into caller from coverage_callers c
+     where c.active and c.secret_hash = encode(sha256(convert_to(p_secret, 'UTF8')), 'hex');
+  end if;
+  if caller is null then
+    raise exception 'Charge changes aren''t available right now. Text a coordinator.'
+      using errcode = 'P0001', detail = 'caller';
+  end if;
+  if coalesce(p_principal, '') !~ '^link:[0-9a-f]{64}$' then
+    raise exception 'Charge changes aren''t available right now. Text a coordinator.'
+      using errcode = 'P0001', detail = 'principal';
+  end if;
+  return query
+    select r.id, r.created_at, r.scope, r.style, r.board_event_id, r.status, r.why, r.applied_at
+      from charge_requests r
+     where r.principal = p_principal
+     order by r.created_at desc, r.id desc
+     limit 20;
+end $$;
+
+-- Default privileges also grant execute to authenticated and service_role. Take every grant,
+-- then anon only (SUNNY's key). The secret is checked inside. The mini writes the table, not these.
+revoke all on function charge_request_v2(text, text, text, text, text, text) from public, anon, authenticated, service_role;
+grant execute on function charge_request_v2(text, text, text, text, text, text) to anon;
+revoke all on function charge_request_status_v2(text, text) from public, anon, authenticated, service_role;
+grant execute on function charge_request_status_v2(text, text) to anon;
+-- charge-requests:end
 
 -- ---------- realtime ----------
 -- lets the page redraw the instant anyone saves (the shift-picking meeting depends on this)

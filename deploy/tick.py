@@ -29,7 +29,9 @@ WHAT IT DOES (stage 1: decide and notify, nothing else)
      are stage 2 in docs/ROADMAP.md, after those skills are vendored into this repo.
      A routine the tick marks "auto" runs itself somewhere else and is only logged here: the
      booking sweep (rsd-shift-picking com.rsd.bookingsweep, 07:30 two days after a meeting, since
-     2026-09-23) texts Alan its own preview, so a second "go run it" notice would be wrong.
+     2026-09-23) texts Alan its own preview, so a second "go run it" notice would be wrong. The show
+     research's first pass (35-21 days before a meeting) and final check (10-1 days before) are logged
+     in words ("first pass", "final check") since 2026-12-08: the research drop starts them.
   6. Any failure -> Slack alert with the reason and the log path, exit 1. Never silent. That includes
      an exception nobody planned for: main() catches it, names the function and line, alerts the same.
      Alerts go to #rsd-alerts through slackroom (route rsd.alerts), which itself falls back to the
@@ -65,10 +67,15 @@ MASTER = os.environ.get("BOARD_MASTER_REPO") or os.path.join(os.path.expanduser(
 
 # what Alan says in the Claude desktop app (opened on this repo) to run each routine by hand
 SAY = {
-    "preflight": "run the board preflight",
     "booking-sweep": "run the board booking sweep",
     "event-check": "run the board event check",
     "handover-preview": "preview the Jan-May handover for the board",
+}
+# the show research's two runs (2026-12-08), in words for the log. The research drop starts them (rsd-shift-picking);
+# the tick only shows they are due, so they are "auto": logged, never a notice
+RESEARCH = {
+    "first-pass": "first pass",
+    "final-check": "final check",
 }
 # routines whose notice is not "open Claude on this repo and say ..."
 LINE = {
@@ -361,6 +368,15 @@ def main():
         return 1
 
 
+def auto_line(d):
+    """One due "auto" routine for the log: the research runs in words, the rest by name."""
+    name = d.get("routine", "?")
+    if name in RESEARCH:
+        n = d.get("daysBefore")
+        return "%s (meeting %s, %s day%s before; the research drop starts it)" % (RESEARCH[name], d.get("meeting"), n, "" if n == 1 else "s")
+    return name
+
+
 def run():
     if os.path.exists(os.path.join(REPO, "PAUSED")):
         log("PAUSED file present: doing nothing")
@@ -396,7 +412,7 @@ def run():
     auto = [d for d in due if d.get("auto")]
     due = [d for d in due if not d.get("auto")]
     if auto:
-        log("due, runs itself: " + ", ".join(d.get("routine", "?") for d in auto))
+        log("due, runs itself: " + ", ".join(auto_line(d) for d in auto))
     if not due:
         if not auto:
             log("nothing due on %s" % tick.get("date"))

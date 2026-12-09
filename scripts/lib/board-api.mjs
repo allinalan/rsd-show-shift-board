@@ -84,6 +84,13 @@ export function boardApi({ actor } = {}) {
       const r = await rest('GET', `${t}?select=id,data,updated_at&id=eq.${encodeURIComponent(id)}`);
       return r[0] ? { id: r[0].id, updatedAt: r[0].updated_at, ...(r[0].data || {}) } : null;
     },
+    /** One day of a mall, written only if it is still exactly `seen` (the day object: rep, note, notWorked): set_kiosk_day
+     *  in supabase/kiosk-day.sql (2026-12-06; ALMA Stats' What happened? on a mall day). `value`: { rep, note?, notWorked? }.
+     *  Answers { ok: true, day } or { ok: false, why: 'changed' (with `now`) | 'gone' | 'bad' }; never a throw for a
+     *  stale day. The changelog says who (`actor`). */
+    async setKioskDay(id, date, seen, value) {
+      return rest('POST', 'rpc/set_kiosk_day', { p_kiosk: id, p_date: date, p_seen: seen, p_value: value, p_actor: who });
+    },
     /** Merge a patch into a mall's row; send the whole `shifts` map, as the page does, so other days survive. */
     async patchKiosk(id, patch) { await merge('kiosks', id, patch); },
     /** Reps' coverage requests (schema.sql `coverage`; rsd-shift-picking's coverage agent is the only writer past "new"). */
