@@ -3256,6 +3256,39 @@ def post(route, text, mention=None, fallback=True, **k):
       'A3: the executed database tests are checked in (supabase/tests/run-db-tests.sh, a live-mirror Postgres; not run here)');
   });
 
+  await section('drop principal (A3 for drops)', async () => {
+    // static contract checks (2026-12-02): drops get coverage's A3 footing. The executed checks are the DROP steps of
+    // supabase/tests/run-db-tests.sh (a live-mirror Postgres; not run here).
+    const rd = (f) => fs.readFileSync(path.join(REPO, 'supabase', f), 'utf8');
+    const step = rd('drop-principal.sql'), old = rd('drop-request.sql'), schema = rd('schema.sql');
+    const fn = (src, re) => (src.match(re) || [''])[0];
+    const v2 = fn(step, /create or replace function drop_request_v2\(p jsonb, caller_secret text\)[\s\S]*?end \$\$;/);
+    const v1 = fn(old, /create or replace function drop_request\(p jsonb\)[\s\S]*?end \$\$;/);
+    ok(!!v2 && !!v1, 'drops A3: drop_request_v2(p, caller_secret) is defined in drop-principal.sql');
+    const iCaller = v2.indexOf('from coverage_callers c'), iPrin = v2.indexOf("principal !~ '^link:[0-9a-f]{64}$'"), iInsert = v2.indexOf('insert into coverage');
+    ok(iCaller > 0 && iPrin > iCaller && iInsert > iPrin && v2.indexOf('pg_advisory_xact_lock') > iPrin,
+      'drops A3: the caller secret and the link fingerprint are checked before the lock and before anything is written');
+    ok(/secret_hash = encode\(sha256\(convert_to\(caller_secret, 'UTF8'\)\), 'hex'\)/.test(v2) && /length\(coalesce\(caller_secret, ''\)\) >= 32/.test(v2) && /c\.active/.test(v2),
+      'drops A3: only an active caller\'s hash is compared, and a secret under 32 characters is never accepted');
+    ok(/'via', caller, 'principal', caller \|\| ':' \|\| principal/.test(v2) && /caller \|\| ':drop_request_v2'/.test(v2), 'drops A3: the row and the changelog name the caller and the link that asked');
+    // every line of drop_request's own rules is in v2, unchanged (v2 = v1 + the caller/principal block)
+    const strip = (src) => src.split('\n').filter((l) => !/drop_request|set_config\('board.actor'|'via',/.test(l));
+    const v2lines = new Set(strip(v2));
+    const missing = strip(v1).filter((l) => !v2lines.has(l));
+    ok(missing.length === 0, 'drops A3: v2 keeps every rule of drop_request line for line (switch, requesters, one shift, after today, no open request, 3 open, 30 an hour)', missing.join('\n'));
+    ok(/revoke all on function drop_request_v2\(jsonb, text\) from public, anon, authenticated, service_role;\ngrant execute on function drop_request_v2\(jsonb, text\) to anon;/.test(step)
+      && !/drop_request_v2\(jsonb, text\) to [^;]*authenticated/.test(step + schema), 'drops A3: v2 is executable by anon only');
+    ok(/revoke execute on function drop_request\(jsonb\) from public, anon, authenticated;/.test(step) && /to_regprocedure\('drop_request\(jsonb\)'\)/.test(step),
+      'drops A3: drop-principal.sql closes the old drop_request when it exists and works when it was never pasted');
+    ok(!/grant execute on function drop_request\(jsonb\) to/.test(old + schema + step), 'drops A3: nothing grants the old drop_request to anyone any more (a re-run of an old copy is the only way back)');
+    ok(/to_regclass\('public\.coverage_callers'\) is null/.test(step) && /raise exception 'run coverage-principal\.sql/.test(step), 'drops A3: run before coverage-principal.sql, it stops with a plain error');
+    ok(schema.includes(v2) && schema.includes(v1), 'drops A3: schema.sql carries the same v2 and old function text');
+    ok(/Never re-grant drop_request\(jsonb\) to anon/.test(step), 'drops A3: the rollback keeps the protection');
+    ok(!/values \('sunny', '[0-9a-f]{64}'\)/.test(step), 'drops A3: no real secret hash is committed');
+    const runner = fs.readFileSync(path.join(REPO, 'supabase', 'tests', 'run-db-tests.sh'), 'utf8');
+    ok(/drop-principal\.sql/.test(runner) && fs.existsSync(path.join(REPO, 'supabase', 'tests', 'coverage', '50-drop.sql')), 'drops A3: the executed DROP steps are in supabase/tests/run-db-tests.sh');
+  });
+
   await section('charge requests: a private table SUNNY files and the mini applies (2026-12-05)', async () => {
     const { chargeRequestTests } = await import(path.join(REPO, 'tests/charge-requests.mjs'));
     await chargeRequestTests({ ok, REPO });
