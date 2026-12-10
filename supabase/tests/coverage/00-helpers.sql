@@ -143,3 +143,25 @@ create function t.dv1(p jsonb) returns text language sql immutable as
 create function t.set_drop_on(on_ boolean) returns void language sql security definer set search_path = public as
   $$ update public.settings set data = jsonb_set(data, '{coverage,drop}', to_jsonb(on_)) where id = 'division' $$;
 grant execute on all functions in schema t to public;
+-- ---------- answering in SUNNY (2026-12-08: coverage-answers.sql) ----------
+-- SUNNY's calls, as lib/board.js recordRequest sends them: POST /rest/v1/rpc/coverage_answer_v2 {p: {id, cover, principal,
+-- answer, days}, caller_secret} and POST /rest/v1/rpc/coverage_decide_v2 {p: {id, approver, principal, action}, caller_secret}
+create function t.ans(id text, cover text, answer text, principal text, days jsonb default null) returns jsonb language sql immutable as
+  $$ select jsonb_strip_nulls(jsonb_build_object('id', id, 'cover', cover, 'answer', answer, 'principal', principal, 'days', days)) $$;
+create function t.av2(p jsonb, secret text) returns text language sql immutable as
+  $$ select format('select coverage_answer_v2(%L::jsonb, %L)', p::text, secret) $$;
+create function t.dec(id text, approver text, action text, principal text) returns jsonb language sql immutable as
+  $$ select jsonb_build_object('id', id, 'approver', approver, 'action', action, 'principal', principal) $$;
+create function t.cv2(p jsonb, secret text) returns text language sql immutable as
+  $$ select format('select coverage_decide_v2(%L::jsonb, %L)', p::text, secret) $$;
+create function t.code(res jsonb) returns text language sql immutable as
+  $$ select coalesce(res->'r'->>'code', '') $$;
+-- the mini's own publish of who may approve (settings/division.coverage.approvers)
+create function t.set_approvers(a jsonb) returns void language sql security definer set search_path = public as
+  $$ update public.settings set data = jsonb_set(data, '{coverage,approvers}', a) where id = 'division' $$;
+create function t.unset_approvers() returns void language sql security definer set search_path = public as
+  $$ update public.settings set data = data #- '{coverage,approvers}' where id = 'division' $$;
+grant execute on all functions in schema t to public;
+create function t.open_ask(req text, cov text) returns text language sql security definer set search_path = public as
+  $$ select id from public.coverage where data->>'requester' = req and data->>'cover' = cov and data->>'status' = 'asking-cover' order by id desc limit 1 $$;
+grant execute on all functions in schema t to public;
