@@ -350,7 +350,7 @@ routines in `.claude/skills/` keep it true.
   "checked" or "VC dates"), `datesSource`, `datesMoved`. Output `out/research/<label>-<date>.json` (600) and a
   report without contacts. Runs (2026-12-08): the show research's **first pass** (35 to 21 days before a meeting)
   and **final check** (10 to 1 days before), and the booking sweep's disagreements. They replaced the date research
-  (7 days before) and the preflight (2 days before), which are retired. Vector Stat Manager's research drop starts
+  (7 days before) and the preflight (2 days before), which are retired. Show Research Manager's research drop starts
   each run (rsd-shift-picking); `board tick` only shows them: it lists `first-pass` from 35 through 21 days before and
   `final-check` from 10 through 1 days before, each until it has finished for that meeting. "Finished" is a file:
   `apply --apply` leaves `out/research/done/<run>-<meeting>-on-<date>.json` (state `writing`) the moment it starts
