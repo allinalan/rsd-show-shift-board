@@ -738,8 +738,9 @@ step, SUNNY's exact call, concurrency races, the mini's query shapes and both ro
 fingerprint from the live project with `supabase/tests/fingerprint.sql` (catalog only) when the live schema changes.
 The mini's `coverage.js` reads `requester`, `cover`, `slots`, `via` as before (it ignores `principal`).
 
-## Answering a coverage request in SUNNY (2026-12-08)
-Alan, 2026-12-08: the rep asked to cover says yes or no **inside SUNNY**, and he hears about it in SUNNY. Two functions on
+## Answering a coverage request in SUNNY (2026-12-08; no texts since 2026-12-10)
+Alan, 2026-12-08: the rep asked to cover says yes or no **inside SUNNY**, and he hears about it in SUNNY. 2026-12-10: "I
+don't want more texts going out": nobody is texted, and only a swap on an Elite show waits for his Approve. Two functions on
 the A3 footing (SUNNY's caller secret + the verified link that acts), in `supabase/coverage-answers.sql` and `schema.sql`:
 - `coverage_answer_v2(p {id, cover, principal, answer: yes|no|days, days: [slot indexes]}, caller_secret)` writes
   `answer: {kind, days, by, principal, at}` on the row. Refused: a drop; a cover name that is not the row's `cover`; the
@@ -752,8 +753,9 @@ the A3 footing (SUNNY's caller secret + the verified link that acts), in `supaba
 - Neither one sets `status` or touches a shift: the mini reads `answer` / `decision` every minute and does the rest
   (`merge_doc` is a top-level merge, so its patches never overwrite them). EXECUTE is anon only (Supabase's default
   grant to authenticated and service_role is taken back). The mini adds `answerIn`, `approval` (needed | auto | approved
-  | self), `answerBy` and `askedAt` to the rows it marks, for SUNNY to show.
+  | self), `approveWhy` (elite), `answerBy`, `approveBy` and `also` (where else the cover works that day) to the rows it
+  marks, for SUNNY to show.
 Release: after `coverage_callers` holds SUNNY's active row (live since 2026-12-06), paste `supabase/coverage-answers.sql`,
-read back its grants (the file ends with the query), then deploy SUNNY, then set `"answerIn": "sunny"` in rsd-shift-picking
-`data/coverage-config.json`. Rollback: `"answerIn": "text"` there, or revoke anon's EXECUTE on both, or
+read back its grants (the file ends with the query), then deploy SUNNY, then merge the mini (it ships `"answerIn": "alan"`: only Alan's own requests, for his test swap), then
+`"answerIn": "sunny"` in rsd-shift-picking `data/coverage-config.json`. Rollback: `"answerIn": "text"` there, or revoke anon's EXECUTE on both, or
 `coverage-rollback-pause.sql`. Tested in `run-db-tests.sh` (ANSWER, DECIDE, ANSWER rollback: 51 checks).

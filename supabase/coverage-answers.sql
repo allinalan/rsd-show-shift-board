@@ -1,10 +1,11 @@
 -- ---------- answering a coverage request in SUNNY (2026-12-08) ----------
 -- Alan, 2026-12-08: "in order for the change to go through the approval has to be done by the other rep within Sunny
 -- AND then I get a notification on my end in Sunny". Before this, the rep asked to cover answered by text (YES / NO) and
--- the mini read Messages. Now, for a request the mini marks `answerIn: "sunny"`:
+-- the mini read Messages. Now, for a request the mini marks `answerIn: "sunny"` (2026-12-10: nobody is texted at all;
+-- "I don't want more texts going out"):
 --   - the rep asked to cover answers in SUNNY, on their own private link: coverage_answer_v2 records `answer` on the row;
---   - for the first requests (the mini's approveFirst), Alan approves in SUNNY after that yes: coverage_decide_v2 records
---     `decision` on the row.
+--   - for a swap on an Elite show (the mini's approveEventTiers; Alan's own never), Alan approves in SUNNY after that
+--     yes: coverage_decide_v2 records `decision` on the row.
 -- Both functions only RECORD. The mini (rsd-shift-picking coverage.js) reads the row every minute, moves the shifts with
 -- set_slot and writes status, why and moved, as it always has. Nothing here touches the schedule or a status.
 --
@@ -22,7 +23,8 @@
 --   - AFTER coverage_callers holds SUNNY's active row (coverage-principal.sql or charge-requests.sql made the table; the
 --     live project has had the 'sunny' row since 2026-12-06). This file stops with an error otherwise.
 --   - BEFORE SUNNY's answer deploy (sunny-bot coverage/answer-in-sunny) and before `"answerIn": "sunny"` in
---     rsd-shift-picking data/coverage-config.json. Until the mini marks a row answerIn sunny, both functions refuse it.
+--     rsd-shift-picking data/coverage-config.json ("alan" = only his own requests, his test swap; "sunny" = all).
+--     Until the mini marks a row answerIn sunny, both functions refuse it.
 -- Rollback keeps the protection: `"answerIn": "text"` in the mini's config (new requests are answered by text again), or
 -- `revoke execute on function coverage_answer_v2(jsonb, text), coverage_decide_v2(jsonb, text) from anon;`, or
 -- coverage-rollback-pause.sql (SUNNY's caller row inactive: every v2 function refuses, code caller).
