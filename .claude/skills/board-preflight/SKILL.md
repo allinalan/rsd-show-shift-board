@@ -1,11 +1,11 @@
 ---
 name: board-preflight
-description: "The HAND-RUN FALLBACK for the pre-meeting show research on the RSD Show Shift Board. It runs itself from rsd-shift-picking: Vector Stat Manager's research drop starts the first pass (35-21 days before a shift-picking meeting) and the final check (10-1 days before), with Claude and web search, writing the board by script and reporting to Alan and the coordinators. Use this skill only when Alan asks to run the pre-meeting research by hand, or when the unattended run failed and he wants it done now: 'run the preflight by hand', 'run the first pass by hand', 'run the final check by hand', 'verify the dates before shift picking'."
+description: "The HAND-RUN FALLBACK for the pre-meeting show research on the RSD Show Shift Board. It runs itself from rsd-shift-picking: Show Research Manager's research drop starts the first pass (35-21 days before a shift-picking meeting) and the final check (10-1 days before), with Claude and web search, writing the board by script and reporting to Alan and the coordinators. Use this skill only when Alan asks to run the pre-meeting research by hand, or when the unattended run failed and he wants it done now: 'run the preflight by hand', 'run the first pass by hand', 'run the final check by hand', 'verify the dates before shift picking'."
 ---
 
 # board-preflight
 
-**Runs itself.** Since 2026-12-08 the pre-meeting research is two runs, both started by Vector Stat Manager's
+**Runs itself.** Since 2026-12-08 the pre-meeting research is two runs, both started by Show Research Manager's
 research drop (rsd-shift-picking): the **first pass**, 35 to 21 days before a meeting (every show in the meeting's
 range), and the **final check**, 10 to 1 days before (what is still not sure, plus the full fields: dates, venue,
 address, promoter, and the blanks the booking sweep needs). They replaced the date research (7 days before) and the

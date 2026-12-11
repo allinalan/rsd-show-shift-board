@@ -389,7 +389,7 @@ const commands = {
     // Before a meeting, the show research (2026-12-08; it replaced the date research 7 days before and the preflight 2
     // days before): the first pass is due from 35 through 21 days before a meeting, the final check from 10 through 1
     // days before, each until it has finished for that meeting (researchDone above: the "done" mark
-    // scripts/board-research.mjs apply leaves). The tick only shows them: Vector Stat Manager's research drop starts
+    // scripts/board-research.mjs apply leaves). The tick only shows them: Show Research Manager's research drop starts
     // them (rsd-shift-picking), and a drop inside the window runs one that has not finished. So both are "auto": logged
     // by deploy/tick.py, never a "go run it" notice.
     for (const m of ms) {

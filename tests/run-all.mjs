@@ -203,7 +203,7 @@ try {
     // ---- tick
     // The two show research runs (2026-12-08): the first pass is due from 35 through 21 days before a meeting, the final
     // check from 10 through 1 days before, each until a "done" mark for that meeting is in out/research/done/. The tick
-    // only shows them: Vector Stat Manager's research drop starts them. The meeting is Jan 13 2027: day 35 is Dec 9,
+    // only shows them: Show Research Manager's research drop starts them. The meeting is Jan 13 2027: day 35 is Dec 9,
     // day 21 Dec 23, day 10 Jan 3, day 1 Jan 12. ran() is the mark scripts/board-research.mjs apply leaves (the
     // end-to-end check is in the run-mark block).
     T('settings').set('division', { meetings: ['2027-01-13'] });
