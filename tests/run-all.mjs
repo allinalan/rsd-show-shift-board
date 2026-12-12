@@ -3303,5 +3303,17 @@ def post(route, text, mention=None, fallback=True, **k):
     // ---- missing env is a loud failure
     r = await board(['tick'], { BOARD_SUPABASE_URL: '', BOARD_SERVICE_KEY: '' }); ok(r.code !== 0 && /board\.env/.test(r.stderr), 'no env: exits non-zero and says where to put it');
   });
+
+  await section('shared rep bar', async () => {
+    // ---- the same three tabs sit on the Stat Audit and Picking pages (rsd-shift-picking deploy.js navHtml); Alan, 2026-12-09
+    const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
+    const nav = (html.match(/<nav class="sitebar"[^>]*>(.*?)<\/nav>/) || [])[1] || '';
+    const tabs = [...nav.matchAll(/<a href="([^"]+)"( aria-current="page")?>([^<]+)<\/a>/g)].map(m => [m[3], m[1], !!m[2]]);
+    ok(JSON.stringify(tabs) === JSON.stringify([['Shifts', './', true], ['My Stats', 'https://allinalan.github.io/rsd-events/', false], ['Picking', 'https://allinalan.github.io/rsd-events/picking.html', false]]), 'the bar: Shifts (lit), My Stats, Picking, to the exact live addresses');
+    ok(html.indexOf('class="sitebar"') < html.indexOf('<header class="top">'), 'the bar sits above the masthead, outside .top (Plan bar, name picker and offline bar stay inside it)');
+    ok(!/class="sitebar"[^>]*\bposition:/.test(html) && !/\.sitebar\{[^}]*position:(sticky|fixed)/.test(html), 'the bar is not sticky or fixed: it never covers the masthead');
+    const sw = fs.readFileSync(path.join(REPO, 'sw.js'), 'utf8');
+    ok(!/rsd-events/.test(sw), "the offline worker never touches the Stat Audit / Picking pages (its scope is this board only)");
+  });
 } finally { server.close(); fs.rmSync(home, { recursive: true, force: true }); }
 console.log(`${pass} passed, ${failN} failed`); process.exit(failN ? 1 : 0);

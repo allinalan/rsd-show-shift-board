@@ -87,6 +87,17 @@ h1,h2,h3,.disp{font-family:var(--f-disp);text-wrap:balance;margin:0}
 button,select,input{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--navy);outline-offset:2px;border-radius:4px}
 
+/* ---- the shared rep bar (Alan, 2026-12-09): the same three tabs, order and labels sit on the Stat Audit and Picking pages
+   (rsd-shift-picking deploy.js navHtml): Shifts, My Stats, Picking. It scrolls away with the page, above the masthead, so it
+   never meets the masthead's own pinning (--stick) or the Plan bar, the name picker or the offline bar, which live inside .top. ---- */
+.sitebar{display:flex;gap:7px;justify-content:center;padding:9px 16px;background:var(--ground);border-bottom:1px solid var(--line)}
+.sitebar a{flex:1;max-width:230px;text-align:center;font-family:var(--f-num);font-size:var(--t-cap);letter-spacing:.09em;text-transform:uppercase;
+  text-decoration:none;color:var(--ink-2);padding:9px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);white-space:nowrap}
+@media (max-width:480px){.sitebar{gap:5px;padding-inline:10px}.sitebar a{flex:1 1 auto;padding:9px 6px;letter-spacing:.04em}}
+.sitebar a[aria-current="page"]{color:var(--slate);border-color:var(--navy);background:color-mix(in srgb,var(--navy) 14%,var(--surface));font-weight:700}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) .sitebar a[aria-current="page"]{color:var(--navy)} }
+:root[data-theme="dark"] .sitebar a[aria-current="page"]{color:var(--navy)}
+
 /* ---- masthead ---- */
 .top{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:40}
 .top-in{max-width:1080px;margin:0 auto;padding:14px 16px 0}
@@ -1146,6 +1157,7 @@ body:not(.gridv):not(.kioskv) .band:not(.past)>.band-h{position:sticky;top:calc(
 
 <!-- Only the last row (.segrow, plus .modes beside it on a wide screen) stays pinned: the header sticks at a negative
      top that syncTopH() measures, so the title and the tallies scroll away above it (Alan, 2026-10-15). -->
+<nav class="sitebar" aria-label="Rep pages"><a href="./" aria-current="page">Shifts</a><a href="https://allinalan.github.io/rsd-events/">My Stats</a><a href="https://allinalan.github.io/rsd-events/picking.html">Picking</a></nav>
 <header class="top">
  <div class="top-in">
   <div class="offbar" id="offbar" role="status" hidden><span id="offbarT"></span><button type="button" id="offRetry">Try again</button></div>

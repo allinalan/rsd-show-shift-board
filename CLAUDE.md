@@ -759,3 +759,10 @@ Release: after `coverage_callers` holds SUNNY's active row (live since 2026-12-0
 read back its grants (the file ends with the query), then deploy SUNNY, then merge the mini (it ships `"answerIn": "alan"`: only Alan's own requests, for his test swap), then
 `"answerIn": "sunny"` in rsd-shift-picking `data/coverage-config.json`. Rollback: `"answerIn": "text"` there, or revoke anon's EXECUTE on both, or
 `coverage-rollback-pause.sql`. Tested in `run-db-tests.sh` (ANSWER, DECIDE, ANSWER rollback: 51 checks).
+
+**The shared rep bar (Alan, 2026-12-09).** The board stays its own page (no merge with the Stat Audit / Picking pages). A small bar above
+the masthead, `<nav class="sitebar">` in `index.html`, links the three rep pages: Shifts (this page, lit), My Stats
+(`https://allinalan.github.io/rsd-events/`), Picking (`.../rsd-events/picking.html`). The same bar, order and labels, is injected into
+those two pages by `rsd-shift-picking/deploy.js` (`navHtml`); change one, change the other. It is not sticky (the masthead pins its own last row, `--stick`) and
+sits outside `.top`, so the Plan bar, name picker and offline bar are untouched. `sw.js` needs nothing: it only handles this board's own files, and the
+other two pages are a different repo outside its scope. No address moves. Tests: the `shared rep bar` section of `tests/run-all.mjs`.
