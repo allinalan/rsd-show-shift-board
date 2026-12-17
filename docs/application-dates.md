@@ -51,6 +51,30 @@ kept and the finding is flagged on it (`--manual-wins off` would let research re
 is and listed as not posted yet; a failed lookup changes nothing. The report has a section for each. Elite and golf/builder
 shows are not researched, the rolled-later window applies, and the 25-date-move guard is unchanged.
 
+## In the research runs' list (2026-12-16)
+
+Alan, 2026-12-16: "fix the deadline gap". The Show Research email (rsd-shift-picking) listed only the deadlines its own run
+found. At the final check a deadline the first pass had already put on the board is not found again, and a show already
+sure is not looked up at all, so the most urgent one (Pinal County Fair, Jan 10) would have been left out. The report now
+lists every real deadline among all the run's shows, so it has to know where each date on the board came from.
+
+`board-research.mjs targets` (the list each research run starts from) gives every show two more fields, beside `applyBy`
+and `applyOpens` (`sourceForExport` in `scripts/lib/app-dates.mjs`):
+
+| `applyBySource` / `applyOpensSource` | Means |
+|---|---|
+| `null` | the date is blank, or not a date |
+| `{ "kind": "research", "url": "https://..." }` | a page states it (`url` only when it is a web address) |
+| `{ "kind": "manual" }` | a person typed it |
+| `{ "kind": "rolled" }` | last year's date moved a year on: an estimate |
+| `{ "kind": "manual", "untagged": true }` | no tag at all: saved before tags existed (2026-10-26) |
+
+Never the page's words, who typed a date or when, or a research finding flagged on a typed date. Additive only: every
+field the list had is still there, in the same order and count (the tests hold it). The report lists research and manual
+dates, leaves rolled ones out, and leaves an untagged one out too, naming it: before 2026-10-26 a research session's
+`board set` could also write a deadline, so an untagged date cannot be told from a typed one. On 2026-12-16 the January 13
+meeting's 349 shows had 14 deadlines and 3 opening dates, all tagged Research; none manual, rolled or untagged.
+
 ## The Booking Request
 
 rsd-shift-picking's `lib/booking-sweep.js`: Comments = Submission Notes, then "Application opens: ... · Deadline: ...",

@@ -2243,6 +2243,27 @@ def post(route, text, mention=None, fallback=True, **k):
         'board-research targets: each target carries its dates\' source (researched, vc, or null for none): ' + JSON.stringify(Object.values(by).map(x => [x.id, x.datesSource])));
       for (const id of ['2026-m3', '2026-p1']) { const e = T('events').get(id); delete e.datesSource; T('events').set(id, e); }
     }
+    { // where each application date came from (2026-12-16, Alan: "fix the deadline gap"): the Show Research report lists the
+      // real deadlines of every show in the run and leaves last year's estimate out, so the list says which is which
+      const src = path.join(home, 'br-app-source.json'), keep = new Map(['2026-m1', '2026-m2', '2026-m3', '2026-c1', '2026-x1'].map(id => [id, JSON.parse(JSON.stringify(T('events').get(id)))]));
+      const set = (id, x) => T('events').set(id, { ...T('events').get(id), ...x });
+      set('2026-m1', { applyBy: '2026-09-20', applyBySource: { kind: 'research', url: 'https://hebertest.org/vendors', quote: 'Apply by September 20', checked: '2026-09-01' },
+        applyOpens: '2026-08-01', applyOpensSource: { kind: 'manual', by: 'Matt Foss', at: '2026-08-02', found: { date: '2026-08-05', url: 'https://hebertest.org/vendors', quote: 'x', checked: '2026-09-01' } } });
+      set('2026-m2', { applyBy: '2026-10-20', applyBySource: { kind: 'rolled', from: '2025-10-20', fromYear: 2025 }, applyOpens: '' });
+      set('2026-m3', { applyBy: '2026-10-15' });                                             // saved before tags existed
+      set('2026-c1', { applyBy: 'soon', applyBySource: { kind: 'manual', by: 'JP' } });     // not a date: no date, no source
+      set('2026-x1', { applyBy: '2026-11-01', applyBySource: { kind: 'research', url: 'javascript:alert(1)' } });
+      r = await node('scripts/board-research.mjs', 'targets', '--mode', 'full', '--check', check, '--out', src, '--date', '2026-10-01');
+      const out = JSON.parse(fs.readFileSync(src, 'utf8')), by = Object.fromEntries(out.targets.map(x => [x.id, x])), J = JSON.stringify;
+      ok(r.code === 0 && J(by['2026-m1'].applyBySource) === J({ kind: 'research', url: 'https://hebertest.org/vendors' }) && J(by['2026-m1'].applyOpensSource) === J({ kind: 'manual' })
+        && J(by['2026-m2'].applyBySource) === J({ kind: 'rolled' }) && by['2026-m2'].applyOpensSource === null && J(by['2026-m3'].applyBySource) === J({ kind: 'manual', untagged: true })
+        && by['2026-c1'].applyBySource === null && J(by['2026-x1'].applyBySource) === J({ kind: 'research' }) && by['2026-p1'].applyBySource === null && 'applyOpensSource' in by['2026-p1'],
+        'board-research targets: each application date says where it came from (research and its page, manual, rolled; untagged: true for one saved before tags; null for none): ' + J(out.targets.map(x => [x.id, x.applyBySource, x.applyOpensSource])));
+      ok(by['2026-m1'].applyBy === '2026-09-20' && by['2026-m1'].applyOpens === '2026-08-01' && by['2026-m3'].applyBy === '2026-10-15' && out.count === 6 && Object.keys(by).join() === out.targets.map(x => x.id).join()
+        && !/Apply by September 20|Matt Foss|found/.test(J(out.targets.map(x => [x.applyBySource, x.applyOpensSource]))),
+        'board-research targets: additive only (the dates, the count and the order as before); never the quote, who typed it, or a finding flagged on a typed date');
+      for (const [id, e] of keep) T('events').set(id, e);
+    }
     T('events').set('2026-x1', { ...T('events').get('2026-x1'), tier: 'Elite' });
     const efile = path.join(home, 'br-elite.json');
     r = await node('scripts/board-research.mjs', 'targets', '--mode', 'full', '--check', check, '--out', efile, '--date', '2026-10-01', '--skip-tiers', 'Elite');
