@@ -750,14 +750,6 @@ table.nwtbl td.mono{font-family:var(--f-num);font-size:var(--t-cap);color:var(--
 @media (max-width:640px){ .authbox{margin-left:0;width:100%} }
 #authPanel .form input{font-size:1rem}   /* 16px: iPhone zooms the page into any smaller field */
 #siCode{font-family:var(--f-num);letter-spacing:.18em}
-/* Sync from the Sheet: the status line under the plan bar, and what the last sync did */
-.syncline{font-size:var(--t-cap);color:var(--ink-3);align-items:baseline;gap:8px;flex-wrap:wrap;padding:0 2px}
-.syncline b{color:var(--ink-2);font-weight:600}
-.syncline.s-open{color:var(--info)}
-.syncline.s-slow,.syncline.s-stopped,.syncline.s-failed{color:var(--pend)}
-.syncsec{font-family:var(--f-disp);font-weight:600;font-size:var(--t-foot);margin-top:2px}
-.synclist{margin:0;padding-left:18px;font-size:var(--t-foot);color:var(--ink-2);display:flex;flex-direction:column;gap:4px}
-.synclist ul{margin:2px 0 0;padding-left:16px;color:var(--ink-3);font-size:var(--t-cap)}
 /* ---- Kiosk Schedule (2026-10-14): one shift per mall per day, dates down, malls across, like the mall sheet ---- */
 /* the kiosk teal as text: 5.3:1 on the ground (the --key fill is 4.3 there) */
 :root{--k-ink:#0f6660;--on-key:#fff}
@@ -889,7 +881,6 @@ table.ktbl .namecell.kcx{text-decoration:line-through;opacity:.55}   /* a cancel
 .kmr.kcx .kw{color:var(--ink-3);text-decoration:line-through}
 .kmr .kw .slotbox{min-width:168px;max-width:none}
 table.ktbl .slotbox.kprosp .slotpick{color:var(--ink-3);opacity:.6}   /* Prospective: an empty day there isn't an open shift */
-body.kioskv #syncLine,body.kioskv #syncPanel{display:none !important}   /* renderSync rewrites the line's classes */
 @media (max-width:520px){ table.ktbl{width:max(100%,calc(70px + var(--kn,5) * 100px))} table.ktbl thead th.kdh{width:70px} table.ktbl th.kday{min-width:0;padding:5px 6px} }
 /* ===================== HIG pass (Alan, 2026-10-15) =====================
    The shows are the content and the chrome steps back: one type scale (--t-*), the body in the device's own face,
@@ -900,7 +891,7 @@ body.kioskv #syncLine,body.kioskv #syncPanel{display:none !important}   /* rende
 :root[data-theme="dark"]{--seg-thumb:#54493e;--pop-bg:#2e2720;--sw-off:#4a4037}
 @media (min-resolution:2dppx){ :root{--hair:.5px} }
 body{font-family:var(--f-body);font-variant-numeric:tabular-nums;line-height:1.35}
-.panel p,.hint,.note,.legend,.empty-season,.empty-state,.foot,.synclist,.dl dd.notes{line-height:1.45}
+.panel p,.hint,.note,.legend,.empty-season,.empty-state,.foot,.dl dd.notes{line-height:1.45}
 .wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 
 /* a field under 16px makes iOS zoom the whole page when it is tapped, and it stays zoomed */
@@ -988,7 +979,7 @@ h1{font-size:var(--t-title2);line-height:28px;letter-spacing:-.018em}
 
 /* ---- labels: sentence case, 12px semibold, no tracking. Caps stay only on the small badges ---- */
 .sec-l,.dl dt,.form label,.panel label.full,.tagfield>span,.qa-sec,table.shift thead th,table.wgrid thead th,table.nwtbl th,tbody th,
-.pastsum .ps-l,.res b,.namecell.is-open,details.more summary,.boothh,.gboin b,.syncsec,.kmine>b,table.ktbl th.kday{
+.pastsum .ps-l,.res b,.namecell.is-open,details.more summary,.boothh,.gboin b,.kmine>b,table.ktbl th.kday{
   font-family:var(--f-body);letter-spacing:0;text-transform:none}
 .sec-l,.dl dt,.form label,.panel label.full,.tagfield>span,.qa-sec,table.shift thead th,table.wgrid thead th,table.nwtbl th,tbody th,table.ktbl th.kday{
   font-size:var(--t-cap);font-weight:600}
@@ -1191,6 +1182,9 @@ table.sg{table-layout:fixed;width:100%;min-width:calc(490px + var(--n,3) * 92px)
 .gridwrap-w:has(>table.sg){margin:0 0 14px;padding:0}
 table.sg .c-show{width:280px} table.sg .c-booth{width:150px} table.sg .c-shift{width:60px}
 @media (max-width:1180px){ table.sg{min-width:calc(390px + var(--n,3) * 80px)} table.sg .c-show{width:220px} table.sg .c-booth{width:116px} table.sg .c-shift{width:54px} }   /* a small laptop: a seven-day week with no scrolling sideways */
+/* Coordinator mode's facts line needs the room more than the booth names do (2026-12-17); the same total width */
+body.plan table.sg .c-show{width:340px} body.plan table.sg .c-booth{width:110px}
+@media (max-width:1180px){ body.plan table.sg .c-show{width:252px} body.plan table.sg .c-booth{width:96px} }
 table.wgrid.sg thead th{padding:8px 10px;font-size:var(--t-foot);color:var(--ink);border-left:0}
 @media (max-width:1180px){ table.wgrid.sg:not(.own) thead th{padding-left:8px;padding-right:2px} }
 table.sg thead th.sg-d span{font-weight:400;color:var(--ink-2)}
@@ -1201,6 +1195,21 @@ table.sg .sg-show{position:sticky;left:0;z-index:2;padding:8px 10px 8px 14px;bac
 .t-Elite .sg-show .gn{color:var(--elite)} .t-Key .sg-show .gn{color:var(--key)}
 .sg-show .glink{display:block;color:var(--ink)}
 .sg-sub{display:block;margin-top:2px;color:var(--ink-3);font-size:var(--t-cap);line-height:16px}
+/* Coordinator mode (2026-12-17): its two top-bar filters, My level out of the way, and the facts line under each show */
+.coord-tool{display:none} body.plan .coord-tool{display:inline-flex} body.plan .lvlbox{display:none}
+.qb .qn{font-family:var(--f-num);font-weight:600;font-variant-numeric:tabular-nums}
+.cfacts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:5px;font-size:var(--t-cap);line-height:18px;color:var(--ink-2)}
+.cfacts .cf{white-space:nowrap;font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.cfacts .cf b{font-family:var(--f-body);font-weight:600;color:var(--ink-3);margin-right:2px}
+.cfacts .cf-none{color:var(--ink-3)} .cfacts .bk,.cfacts .bw{font-size:var(--t-cap)}
+.due{white-space:nowrap;font-weight:600;border-radius:99px;padding:1px 8px}
+.due-plain{font-weight:400;padding:0;color:var(--ink-2)}
+.due-amber{color:var(--due-a);background:var(--warn-bg)}
+.due-red,.due-passed{color:var(--pend);background:var(--pend-bg)}
+:root{--due-a:#9a4a06}   /* the amber's text: 5.1:1 on its background (--warn itself is 3.5:1 there) */
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){--due-a:var(--warn)} }
+:root[data-theme="dark"]{--due-a:var(--warn)}
+.ev-meta+.resline+.cfacts,.resline+.cfacts{margin-top:4px}
 .sg-est{color:var(--warn);font-weight:600;white-space:nowrap} .sg-sub i{font-style:normal} .sg-sub .bw{font-size:inherit}
 table.sg tbody .sg-booth{padding:9px 8px;font-size:var(--t-cap);line-height:16px;overflow-wrap:anywhere}
 table.sg .sg-booth b{font-size:var(--t-foot);font-weight:600;color:var(--ink);display:block}
@@ -1249,7 +1258,7 @@ table.wgrid.sg.many .namecell{padding-left:3px;padding-right:3px;font-size:var(-
   <div class="modes">
    <div class="seg ev-only" id="viewSeg" role="tablist"><button role="tab" data-view="grid" aria-selected="true">Grid</button><button role="tab" data-view="cards" aria-selected="false">Cards</button></div>
    <label class="switch coord-only" title="Coordinator tools: staffing, tier and access, roll forward, settings">
-    <input type="checkbox" id="planMode"><span class="knob"></span><span class="sw-l">Plan mode</span>
+    <input type="checkbox" id="planMode"><span class="knob"></span><span class="sw-l">Coordinator mode</span>
    </label>
   </div>
   <div class="tallyrow"><div class="tally" id="tally"></div><span class="openkey ev-only"><i>Open</i>nobody on it yet</span><div class="stamp" id="stamp"></div></div>
@@ -1269,6 +1278,8 @@ table.wgrid.sg.many .namecell{padding-left:3px;padding-right:3px;font-size:var(-
    <button class="qb" type="button" id="openOnly" aria-pressed="false">Open only</button>
    <button class="qb q-Key" type="button" data-qtier="Key" aria-pressed="false" title="Key and Elite shows">Key</button>
    <button class="qb" type="button" data-qtier="Traditional" aria-pressed="false">Traditional</button>
+   <button class="qb coord-tool" type="button" id="qAct" aria-pressed="false" title="Shows waiting on a booking step">Needs action</button>
+   <button class="qb coord-tool" type="button" id="qDue" aria-pressed="false" title="Application deadlines in the next 30 days, and passed ones on shows not booked yet">Deadlines</button>
    <span class="lvlbox"><button class="qb" type="button" id="lvlOn" aria-pressed="false" title="Only the shows your level can pick. Off, you see every show.">My level</button>
     <select class="pick" id="lvl" aria-label="Your level" hidden><option value="">Which?</option></select></span>
    <button class="ctl-toggle" id="ctlToggle" type="button" aria-expanded="false" aria-controls="ctlMore">Search &amp; filters<b id="ctlN" hidden></b></button>
@@ -1290,20 +1301,12 @@ table.wgrid.sg.many .namecell{padding-left:3px;padding-right:3px;font-size:var(-
  <div class="controls">
   <div class="ctl-row plan-only" id="planBar">
    <a class="sheetlink ev-only" id="sheetTop" href="https://docs.google.com/spreadsheets/d/10p5Ro2WpeJ7mMOyS92OWIT3w3Nl-KGX4vBMkXJoOCTs/edit?gid=1119870878#gid=1119870878" target="_blank" rel="noopener">Open the Sheet &#8599;</a>
-   <button class="btn ghost ev-only" id="btnSync" hidden title="Carry the Sheet's latest changes onto the board now, the same sync the Wednesday job runs">Sync from the Sheet</button>
    <button class="btn ghost ev-only" id="btnQuickAdd" hidden>+ Add event</button>
    <button class="btn ghost ev-only" id="btnRoll" hidden>Roll forward</button>
    <button class="btn ghost ev-only" id="btnImport" hidden>Import results</button>
    <button class="btn ghost kiosk-only" id="btnKAdd" hidden>+ Add a mall</button>
    <button class="btn ghost" id="btnSettings">Division settings</button>
    <span id="authBox" class="authbox"></span>
-  </div>
-  <div class="syncline plan-only ev-only" id="syncLine" hidden aria-live="polite"><span id="syncText"></span><button class="linkbtn" id="syncMore" hidden>what it did</button></div>
-  <div class="panel" id="syncPanel" hidden>
-   <div class="panel-h">The last sync from the Sheet</div>
-   <div id="syncBody"></div>
-   <p class="hint">A sync carries what changed on the Sheet since the last one: shifts added, removed and re-staffed, shift rows, new events, event details. Where the board was edited too, the board wins and the item is listed here. Booking status comes from VectorConnect and promoter contacts are edited on the board, so neither comes from the Sheet.</p>
-   <div class="panel-actions"><button class="btn ghost" id="syncClose">Close</button></div>
   </div>
   <div class="panel" id="authPanel" hidden>
    <div class="panel-h">Sign in to edit</div>
@@ -1476,7 +1479,7 @@ let ovMap={};                     // sheet event id -> shared field overrides
 let kiosks=[], kioskState='loading';   // `kiosks` docs, all years · loading | ready | missing (no kiosks table in the database yet)
 let kYearSel=null, kRep='', kShowPast=false;   // the kiosk season on screen (not remembered: the tab opens on this season) · rep highlighted · the days already gone unfolded
 const kOpen=new Set();
-const F={q:'',rep:'',lvlOn:false,bk:'',state:new Set(),tier:new Set()};   // not kept: a reload starts clean. The "through" weekend is (store.thru)
+const F={q:'',rep:'',lvlOn:false,bk:'',state:new Set(),tier:new Set(),act:false,due:false};   // not kept: a reload starts clean. The "through" weekend is (store.thru)
 let thruHtml='', lvlHtml='';
 const openOnly=()=>F.state.size===1&&F.state.has('open');
 const TOPTIERS=['Key','Traditional'];   // their buttons are in the top bar; any other tier is in Search & filters
@@ -1491,7 +1494,7 @@ function arm(key,redraw){ const prev=armed, at=Date.now(); armed={key,at,redraw}
   setTimeout(()=>{ if(armed&&armed.at===at){ armed=null; redraw(); } },ARM_MS+50); }
 const plan=()=>!!store.plan && (dbKind!=='supabase' || isEditor) && !onCopy();   // the phone's saved copy is view only
 const onCopy=()=>!!offline&&offline.kind==='copy';
-/* Coordinator tools (Plan mode, Never, an empty year's tab, booking status) are hidden from reps (Alan, 2026-12-17): an
+/* Coordinator tools (Coordinator mode, Never, an empty year's tab, booking status) are hidden from reps (Alan, 2026-12-17): an
    editor who is signed in sees them, and so does the seed preview. Reps get "Coordinator sign in" at the foot of the page. */
 const coord=()=>!wired||isEditor;
 const viewNever=()=>store.year==='never'&&coord();
@@ -1603,7 +1606,28 @@ const TIER_SHOWS={Key:['Key','Elite']};
 const lvlKeeps=(lvl,acc)=>!lvl||(LVL_SHOWS[lvl]||[lvl]).includes(acc);
 const tierKeeps=(picked,tier)=>{ const t=[...picked]; return !t.length||t.some(x=>(TIER_SHOWS[x]||[x]).includes(tier)); };
 /* levels:end */
-const lvlNow=()=>F.lvlOn?store.lvl||'':'';
+const lvlNow=()=>F.lvlOn&&!plan()?store.lvl||'':'';   // a rep's picking tool: hidden and off in Coordinator mode
+/* coord-facts:start  tests/run-all.mjs runs this block by itself: it may use nothing else from the page
+   Coordinator mode's facts (Alan, 2026-12-17: "as a coordinator, we need to be able to see the important things ... like
+   application deadline ... what the status is of that event, and what the record is"; all his defaults). Needs action is the
+   five statuses waiting on a booking step (the tally's "Need action"). A deadline warns amber inside 30 days, red inside 7 and
+   on the day, and red "passed" after it while the show isn't booked; a booked, full, cancelled or dead show says nothing
+   about its deadline. Days are calendar days (UTC, so a clock change can't make one 23 hours). */
+const NEED_ACTION=['Booking Request Needed','Booking Request Submitted','OK to Book - Need Contract','Pending Promoter Acceptance','Pending Coordinator'];
+const needsAction=st=>NEED_ACTION.includes(st);
+const DUE_ISO=/^(\d{4})-(\d{2})-(\d{2})$/, DUE_QUIET=['Booked','Show Full','Cancelled'];
+const DUE_MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dueDay=s=>{ const m=DUE_ISO.exec(String(s??'').trim()); return m?Date.UTC(+m[1],+m[2]-1,+m[3]):null; };
+function dueState(by,status,dead,today){
+  const d=dueDay(by), t=dueDay(today); if(d==null||t==null||dead||DUE_QUIET.includes(status)) return null;
+  const days=Math.round((d-t)/864e5);
+  return {days,level:days<0?'passed':days<=7?'red':days<=30?'amber':'plain'}; }
+const dueWarns=s=>!!s&&s.level!=='plain';
+function dueText(s,by){ const m=DUE_ISO.exec(String(by??'').trim()); if(!s||!m) return '';
+  const md=DUE_MON[+m[2]-1]+' '+(+m[3]);
+  return s.level==='passed'?'Deadline passed '+md:'Apply by '+md+' · '+(s.days===0?'today':s.days===1?'tomorrow':s.days+' days'); }
+/* coord-facts:end */
+const dueOf=e=>dueState(e.applyBy,e.status,!!e.dead,iso(TODAY));
 const accOf=e=>{
   let v=e.access;
   if(!v&&e.source!=='board') v=e.level==='Varsity'?'Varsity':e.level==='JV'?'JV':e.level==='Trade/Industry'?'Trade/Industry':'';
@@ -1698,6 +1722,8 @@ function matches(e){
   if(F.bk&&e.status!==F.bk)return false;
   if(!tierKeeps(F.tier,tierOf(e)))return false;
   if(!lvlKeeps(lvlNow(),accOf(e)))return false;
+  if(plan()&&F.act&&!needsAction(e.status))return false;
+  if(plan()&&F.due&&!dueWarns(dueOf(e)))return false;
   if(F.rep){
     let hit=false;
     boothsOf(e).forEach((b,bi)=>b.shifts.forEach((s,si)=>s.slots.forEach((sl,di)=>{
@@ -1924,7 +1950,7 @@ function renderTally(list){
   list.forEach(e=>{ if(wkPast(e.weekend))return; const p=pickState(e);
     if(p.key==='open')openN+=p.n; else if(p.key==='full')full++;
     if(e.status==='Booked')booked++;
-    if(['Booking Request Needed','Booking Request Submitted','OK to Book - Need Contract','Pending Promoter Acceptance','Pending Coordinator'].includes(e.status))act++;});
+    if(needsAction(e.status))act++;});
   /* a rep can use one of these numbers; the rest are the coordinators' (Alan, 2026-12-17) */
   document.getElementById('tally').innerHTML=
    `<div class="t-open"><b>${openN}</b><span>open shift${openN===1?'':'s'}</span></div>`+
@@ -1983,8 +2009,9 @@ function refreshFilters(){
     const html='<option value="">All weekends</option>'+tg.map(g=>`<optgroup label="${esc(g.group)}">`+g.opts.map(o=>`<option value="${esc(o.v)}">${esc(o.label)}</option>`).join('')+'</optgroup>').join('');
     if(html!==thruHtml){ th.innerHTML=html; thruHtml=html; }   // a redraw while the list is open leaves it alone
     th.value=store.thru||''; th.classList.toggle('on',!!store.thru); }
-  const sc={},tc={},ac={},kc={};
+  const sc={},tc={},ac={},kc={}; let actN=0,dueN=0;
   EV.forEach(e=>{ if(wkPast(e.weekend)||!thruKeeps(wkIso(e.weekend),store.thru))return;
+    if(needsAction(e.status))actN++; if(dueWarns(dueOf(e)))dueN++;
     sc[e.status]=(sc[e.status]||0)+1;tc[tierOf(e)]=(tc[tierOf(e)]||0)+1;ac[accOf(e)]=(ac[accOf(e)]||0)+1;
     const k=pickState(e).key;kc[k]=(kc[k]||0)+1;});
   { const ls=document.getElementById('lvl'), opts=ACCESS.filter(x=>LVL_SHOWS[x]||ac[x]).concat(coord()&&ac['Unassigned']?['Unassigned']:[]);
@@ -1993,6 +2020,7 @@ function refreshFilters(){
     if(html!==lvlHtml){ ls.innerHTML=html; lvlHtml=html; }
     ls.value=store.lvl||''; ls.hidden=!F.lvlOn; document.getElementById('lvlOn').setAttribute('aria-pressed',F.lvlOn); }
   document.getElementById('openOnly').setAttribute('aria-pressed',openOnly());
+  [['qAct','Needs action',F.act,actN],['qDue','Deadlines',F.due,dueN]].forEach(([id,l,on,n])=>{ const b=document.getElementById(id); b.setAttribute('aria-pressed',on); b.innerHTML=esc(l)+(n?` <b class="qn">${n}</b>`:''); });
   document.querySelectorAll('#quick [data-qtier]').forEach(b=>b.setAttribute('aria-pressed',F.tier.has(b.dataset.qtier)));
   const bks=document.getElementById('bk'); const kb=bks.value; bks.innerHTML='<option value="">Any booking status</option>';
   SORDER.filter(s=>sc[s]).forEach(s=>{const o=document.createElement('option');o.value=s;o.textContent=s+' ('+sc[s]+')';bks.appendChild(o);}); bks.value=kb;
@@ -2013,7 +2041,11 @@ function build(){
   applyZoom();
   if(store.thru&&thruGone(store.thru,TODAY)){ delete store.thru; save(); }   // the weekend picked through is over: everything shows again
   /* the number on Search & filters counts only what is set inside it: the top bar's own buttons show when they are on */
-  { const n=(F.q.trim()?1:0)+(F.rep?1:0)+(F.bk?1:0)+(openOnly()?0:F.state.size)+[...F.tier].filter(t=>!TOPTIERS.includes(t)).length, b=document.getElementById('ctlN'); b.hidden=!n; b.textContent=n; }
+  /* Coordinator mode: the rep and booking-status pickers move to the top bar, one tap away; back into Search & filters after */
+  { const $=id=>document.getElementById(id), q=$('quick'), more=$('ctlMore'), C=plan();   // build() runs before P() is defined
+    [['rep','tierChips'],['bk','stateChips']].forEach(([id,before])=>{ const el=$(id);
+      if(C&&el.parentNode!==q) q.insertBefore(el,$('ctlToggle')); else if(!C&&el.parentNode!==more) more.insertBefore(el,$(before)); }); }
+  { const n=(F.q.trim()?1:0)+(F.rep&&!plan()?1:0)+(F.bk&&!plan()?1:0)+(openOnly()?0:F.state.size)+[...F.tier].filter(t=>!TOPTIERS.includes(t)).length, b=document.getElementById('ctlN'); b.hidden=!n; b.textContent=n; }
   renderHeader();
   renderWeekJump(null);   // shown again below once there are weekends to jump between
   if(viewNever()){ renderNever(); return; }
@@ -2025,16 +2057,18 @@ function build(){
   /* what the top bar's switches are hiding, said at the end of the board with the way to bring it back */
   const inWin=EV.filter(e=>!wkPast(e.weekend)&&thruKeeps(wkIso(e.weekend),store.thru)), L=lvlNow();
   const lvlN=L?inWin.filter(e=>!lvlKeeps(L,accOf(e))).length:0;
+  const coordN=plan()&&(F.act||F.due)?inWin.filter(e=>(F.act&&!needsAction(e.status))||(F.due&&!dueWarns(dueOf(e)))).length:0;
   const fullN=openOnly()?inWin.filter(e=>lvlKeeps(L,accOf(e))&&tierKeeps(F.tier,tierOf(e))&&pickState(e).key!=='open').length:0;
   const endLine=(n,why,attr,btn)=>n?`<p class="thru-end">${n} show${n===1?'':'s'} ${why} ${n===1?'is':'are'} hidden.<button class="btn ghost" type="button" ${attr}>${btn}</button></p>`:'';
   const thruEnd=endLine(thruN,`after the ${esc(wkRange(store.thru))} weekend`,'data-thru-off','Show every weekend')+
-    endLine(lvlN,`${esc(L)} reps can't pick`,'data-lvl-off','Show every level')+endLine(fullN,'with nothing open','data-open-off','Show full shows too');
+    endLine(lvlN,`${esc(L)} reps can't pick`,'data-lvl-off','Show every level')+endLine(fullN,'with nothing open','data-open-off','Show full shows too')+
+    endLine(coordN,F.act&&F.due?'outside Needs action and Deadlines':F.act?'not waiting on a booking step':'with no deadline to watch','data-coord-off','Show every show');
   const board=document.getElementById('board');
   if(!EV.length){
     const y=year(), prev=eventsIn(y-1).length;
     if(dbState==='loading'||(dbState==='ready'&&dbKind==='supabase'&&!live.has('events'))){board.innerHTML=`<div class="sk-list" aria-busy="true"><span class="ksr" role="status">Loading ${y}…</span>${'<div class="sk"></div>'.repeat(4)}</div>`;return;}
     if(dbState==='none'){const [b,why]=noneMsg(); board.innerHTML=`<div class="empty-season"><b>${b}</b><span>${why}</span></div>`;return;}
-    board.innerHTML=`<div class="empty-season"><b>${y} is empty.</b><span>${plan()?(prev?`Roll ${y-1} forward to start from its ${prev} shows, or add events one at a time.`:'Add events one at a time, or roll forward once the year before has shows.'):'Turn on Plan mode to roll forward or add events.'}</span>${plan()&&prev&&dbState==='ready'?`<button class="btn" id="emptyRoll">Roll ${y-1} into ${y}</button>`:''}</div>`;return;
+    board.innerHTML=`<div class="empty-season"><b>${y} is empty.</b><span>${plan()?(prev?`Roll ${y-1} forward to start from its ${prev} shows, or add events one at a time.`:'Add events one at a time, or roll forward once the year before has shows.'):'Turn on Coordinator mode to roll forward or add events.'}</span>${plan()&&prev&&dbState==='ready'?`<button class="btn" id="emptyRoll">Roll ${y-1} into ${y}</button>`:''}</div>`;return;
   }
   if(!list.length){board.innerHTML='<p class="empty-state">Nothing matches those filters.</p>'+thruEnd;return;}
   const byW={};
@@ -2080,7 +2114,7 @@ function renderNever(){
    <div class="band-h"><h2>Never work again</h2><span class="cov">${neverList.length} event${neverList.length===1?'':'s'}</span></div>
    <p class="legend">Roll forward skips everything here, every year, so a show only has to be a bad idea once. Adding a show leaves the year it was added from as it was (it was worked, or still will be). Restoring it lets it roll again.</p>
    ${neverList.length?`<div class="nw-wrap"><table class="nwtbl"><thead><tr><th>Event</th><th>Last worked</th><th>Why</th><th>Added</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
-     :`<div class="empty-season"><b>Nothing here yet.</b><span>Open any event in plan mode and choose <em>Never work this event again</em>.</span></div>`}
+     :`<div class="empty-season"><b>Nothing here yet.</b><span>Open any event in Coordinator mode and choose <em>Never work this event again</em>.</span></div>`}
   </section>`;
 }
 /* ---- Kiosk Schedule (2026-10-14) ----
@@ -2339,7 +2373,7 @@ function renderKiosks(){
   }
   if(!list.length){
     const prev=kList(Y-1).filter(k=>kStatus(k)!=='Cancelled').length;
-    board.innerHTML=`<section class="band kiosk">${head()}<div class="empty-season"><b>No malls in ${Y} yet.</b><span>${P?(prev?`Roll ${Y-1}'s ${prev} mall${prev===1?'':'s'} forward (as Prospective, shifts empty), or add malls one at a time.`:'Add the malls one at a time.'):'Turn on Plan mode to add malls.'}</span>`+
+    board.innerHTML=`<section class="band kiosk">${head()}<div class="empty-season"><b>No malls in ${Y} yet.</b><span>${P?(prev?`Roll ${Y-1}'s ${prev} mall${prev===1?'':'s'} forward (as Prospective, shifts empty), or add malls one at a time.`:'Add the malls one at a time.'):'Turn on Coordinator mode to add malls.'}</span>`+
       (P&&dbState==='ready'?`<span>${prev?`<button class="btn" data-kroll="1">Roll ${Y-1} forward</button> `:''}<button class="btn ghost" data-kadd="1">+ Add a mall</button></span>`:'')+`</div></section>`; return;
   }
   const dates=kDates(list), td=iso(TODAY), running=dates.length&&dates[0]<=td&&td<=dates[dates.length-1];
@@ -2631,12 +2665,27 @@ function gridCells(cols,byDate,e,b,bi,s,si,ps,P){
    under each show is its own small table with only its own days, so nothing waits off the side of a phone; a run over six days
    is cut into rows of days. One or the other is drawn, never both (the name picker finds its slot by what is on the page). */
 const OWN=matchMedia('(max-width:860px)'), OWN_DAYS=6;
+/* Coordinator mode's line under a show (Alan, 2026-12-17, all his defaults): the booking status, the application deadline
+   (amber inside 30 days, red inside 7, red once passed on a show not booked), the record (best ever and last year), the cost,
+   and the VC number or "No VC #". Cards keeps its own record and cost line, so there it is the deadline and VC number only. */
+function coordFacts(e,short){
+  const s=dueOf(e), dt=dueText(s,e.applyBy), out=[];
+  if(!short) out.push(bookWord(e,pickState(e)));
+  if(dt) out.push(`<span class="due due-${s.level}">${esc(dt)}</span>`);
+  if(!short){ const r=results(e), cd=costForDate(e);
+    if(r.best) out.push(`<span class="cf"><b>Best</b> ${fk(r.best.cpo)}${r.best.year?` '${String(r.best.year).slice(2)}`:''}</span>`);
+    else if(r.isNew) out.push('<span class="cf">New show</span>');
+    if(r.last) out.push(`<span class="cf"><b>Last yr</b> ${fk(r.last.cpo)}</span>`);
+    if(cd.total!=null) out.push(`<span class="cf">$${Math.round(cd.total).toLocaleString('en-US')}${cd.basis==='month'?'/mo':cd.basis==='season'?'/yr':''}</span>`); }
+  out.push(e.vcNumber?`<span class="cf">VC ${esc(e.vcNumber)}</span>`:'<span class="cf cf-none">No VC #</span>');
+  return `<span class="cfacts">${out.filter(Boolean).join('')}</span>`;
+}
 function showHead(e,ps){
   const r=results(e), best=r.best?'Best '+fk(r.best.cpo):r.isNew?'New show':'';
   /* the one date label a rep needs while picking: these days may move (64 of 155 shows on 2026-12-17). Cards has all three. */
   const dl=dateLabel(e), est=dl&&dl.cls==='est'?`<span class="sg-est"${dl.title?` title="${esc(dl.title)}"`:''}>${dl.text}</span>`:'';
-  const bits=[levelWord(e),esc(String(e.cityState||'').replace(/,\s*AZ$/i,'')),best,bookWord(e,ps),est].filter(Boolean);
-  return `<button class="glink" data-gopen="1" aria-expanded="${open.has(e.id)}"><span class="gn">${esc(e.name)}</span></button><span class="sg-sub">${bits.join('<i> · </i>')}</span>`;
+  const C=plan(), bits=[levelWord(e),esc(String(e.cityState||'').replace(/,\s*AZ$/i,'')),C?'':best,C?'':bookWord(e,ps),est].filter(Boolean);
+  return `<button class="glink" data-gopen="1" aria-expanded="${open.has(e.id)}"><span class="gn">${esc(e.name)}</span></button><span class="sg-sub">${bits.join('<i> · </i>')}</span>${plan()?coordFacts(e):''}`;
 }
 function boothHead(e,b,bi){
   const n=e.booths.length>1||b.label?boothTitle(b,bi):'';
@@ -2710,6 +2759,7 @@ function card(e){
       ${e.cityState?`<span class="sep">&bull;</span><span>${esc(e.cityState)}</span>`:''}
      </span>
      ${resultsLine(e)}
+     ${plan()?coordFacts(e,true):''}
      ${chips}
     </span>
     <span class="ev-right">${pill}</span>
@@ -3007,6 +3057,7 @@ board.addEventListener('click',async ev=>{
   if(ev.target.id==='emptyRoll'){openRoll(year());return;}
   if(ev.target.closest('[data-thru-off]')){ setThru(''); return; }
   if(ev.target.closest('[data-lvl-off]')){ F.lvlOn=false; build(); return; }
+  if(ev.target.closest('[data-coord-off]')){ F.act=F.due=false; build(); return; }
   if(ev.target.closest('[data-open-off]')){ setOpenOnly(false); return; }
   const rc=ev.target.closest('.rchip[data-rep]');
   if(rc){ F.rep=(F.rep===rc.dataset.rep)?'':rc.dataset.rep; document.getElementById('rep').value=F.rep; build(); return; }
@@ -3419,6 +3470,8 @@ document.getElementById('lvlOn').addEventListener('click',()=>{ F.lvlOn=!F.lvlOn
 document.getElementById('lvl').addEventListener('change',e=>{ store.lvl=e.target.value; save(); build(); });
 const setOpenOnly=on=>{ F.state.clear(); if(on) F.state.add('open'); build(); };
 document.getElementById('openOnly').addEventListener('click',()=>setOpenOnly(!openOnly()));
+document.getElementById('qAct').addEventListener('click',()=>{ F.act=!F.act; build(); });
+document.getElementById('qDue').addEventListener('click',()=>{ F.due=!F.due; build(); });
 document.querySelectorAll('#quick [data-qtier]').forEach(b=>b.addEventListener('click',()=>{ const t=b.dataset.qtier; F.tier.has(t)?F.tier.delete(t):F.tier.add(t); build(); }));
 document.getElementById('coordIn').addEventListener('click',()=>{ const p=document.getElementById('planMode'); p.checked=true; p.dispatchEvent(new Event('change')); });
 OWN.addEventListener('change',()=>build());   // a phone turned on its side, a window made narrow
@@ -3433,7 +3486,7 @@ bindChips('stateChips',F.state); bindChips('tierChips',F.tier);
 
 /* panels */
 const P=id=>document.getElementById(id);
-function closePanels(){['rollPanel','addPanel','setPanel','impPanel','authPanel','syncPanel','kAddPanel'].forEach(i=>P(i).hidden=true);}
+function closePanels(){['rollPanel','addPanel','setPanel','impPanel','authPanel','kAddPanel'].forEach(i=>P(i).hidden=true);}
 function refreshRoll(){ const inc=P('rollDead').checked, {Y,todo,skipped,held}=rollPlan(inc); P('rollHeld').textContent=held?`${held} held back (skip-next or never-work).`:'';
   P('rollFrom').textContent=Y-1; P('rollTarget').textContent=Y; P('rollN').textContent=todo.length;
   P('rollDeadN').textContent=eventsIn(Y-1).filter(e=>e.dead).length;
@@ -3564,83 +3617,8 @@ P('siCode').addEventListener('keydown',ev=>{ if(ev.key==='Enter'){ ev.preventDef
 P('siEmail').addEventListener('keydown',ev=>{ if(ev.key==='Enter'){ ev.preventDefault(); P('siGo').click(); } });
 /* this device only: Supabase's default scope ends the sign-in on every device at once */
 document.addEventListener('click',async ev=>{ if(ev.target.closest('#signOut')&&db&&db.auth){ store.plan=false; P('planMode').checked=false; save(); await db.auth.signOut({scope:'local'}); } });
-/* ---- Sync from the Sheet (2026-09-28) ----
-   The button rings a doorbell: a pending row in sheet_syncs. The Mac mini looks every 30 seconds
-   (scripts/sync-requests.mjs), runs the same Sheet -> board sync the Wednesday job runs, and writes the
-   result onto the row. From config sync.auto.from it also syncs by itself hourly, 7am-9pm, and those runs
-   land in the same table, so the line under the button is always the last sync of any kind. The board
-   redraws by itself as the sync's writes land, as it does for any edit; this only says how it went.
-   Editors only: the table's RLS lets nobody else read it or ring. */
-let syncRows=null, syncReady=null, syncSub=false, syncAsk='';
-const SYNC_SLOW_MS=3*60e3;
-const syncOpen=()=>(syncRows||[]).find(r=>r.status==='pending'||r.status==='running')||null;
-const syncLast=()=>(syncRows||[]).find(r=>r.status==='done'||r.status==='stopped'||r.status==='failed')||null;
-function agoText(iso){ const t=Date.parse(iso); if(!t) return ''; const s=(Date.now()-t)/1e3, d=new Date(t);
-  if(s<50) return 'just now'; if(s<3600) return Math.round(s/60)+' min ago';
-  const time=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
-  if(d.toDateString()===new Date().toDateString()) return 'today '+time;
-  if(s<6*864e2) return d.toLocaleDateString('en-US',{weekday:'short'})+' '+time;
-  return d.toLocaleDateString('en-US',{month:'short',day:'numeric'}); }
-const wkShort=w=>{ const d=fromISO(w); return d?d.toLocaleDateString('en-US',{month:'short',day:'numeric'}):(w||''); };
-const whoAsked=r=>{ const w=String(r.requested_by||''); return /:auto$/.test(w)?'hourly':w.startsWith('service:')?'on the mini':'asked by '+(w||'someone'); };
-function syncSentence(r){
-  const x=r.result||{}, c=x.counts||{}, when=agoText(r.finished_at||r.requested_at), by=whoAsked(r);
-  if(r.status==='failed') return `<b>Last sync failed</b> ${esc(when)} (${esc(by)}): ${esc(x.error||'no reason given')}. Press Sync to try again.`;
-  if(r.status==='stopped') return `<b>Last sync stopped</b> ${esc(when)} (${esc(by)}) and changed nothing: ${/drift/.test(x.stopped||'')?'the Sheet\'s layout no longer matches what the sync reads (a column moved?)':'more changed on the Sheet at once than a sync carries by itself'}. Alan has the report.`;
-  const n=x.eventsTouched||0, sc=x.slotChanges||0, left=(c.held||0)+(c.conflicts||0)+(c.flagged||0);
-  const did=n||c.created?`${n} show${n===1?'':'s'} updated${sc?`, ${sc} shift change${sc===1?'':'s'}`:''}${c.created?`, ${c.created} new`:''}`:'already up to date';
-  return `<b>Synced from the Sheet</b> ${esc(when)} (${esc(by)}): ${did}.${left?` ${left} item${left===1?'':'s'} left for a person to decide.`:''}`; }
-function renderSync(){
-  const btn=P('btnSync'), line=P('syncLine'), more=P('syncMore'), editor=dbKind==='supabase'&&isEditor;
-  btn.hidden=!(editor&&syncReady===true);
-  if(!editor||syncReady===null){ line.hidden=true; return; }
-  if(syncReady===false){ line.hidden=!isOwner; line.className='syncline plan-only s-failed'; more.hidden=true;
-    P('syncText').innerHTML='<b>Sync from the Sheet is not set up yet.</b> Run supabase/schema.sql once in the Supabase SQL editor (it adds sheet_syncs), then arm the mini with ./install.sh --arm.'; return; }
-  const open=syncOpen(), last=syncLast();
-  btn.disabled=!!open; btn.textContent=open?'Syncing…':'Sync from the Sheet';
-  let txt, cls='';
-  if(open){ const waited=Date.now()-Date.parse(open.requested_at);
-    if(open.status==='running'){ txt='<b>Syncing from the Sheet now…</b> The board updates as it goes.'; cls='s-open'; }
-    else if(waited>SYNC_SLOW_MS){ txt=`<b>Still waiting for the Mac mini</b> after ${Math.round(waited/60e3)} min. It looks every 30 seconds, so it may be off, asleep or paused. The request stays and runs when the mini is back.`; cls='s-slow'; }
-    else { txt='<b>Asked the Mac mini to sync.</b> It looks every 30 seconds…'; cls='s-open'; } }
-  else if(last){ txt=syncSentence(last); cls=last.status==='done'?'':'s-'+last.status; }
-  else txt='No sync recorded yet. Press the button to sync the board with the Sheet now.';
-  if(syncAsk){ txt=`<b>${esc(syncAsk)}</b> `+txt; cls='s-failed'; }
-  line.className='syncline plan-only'+(cls?' '+cls:''); line.hidden=false; P('syncText').innerHTML=txt;
-  const x=(last&&last.result)||{}; more.hidden=!!open||!last||!(x.stopped||x.error||(x.applied||[]).length||(x.created||[]).length||(x.held||[]).length||(x.conflicts||[]).length||(x.flagged||[]).length||(x.unresolved||[]).length);
-  if(!P('syncPanel').hidden&&last) renderSyncPanel(last); }
-function renderSyncPanel(r){
-  const x=r.result||{}, sec=(h,items,f)=>items&&items.length?`<div class="syncsec">${h}</div><ul class="synclist">${items.map(f).join('')}</ul>`:'';
-  const ev=i=>`<b>${esc(i.name)}</b> · ${esc(wkShort(i.weekend))}`;
-  const more=(k,shown)=>{ const all=(x.counts||{})[k]||0; return all>shown?`<p class="hint">…and ${all-shown} more (the full report is on the mini).</p>`:''; };
-  P('syncBody').innerHTML=`<p>${syncSentence(r)}</p>`
-    +(x.stopped?`<p class="hint">${esc(x.stopped)}</p>`:'')
-    +sec('Updated from the Sheet',x.applied,i=>`<li>${ev(i)}<ul>${(i.changes||[]).map(c=>`<li>${esc(c)}</li>`).join('')}</ul></li>`)+more('applied',(x.applied||[]).length)
-    +sec('New on the board',x.created,i=>`<li>${ev(i)} · ${i.staffed} shift${i.staffed===1?'':'s'} · ${esc(i.status||'')}</li>`)
-    +sec('Held: VectorConnect or a move says no, so a person decides',x.held,i=>`<li>${ev(i)}<ul><li>${esc(i.why)}</li></ul></li>`)
-    +sec('Changed on both the Sheet and the board: neither touched until they agree',x.conflicts,i=>`<li>${ev(i)}<ul><li>${esc(i.why)}</li></ul></li>`)
-    +sec('Flagged',x.flagged,f=>`<li>${esc(f)}</li>`)
-    +sec('Names the roster doesn\'t know (carried as written)',x.unresolved,u=>`<li>${esc(u)}</li>`); }
-async function loadSync(){
-  if(!(dbKind==='supabase'&&isEditor&&db&&db.client)){ renderSync(); return; }
-  try{ const {data,error}=await db.client.from('sheet_syncs').select('id,requested_at,requested_by,status,started_at,finished_at,result').order('id',{ascending:false}).limit(8);
-    if(error){ syncReady=false; syncRows=[]; } else { syncReady=true; syncRows=data||[]; } }catch(e){ /* offline: keep what we had */ }
-  renderSync(); }
-function syncInit(){
-  lookupInit();   // Look it up (Add event) starts and stops with the same sign-in
-  if(!(dbKind==='supabase'&&isEditor&&db&&db.client)){ renderSync(); return; }
-  if(!syncSub){ syncSub=true; db.client.channel('rt-sheet_syncs').on('postgres_changes',{event:'*',schema:'public',table:'sheet_syncs'},()=>loadSync()).subscribe(); }
-  loadSync(); }
-/* a slow net under realtime while a request is open, and "5 min ago" that keeps up */
-setInterval(()=>{ if(!isEditor||!syncReady) return; if(syncOpen()) loadSync(); else if(!P('syncLine').hidden) renderSync(); },15e3);
-P('btnSync').addEventListener('click',async()=>{
-  if(!isEditor||!db||!db.client) return;
-  P('btnSync').disabled=true; syncAsk='';
-  try{ const {error}=await db.client.from('sheet_syncs').insert({status:'pending'}); if(error) syncAsk='Couldn\'t ask for a sync: '+error.message+'.'; }
-  catch(e){ syncAsk='Couldn\'t ask for a sync: '+(e.message||e)+'.'; }
-  await loadSync(); });
-P('syncMore').addEventListener('click',()=>{ const last=syncLast(); if(!last) return; closePanels(); renderSyncPanel(last); P('syncPanel').hidden=false; P('syncPanel').scrollIntoView({behavior:'smooth',block:'nearest'}); });
-P('syncClose').addEventListener('click',closePanels);
+/* Sync from the Sheet: the button is gone (Alan, 2026-12-17: "we're just going to be operating out of this new event schedule").
+   The mini's hourly sync still runs until the January 13 cutover and still records each run in the database; the page no longer reads them. */
 /* show-lookup:start
    Look it up (Alan, 2026-11-25: "add NHRA to 2027 Show shift board I believe its in the last week of February ... look it
    up via AI web search and pull as much as info as it can"; all his defaults). The words go in show_lookups; the Mac
@@ -3954,7 +3932,7 @@ async function useCopy(why){
 }
 function lostLive(){ if(offline) return; offline={kind:'lost',at:Date.now()}; renderOffline(); }   // no redraw: what is half-typed stays
 function backLive(){ const was=onCopy()||dbState==='none'; offline=null; if(dbKind==='supabase') dbState='ready'; renderOffline(); P('planMode').disabled=false;
-  if(was){ P('planMode').checked=!!store.plan; loadCoverage(); checkEditor().then(()=>{ syncInit(); build(); }); } }
+  if(was){ P('planMode').checked=!!store.plan; loadCoverage(); checkEditor().then(()=>{ lookupInit(); build(); }); } }
 /* try the board again: on the network coming back, a tap on Try again, the page shown again, and every 30 s while off
    (or while it couldn't load at all: no copy on this phone yet) */
 const notLive=()=>!!offline||(wired&&dbState==='none');
@@ -4073,9 +4051,9 @@ async function checkEditor(){
     db.auth.onAuthStateChange((_ev,session)=>{ authUser=session?session.user:null;
       if(authUser&&store.signin){ delete store.signin; save(); codeStep(false); }
       // Supabase's own advice: never await a Supabase call inside this callback (it can deadlock the client)
-      setTimeout(async()=>{ await checkEditor(); if(isEditor) closePanels(); db.refresh(); build(); syncInit(); },0); });
+      setTimeout(async()=>{ await checkEditor(); if(isEditor) closePanels(); db.refresh(); build(); lookupInit(); },0); });
     try{ const {data}=await db.auth.getSession(); authUser=data&&data.session?data.session.user:null; await checkEditor(); }catch(e){}
-    syncInit();
+    lookupInit();
     if(store.plan&&!authUser&&!offline&&navigator.onLine!==false) openSignin();   // plan mode left on while signed out (or a code on its way): ask again
   }
   db.collection('never_work').onSnapshot(snap=>{ neverList=snap.docs.map(d=>Object.assign({id:d.id},d.data()||{})); gotLive('never'); build(); },()=>{});

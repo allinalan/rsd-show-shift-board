@@ -197,7 +197,8 @@ routines in `.claude/skills/` keep it true.
   csp-autopilot; the Google Sheets API is on in its project 186079605388 since 2026-10-27). The copies exist and were first
   written 2026-10-27, read back. Not yet: scheduled runs (from December 1, after each hourly sync), the readers' comparison read from the copy,
   the January 13 switch onto the real books.
-- `scripts/sync-requests.mjs` — the mini's half of the board's **Sync from the Sheet** button (Plan mode, editors
+- `scripts/sync-requests.mjs` — the mini's half of the board's **Sync from the Sheet** button (the button left the page on
+  2026-12-17, Coordinator mode above; the hourly sync below still runs; Plan mode, editors
   only; Alan, 2026-09-28: the team re-staffs on the Sheet and wants the board to show it now). launchd
   `com.allinalan.rsd-board-sync`, every 30 s: reads `sheet_syncs` for pending rows (idle = one read, no output),
   claims them all, runs `sheet-sync.mjs --apply --requests <ids>` once, and puts rows back to pending when the
@@ -288,6 +289,27 @@ routines in `.claude/skills/` keep it true.
     preview); `.coord-only` hides the rest. Not a lock (RLS is). "Coordinator sign in" at the foot of the page is the way in.
     A rep never reads "Booked" or "MF": only Prospective, "Not booked yet", Cancelled, Show full or Closed, in grey.
   - A tab saved in a year that is over is let go, and a phone with nothing saved opens on this year (it was always 2026).
+- **Coordinator mode** (Alan, 2026-12-17: "Instead of plan mode, let's label it as coordinator mode ... remove the 'Sync from
+  Sheet' button ... we need to be able to see ... who's working those events, right away, and filter it out quickly ... application
+  deadline ... what the status is of that event, and what the record is"; all his defaults). Design:
+  `docs/superpowers/specs/2026-12-17-coordinator-mode-design.md`.
+  - **The name.** Plan mode is called Coordinator mode wherever a person reads it. The code still says `plan()`, `store.plan`,
+    `#planMode`, `body.plan`, and older notes in this file still say Plan mode: they are the same thing.
+  - **Sync from the Sheet is off the page** (the button, its status line, its "what it did" panel, and the page's reads of
+    `sheet_syncs`). The mini's hourly sync (`scripts/sync-requests.mjs`) still runs until the January 13 cutover and still records
+    each run in `sheet_syncs`; nothing on the page asks for a sync now. "Open the Sheet" stays. Look it up starts from the sign-in
+    on its own (`lookupInit`; it used to ride on the sync's start).
+  - **A facts line under every show** (`coordFacts`): Grid has the booking status, the application deadline, the record (best ever
+    with its year, last year), the cost and the VC number or "No VC #"; Cards keeps its own record and cost line and adds the
+    deadline and VC number. A deadline is amber inside 30 days, red inside 7 and on the day, and red "Deadline passed" while a
+    show isn't booked; a booked, full, cancelled or dead show says nothing about its deadline. The `coord-facts` block holds the
+    rules (`needsAction`, `dueState`, `dueWarns`, `dueText`; tests/run-all.mjs runs it alone). The amber text is `--due-a`
+    (5.1:1 on `--warn-bg`; `--warn` itself is 3.5:1 there). In Grid the show column is wider and the booth column narrower.
+  - **The top bar** in Coordinator mode adds **Needs action** (the five statuses waiting on a booking step, the tally's "Need
+    action") and **Deadlines** (every show the line warns about), each with its count, and moves **All reps** and the booking
+    status drop-down up from Search & filters (back again when it is switched off). My level is hidden and does not filter.
+    Needs action and Deadlines filter only in Coordinator mode; the end of the board says how many shows they hide, with
+    Show every show. Not on Kiosk or Never. tests/phone-check.mjs checks it at every size.
 - `scripts/event-check.mjs` — the Wednesday Event Check against the board, unattended: matches every
   staffed non-Mesa event to a VectorConnect My Events pull (`scripts/lib/match.mjs`: VC number first, then
   name + shared distinctive word + date gate, aliases/rejects in `config/event-check.json`, Queen Creek by
