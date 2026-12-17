@@ -317,7 +317,12 @@ routines in `.claude/skills/` keep it true.
   `rolledForLater()` in lib/dates.mjs, shared with fill-dates; `--through YYYY-MM-DD`, 2026-12-08, for the first pass
   and final check: only shows whose first selling day is on or before it, rolled-for-later off for that call; each
   target carries `series` = `<year>|<seriesKey(name)>` from `scripts/lib/series.mjs`, the rule board.mjs's Never list
-  uses, the show's id when the name is only month and year words, plus `tier` and `start`, the first selling day);
+  uses, the show's id when the name is only month and year words, plus `tier` and `start`, the first selling day, and
+  `applyBySource` / `applyOpensSource` beside `applyBy` / `applyOpens`, 2026-12-16, Alan: "fix the deadline gap": where
+  each application date came from, `sourceForExport` in lib/app-dates.mjs: null for a blank date, else `{ kind:
+  'research' | 'manual' | 'rolled' }`, the page's `url` for a research date, `untagged: true` for a date saved before tags
+  existed; additive only, so rsd-shift-picking's Show Research email lists every real deadline among the run's shows, the
+  sure ones too, and leaves last year's estimate out);
   `apply` takes the findings and writes the board. Alan's date rule: the date
   the show's own page states for this edition wins (quote and URL kept). Since 2026-11-13 a date MOVE needs that page
   (`confidence: "official"`: the event's, the promoter's or the host city's): dates found only on a third-party listing
@@ -539,6 +544,11 @@ editors only). Editors read and ask, at most 3 open each; only the service key m
   "Next year's likely about <Mon D, YYYY> (estimate)" line (`nextYearLikely` in the lib and the block, `appNext`), in the
   read view and under the Plan-mode date field. Same day a year on (Feb 29 -> Feb 28), more years while still behind today.
   Display only: never saved, never a field's value, never sent or put in a Booking Request (the tests hold it).
+  **Where each date came from, in the research runs' list** (2026-12-16, Alan: "fix the deadline gap"): `board-research.mjs
+  targets` gives each show `applyBySource` and `applyOpensSource` (`sourceForExport`: the kind, the page for research,
+  `untagged: true` for an untagged date; never the quote, who typed it, or a `found` flag). rsd-shift-picking's Show Research
+  report reads them from the run's full list, so the final check's email names a deadline the first pass already put on the
+  board (Pinal County Fair, Jan 10). `docs/application-dates.md`, "In the research runs' list".
 - **A show's shifts and booths are saved so two screens never undo each other** (stage 3, 2026-10-27: two coordinators
   type at the January 13 meeting). The page saves one slot with `set_slot` (written only if the slot still holds what the
   page showed; otherwise nothing changes and the coordinator is told who has it) and any other change to `booths` (add or

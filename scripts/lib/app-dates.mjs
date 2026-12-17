@@ -37,6 +37,27 @@ export function sourceOf(e, field) {
 
 export const manualSource = (by, at) => ({ kind: 'manual', by: t(by), at });
 
+/**
+ * Where a show's application date came from, as the research runs' target list carries it (Alan, 2026-12-16: "fix the
+ * deadline gap": rsd-shift-picking's Show Research report lists the real deadlines of every show in the run, the sure
+ * ones too, and leaves last year's estimate out, so it has to know which is which).
+ *   null                               the date is blank, or not a date
+ *   { kind: 'research', url }          a page states it (url only when it is a web address)
+ *   { kind: 'manual' }                 a person typed it
+ *   { kind: 'rolled' }                 last year's date moved a year on: an estimate
+ *   { kind: 'manual', untagged: true } no tag at all: sourceOf reads it as a person's (the board's rule), but it was
+ *                                      saved before tags existed (2026-10-26), when a research session's `board set`
+ *                                      could also have written it, so a reader can tell it apart
+ * Never the quote, who typed it or when, or a research finding flagged on a typed date.
+ */
+export function sourceForExport(e, field) {
+  const s = sourceOf(e, field);
+  if (!s) return null;
+  const raw = e && e[srcKey(field)], url = t(s.url);
+  return { kind: s.kind, ...(s.kind === 'research' && /^https?:\/\//i.test(url) ? { url } : {}),
+    ...(raw && typeof raw === 'object' && KINDS.has(raw.kind) ? {} : { untagged: true }) };
+}
+
 /** The same day n years on (Feb 29 -> Feb 28). */
 export function shiftYears(iso, n) {
   const y = +iso.slice(0, 4) + n, m = iso.slice(5, 7), d = +iso.slice(8, 10);

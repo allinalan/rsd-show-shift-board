@@ -28,7 +28,11 @@
   Each target also carries series ("<year>|<lib/series.mjs seriesKey(name)>": the weeks of one show share it), tier
   (tierOf), start (the first selling day) and datesSource (2026-12-08: the board's datesSource.basis for its current
   dates, 'researched' or 'vc', or null when the board has none; the Show Research email says where the old dates of a
-  moved show came from). --through YYYY-MM-DD (2026-12-08, the first pass and final check): only
+  moved show came from), and applyBySource / applyOpensSource (2026-12-16, Alan: "fix the deadline gap"; lib/app-dates.mjs
+  sourceForExport: null for a blank date, else { kind: 'research' | 'manual' | 'rolled' }, the page's url for a research
+  date, untagged: true for a date saved before tags existed) beside applyBy and applyOpens, so the Show Research report
+  can list the real deadlines of every show in the run, the sure ones too, and leave last year's estimate out.
+  --through YYYY-MM-DD (2026-12-08, the first pass and final check): only
   shows whose first selling day is on or before it, and the rolled-for-later rule is off for that call; every other
   rule above stays.
 
@@ -96,7 +100,7 @@ import { boardApi } from './lib/board-api.mjs';
 import { isMain } from './lib/is-main.mjs';
 import { normName, dayDiff, tierOf, lastDay } from './lib/match.mjs';
 import { sellingRun, within, sameRun, planMove, runDays, isSE, rolledForLater, everyDayGone } from './lib/dates.mjs';
-import { APP_DATES, checkFinding, decideAppDate, wantsAppDates, sourceOf } from './lib/app-dates.mjs';
+import { APP_DATES, checkFinding, decideAppDate, wantsAppDates, sourceOf, sourceForExport } from './lib/app-dates.mjs';
 import { seriesKey } from './lib/series.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -160,6 +164,7 @@ async function targets() {
     const year = +(e.year || e.season || 0) || +start.slice(0, 4);
     const tgt = { id: e.id, name: t(e.name), weekend: e.weekend, series: `${year}|${seriesKey(e.name) || e.id}`, tier, start, run, datesEstimated: !!e.datesEstimated, datesSource: (e.datesSource && e.datesSource.basis) || null, cityState: t(e.cityState), location: t(e.location),
       address: t(e.address), promoter: t(e.promoter), website: t(e.website), applyUrl: t(e.applyUrl), applyBy: t(e.applyBy), applyOpens: t(e.applyOpens), cost: t(e.cost), setting: t(e.setting),
+      applyBySource: sourceForExport(e, 'applyBy'), applyOpensSource: sourceForExport(e, 'applyOpens'),
       appDatesWanted: wantsAppDates(e, TODAY), staffed: !!(r && r.staffed), reps: r ? r.reps || [] : [], vc, mismatch, multiWeek: !!(vc && (claims.get(vc.number) || 0) > 1), lastYear: e.lastYear || null };
     if (mode === 'full') Object.assign(tgt, { contact: t(e.contact), phone: t(e.phone), email: t(e.email) });
     if (mode === 'mismatches' && tgt.multiWeek) continue;          // never moved anyway: the sweep asks Alan about it
