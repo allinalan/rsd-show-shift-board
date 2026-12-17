@@ -16,7 +16,7 @@
     submissionNotes                what Cutco's events team reads in the Booking Request's Comments (at most 350
                                    characters, so the whole comment fits VC's 500). `notes` stays the team's own.
 
-  Pure functions, no I/O. index.html keeps its own copy of the parts the page needs (rollAppDates, the tags): the
+  Pure functions, no I/O. index.html keeps its own copy of the parts the page needs (rollAppDates, nextYearLikely, the tags): the
   tests hold the two together.
 */
 import { addDaysIso } from './match.mjs';
@@ -42,6 +42,21 @@ export function shiftYears(iso, n) {
   const y = +iso.slice(0, 4) + n, m = iso.slice(5, 7), d = +iso.slice(8, 10);
   const last = new Date(Date.UTC(y, +m, 0)).getUTCDate();
   return `${y}-${m}-${String(Math.min(d, last)).padStart(2, '0')}`;
+}
+
+/**
+ * Next year's deadline, a guess (Alan, 2026-12-15: a passed deadline "does give us an indicator on when next year's
+ * deadlines are! In the show shift board make sure that is indicated"). For a date before `today`: the same day a year
+ * on (Feb 29 -> Feb 28, counted from the date itself every time, so it never drifts), more years while that is still
+ * before today. '' when the date is today or later, or either is not YYYY-MM-DD. Display only: the board shows it under
+ * a passed deadline; it is never saved, never a field's value and never sent (not in a Booking Request either).
+ */
+export function nextYearLikely(iso, today) {
+  iso = t(iso); today = t(today);
+  if (!ISO.test(iso) || !ISO.test(today) || iso >= today) return '';
+  let n = 1;
+  while (shiftYears(iso, n) < today && n < 200) n++;
+  return shiftYears(iso, n);
 }
 
 /**

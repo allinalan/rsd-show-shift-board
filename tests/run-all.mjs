@@ -890,7 +890,7 @@ def post(route, text, mention=None, fallback=True, **k):
     const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
     const m = html.match(/\/\* app-dates:start[\s\S]*?\*\/([\s\S]*?)\/\* app-dates:end \*\//);
     ok(!!m, 'index.html: the app-dates block is marked');
-    const P = new Function(m[1] + '\nreturn { APP_DATES, SUBMISSION_MAX, appSrc, rollAppDates, appTag };')();
+    const P = new Function(m[1] + '\nreturn { APP_DATES, SUBMISSION_MAX, appSrc, rollAppDates, appTag, nextYearLikely, appNext };')();
     ok(P.APP_DATES.map(x => x[0]).join() === A.APP_DATES.map(x => x[0]).join() && P.SUBMISSION_MAX === A.SUBMISSION_MAX, 'index.html: the same two dates and the same 350-character limit as the lib');
     const research = { kind: 'research', url: 'https://www.fairtest.org/vendors', quote: 'Applications due January 15', checked: '2026-10-26' };
     const cases = [
@@ -914,6 +914,31 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(/Research found Oct 15 on <a[^>]*>fairtest\.org<\/a>, your date kept/.test(P.appTag(found, 'applyOpens')), 'the page: research disagreeing with a date typed by hand shows under it; the date stays');
     const evil = { applyBy: '2026-01-15', applyBySource: { kind: 'research', url: 'javascript:alert(1)', quote: '<img src=x onerror=alert(1)>', checked: '2026-10-26' } };
     ok(!/javascript:|<img/.test(P.appTag(evil, 'applyBy')) && P.appTag({ applyBy: '' }, 'applyBy') === '' && /Manual/.test(P.appTag({ applyBy: '2026-01-15' }, 'applyBy')), 'the page: a stored link or quote never runs; no date, no tag; an old untagged date counts as a person\'s');
+    // next year's deadline, a guess under a passed one (Alan, 2026-12-15, Start on The Sun's plan): display only
+    const ny = [['2026-01-15', '2026-12-16', '2027-01-15'], ['2025-12-20', '2026-12-16', '2026-12-20'], ['2025-12-10', '2026-12-16', '2027-12-10'],
+      ['2022-03-10', '2026-12-16', '2027-03-10'], ['2024-02-29', '2024-12-01', '2025-02-28'], ['2024-02-29', '2027-03-01', '2028-02-29'],
+      ['2027-01-15', '2026-12-16', ''], ['2026-12-16', '2026-12-16', ''], ['Jan 5', '2026-12-16', ''], ['', '2026-12-16', ''], ['2026-01-15', '', ''], ['2026-01-15', 'today', '']];
+    for (const [d, today, want] of ny) {
+      ok(A.nextYearLikely(d, today) === want, `nextYearLikely(${JSON.stringify(d)}, ${JSON.stringify(today)}) is ${JSON.stringify(want)}: got ${JSON.stringify(A.nextYearLikely(d, today))}`);
+      ok(P.nextYearLikely(d, today) === A.nextYearLikely(d, today), `index.html nextYearLikely agrees with the lib (${JSON.stringify(d)}, ${JSON.stringify(today)})`);
+    }
+    const nxR = P.appNext(cases[0], 'applyBy', '2026-12-16');
+    ok(/^<span class="srctag est next"[^>]*>Next year's likely about Jan 15, 2027 \(estimate\)<\/span>$/.test(nxR), 'the page: under a passed deadline, "Next year\'s likely about Jan 15, 2027 (estimate)" on the dashed estimate edge: ' + nxR);
+    ok(/Next year's likely about Jan 15, 2027 \(estimate\)/.test(P.appNext({ applyBy: '2026-01-15' }, 'applyBy', '2026-12-16')) && /Jan 15, 2027/.test(P.appNext({ ...cases[0], applyBySource: { kind: 'manual', by: 'JP' } }, 'applyBy', '2026-12-16')),
+      'the page: the guess shows under a passed deadline whatever its source (an old untagged date, a Manual one)');
+    ok(P.appNext(cases[0], 'applyBy', '2026-01-15') === '' && P.appNext(cases[0], 'applyBy', '2026-01-14') === '' && P.appNext({ applyBy: '' }, 'applyBy', '2026-12-16') === ''
+      && P.appNext({ applyBy: 'soon' }, 'applyBy', '2026-12-16') === '' && P.appNext(cases[0], 'applyOpens', '2026-12-16') === '', 'the page: no guess on a deadline not yet passed (the day itself included), a blank or a non-date, or an applications-open date');
+    const leap = { year: 2025, applyBy: '2025-02-28', applyBySource: { kind: 'rolled', from: '2024-02-29', fromYear: 2024 } };
+    ok(/Feb 29, 2028/.test(P.appNext(leap, 'applyBy', '2027-03-01')) && /Feb 28, 2028/.test(P.appNext({ applyBy: '2025-02-28' }, 'applyBy', '2027-03-01')) && /Feb 28, 2025/.test(P.appNext({ applyBy: '2024-02-29' }, 'applyBy', '2024-12-01')),
+      'the page: Feb 29 lands on Feb 28, and a rolled deadline counts from the date it really came from, so it never drifts');
+    // display only: the page uses the guess in the deadline's read line and under its date field, nowhere else (never a
+    // value, never saved, never in quick add, the roll or anything sent); nothing in scripts/ but the lib knows it
+    const outside = html.replace(m[0], '');
+    const uses = outside.match(/.*appNext\(.*/g) || [];
+    ok(!/nextYearLikely/.test(outside) && uses.length === 2 && /const appDl=.*appTag\(e,k\)\+appNext\(e,k,iso\(TODAY\)\)/.test(uses.join('\n')) && /const appEd=.*value="\$\{esc\(e\[k\]\|\|''\)\}".*>\$\{appTag\(e,k\)\}\$\{appNext\(e,k,iso\(TODAY\)\)\}<\/dd>/.test(uses.join('\n')),
+      'index.html: the guess is only drawn (the read line, and under the date field with the field\'s value left as the saved date), never saved or sent');
+    const scriptsUsing = fs.readdirSync(path.join(REPO, 'scripts'), { recursive: true }).filter(f => /\.(m?js|py)$/.test(f) && /nextYearLikely/.test(fs.readFileSync(path.join(REPO, 'scripts', f), 'utf8')));
+    ok(scriptsUsing.join() === path.join('lib', 'app-dates.mjs'), 'scripts/: only the lib defines nextYearLikely; no routine saves or sends it: ' + scriptsUsing.join());
     // research's finding, checked by code
     const run = { start: '2027-03-06', end: '2027-03-07' }, app = (x = {}) => ({ url: 'https://fairtest.org/apply', opens: '2026-11-01', opensQuote: 'Applications open November 1', deadline: '2027-01-15', deadlineQuote: 'Apply by January 15', confidence: 'official', sourceUrl: 'https://fairtest.org/apply', ...x });
     ok(A.checkFinding(app(), 'deadline', run).date === '2027-01-15' && A.checkFinding(app(), 'opens', run, '2027-01-15').date === '2026-11-01', 'checkFinding: an official page, a date, the words, this edition');
