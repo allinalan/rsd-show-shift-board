@@ -3239,7 +3239,7 @@ def post(route, text, mention=None, fallback=True, **k):
       ok(both('Varsity', ['Key']) === 'Key:Varsity', 'Varsity + Key: the Key shows, without the Elite ones');
       ok(both('Varsity', ['Traditional']) === 'Traditional:JV,Traditional:Varsity', 'Varsity + Traditional: every Traditional show a Varsity rep can pick');
     }
-    ok(/const F=\{q:'',rep:'',lvlOn:false,/.test(html) && /const lvlNow=\(\)=>F\.lvlOn\?store\.lvl\|\|'':'';/.test(html) && !/store\.lvlOn/.test(html),
+    ok(/const F=\{q:'',rep:'',lvlOn:false,/.test(html) && /const lvlNow=\(\)=>F\.lvlOn&&!plan\(\)\?store\.lvl\|\|'':'';/.test(html) && !/store\.lvlOn/.test(html),
       'My level is off whenever the board opens; only which level it was is kept');
     // the sheet-like view first, once, for phones that had Cards saved; a new year opens on its own tab
     const boot = html.match(/let store=\{[\s\S]*?\n(?=const |let |function )/);
@@ -3279,6 +3279,48 @@ def post(route, text, mention=None, fallback=True, **k):
     const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
     const pairs = [...html.matchAll(/--ok:(#[0-9a-f]{6}); --ok-bg:(#[0-9a-f]{6})/gi)].map(x => { const a = lum(x[1]), b = lum(x[2]); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); });
     ok(pairs.length >= 2 && pairs.every(r => r >= 4.5), 'the word Open is 4.5:1 or better on its box, light and dark: ' + pairs.map(r => r.toFixed(2)).join(', '));
+  });
+
+  await section('index.html: Coordinator mode (Alan, 2026-12-17)', async () => {
+    // Plan mode is called Coordinator mode; the Sync button is gone; a line of coordinator facts under every show, and two
+    // quick filters (Needs action, Deadlines). The deadline rules are a block the test runs by itself.
+    const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
+    const m = html.match(/\/\* coord-facts:start[\s\S]*?\*\/([\s\S]*?)\/\* coord-facts:end \*\//);
+    ok(!!m, 'index.html: the coord-facts block is marked');
+    if (m) {
+      const { needsAction, dueState, dueWarns, dueText } = new Function(m[1] + '\nreturn { needsAction, dueState, dueWarns, dueText };')();
+      ok(['Booking Request Needed', 'Booking Request Submitted', 'OK to Book - Need Contract', 'Pending Promoter Acceptance', 'Pending Coordinator'].every(needsAction),
+        'Needs action: the five statuses waiting on a booking step (the tally\'s "Need action")');
+      ok(!['Booked', 'Prospective', 'Show Full', 'Cancelled', '', undefined].some(needsAction), 'and nothing else');
+      const T = '2026-12-17', d = (by, status = 'Prospective', dead = false) => dueState(by, status, dead, T);
+      ok(d('') === null && d(null) === null && d('soon') === null && d('2027-1-5') === null, 'no deadline, or one that is not a date: nothing');
+      ok(d('2027-03-01').level === 'plain' && d('2027-03-01').days === 74, 'more than 30 days out: plain, with the days left');
+      ok(d('2027-01-16').level === 'amber' && d('2027-01-16').days === 30 && d('2026-12-25').level === 'amber', 'inside 30 days: amber (30 counts)');
+      ok(d('2026-12-24').level === 'red' && d('2026-12-24').days === 7 && d('2026-12-17').level === 'red' && d('2026-12-17').days === 0, 'inside 7 days, and on the day: red');
+      ok(d('2026-12-16').level === 'passed' && d('2026-12-16').days === -1, 'a day after: passed');
+      ok(d('2026-12-16', 'Booked') === null && d('2027-01-02', 'Booked') === null, 'a booked show says nothing about its deadline, passed or not');
+      ok(d('2026-12-16', 'Cancelled') === null && d('2026-12-16', 'Show Full') === null && d('2026-12-16', 'Prospective', true) === null, 'nor does a cancelled, full or dead one');
+      ok(dueState('2027-03-14', 'Prospective', false, '2027-03-01').days === 13, 'days are calendar days across a clock change');
+      ok(!dueWarns(null) && !dueWarns(d('2027-03-01')) && dueWarns(d('2027-01-16')) && dueWarns(d('2026-12-20')) && dueWarns(d('2026-12-01')),
+        'the Deadlines filter keeps amber, red and passed, never plain or none');
+      ok(dueText(d('2027-01-10'), '2027-01-10') === 'Apply by Jan 10 · 24 days', 'it says the date and the days left');
+      ok(dueText(d('2026-12-18'), '2026-12-18') === 'Apply by Dec 18 · tomorrow' && dueText(d('2026-12-17'), '2026-12-17') === 'Apply by Dec 17 · today', 'tomorrow, today');
+      ok(dueText(d('2026-11-30'), '2026-11-30') === 'Deadline passed Nov 30', 'a passed one says so');
+      ok(dueText(null, '2026-11-30') === '', 'nothing to say: empty');
+    }
+    // the name and the Sync button
+    ok(/<span class="sw-l">Coordinator mode<\/span>/.test(html), 'the switch says Coordinator mode');
+    ok(!/>Plan mode<|Turn on Plan mode|in plan mode and choose/.test(html), 'nothing a person reads says Plan mode any more');
+    ok(!/id="btnSync"|id="syncLine"|id="syncPanel"|sheet_syncs/.test(html), 'the Sync from the Sheet button, its line and its panel are gone (the mini still syncs hourly)');
+    ok(/id="sheetTop"/.test(html) && /function lookupInit\(/.test(html) && /lookupInit\(\)/.test(html.replace(/function lookupInit\(/, '')), '"Open the Sheet" stays, and Look it up still starts with the sign-in');
+    // the facts and the filters
+    ok(/const lvlNow=\(\)=>F\.lvlOn&&!plan\(\)\?store\.lvl\|\|'':'';/.test(html) && /body\.plan \.lvlbox\{display:none\}/.test(html), 'My level is hidden and off in Coordinator mode');
+    const mt = html.match(/function matches\(e\)\{[\s\S]*?\n\}/);
+    ok(!!mt && /plan\(\)&&F\.act&&!needsAction\(e\.status\)/.test(mt[0]) && /plan\(\)&&F\.due&&!dueWarns\(dueOf\(e\)\)/.test(mt[0]), 'matches(): Needs action and Deadlines filter only in Coordinator mode');
+    ok(/id="qAct"/.test(html) && /id="qDue"/.test(html) && /class="qb coord-tool"/.test(html), 'the two buttons are in the top bar');
+    ok(/function coordFacts\(e,short\)/.test(html) && /plan\(\)\?coordFacts\(e\)/.test((html.match(/function showHead\(e,ps\)\{[\s\S]*?\n\}/) || [''])[0]), 'Grid: a facts line under each show in Coordinator mode');
+    ok(/plan\(\)\?coordFacts\(e,true\)/.test((html.match(/function card\(e\)\{[\s\S]*?\n\}/) || [''])[0]), 'Cards: the deadline and VC number under its own record line');
+    ok(/data-coord-off/.test(html), 'the end of the board says how many shows the two filters hide, with a way to show them');
   });
 
   await section('index.html: an opened card\'s links are big enough to tap on a phone (2026-12-17)', async () => {

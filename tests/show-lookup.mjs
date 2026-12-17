@@ -266,7 +266,8 @@ export async function showLookupTests({ ok, REPO = path.resolve(HERE, '..') }) {
   ok(/saveShow\(e,f=>Object\.assign\(recomputeDates\(f,w\.moveTo\),w\.dateTags\)\)/.test(html) && /db\.row\('events',id\)/.test(html) && /toastUndo\(what/.test(html),
     'page: a move goes through saveShow (names ride by day), the card is read back, and Undo is offered');
   ok(/Object\.assign\(doc,lookExtras\(doc,lookDone,iso\(TODAY\)\)\);/.test(html) && /toast\('Added '\+name\+' to '\+Y\); lookReset\(\);/.test(html), 'page: Add event saves the lookup\'s tags and then clears it');
-  ok(/function syncInit\(\)\{\n  lookupInit\(\);/.test(html), 'page: Look it up starts with the same sign-in as the Sync button (editors only)');
+  ok(/checkEditor\(\)\.then\(\(\)=>\{ lookupInit\(\); build\(\); \}\)/.test(html) && /function lookupInit\(\)\{\n  if\(!\(dbKind==='supabase'&&isEditor/.test(html),
+    'page: Look it up starts with the sign-in, editors only (it rode on the Sync button\'s start until that button went, 2026-12-17)');
 
   // ---------- the database and the listener ----------
   const sql = fs.readFileSync(path.join(REPO, 'supabase/show-lookups.sql'), 'utf8'), schema = fs.readFileSync(path.join(REPO, 'supabase/schema.sql'), 'utf8');

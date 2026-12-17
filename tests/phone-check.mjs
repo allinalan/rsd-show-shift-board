@@ -209,7 +209,7 @@ try {
       // what a rep sees: the preview shows coordinator tools, so take its mark off and look
       const rep = await page.evaluate(() => { document.body.classList.remove('coord'); const vis = q => { const e = document.querySelector(q); return !!(e && e.getClientRects().length); };
         const r = { plan: vis('.switch'), never: vis('[data-year=never]'), bk: vis('#bk'), names: vis('#board .rollup'), booked: /\bbooked\b/i.test([...document.querySelectorAll('#board .sg-sub')].map(x => x.textContent.replace(/Not booked yet/g, '')).join(' ')) }; document.body.classList.add('coord'); return r; });
-      check(!Object.values(rep).some(Boolean), `${size.name}: a rep sees no Plan mode, Never, booking status, names row or "booked"`, [JSON.stringify(rep)]);
+      check(!Object.values(rep).some(Boolean), `${size.name}: a rep sees no Coordinator mode, Never, booking status, names row or "booked"`, [JSON.stringify(rep)]);
       // an opened show in Grid
       await page.locator('#board .glink').first().click(); await page.waitForTimeout(300);
       const m = await page.evaluate(measure, { phone: size.phone, MIN_TAP_H, MIN_TAP_W, MIN_TEXT_PX });
@@ -291,6 +291,38 @@ try {
       check(pk.open && near(pk.before, pk.afterType) && near(pk.before, pk.afterScroll) && pk.marked,
         `${size.name}: the name picker stays under its slot while typing through a board redraw`, [JSON.stringify(pk)]);
     }
+
+    // Coordinator mode (Alan, 2026-12-17): the facts line under every show, Needs action and Deadlines in the top bar, the rep
+    // and status pickers moved up beside them, My level out of the way; Grid and Cards both fit; and all of it goes away again
+    await page.click(`[role=tab][data-year="${years[0]}"]`);
+    await page.evaluate(() => { const s = document.getElementById('planMode'); if (!s.checked) s.click(); });
+    for (const view of ['grid', 'cards']) {
+      await page.click(`[role=tab][data-view=${view}]`); await page.waitForTimeout(350);
+      const m = await page.evaluate(measure, { phone: size.phone, MIN_TAP_H, MIN_TAP_W, MIN_TEXT_PX });
+      const at = `${size.name} · Coordinator mode ${view === 'grid' ? 'Grid' : 'Cards'}`;
+      check(m.pageW <= m.W + 1 && !m.cut.length, `${at}: no sideways scroll, nothing cut off`, [`page ${m.pageW}px on ${m.W}px`, ...m.cut]);
+      if (size.phone) {
+        check(!m.small.length, `${at}: everything tappable is at least ${MIN_TAP_W}x${MIN_TAP_H}px`, m.small);
+        check(!m.tiny.length, `${at}: no text under ${MIN_TEXT_PX}px`, m.tiny);
+      }
+      if (SHOTS) await page.screenshot({ path: path.join(SHOT_DIR, `${size.w}-coordinator-${view}.png`) });
+    }
+    await page.click('[role=tab][data-view=grid]'); await page.waitForTimeout(250);
+    const cm = await page.evaluate(async () => {
+      const wait = () => new Promise(r => setTimeout(r, 80)), $ = i => document.getElementById(i), vis = e => !!(e && e.getClientRects().length);
+      const shows = () => document.querySelectorAll('#board .sg-show').length;
+      const r = { facts: document.querySelectorAll('#board .cfacts').length, all: shows(), act: vis($('qAct')), due: vis($('qDue')), lvl: vis($('lvlOn')),
+        rep: $('rep').parentNode.id, bk: $('bk').parentNode.id };
+      $('qAct').click(); await wait(); r.actOn = shows(); r.actEnd = !!document.querySelector('[data-coord-off]');
+      document.querySelector('[data-coord-off]')?.click(); await wait(); r.back = shows();
+      $('planMode').click(); await wait();
+      r.offFacts = document.querySelectorAll('#board .cfacts').length; r.offAct = vis($('qAct')); r.offRep = $('rep').parentNode.id; r.offBk = $('bk').parentNode.id;
+      return r;
+    });
+    check(cm.facts > 0 && cm.act && cm.due && !cm.lvl && cm.rep === 'quick' && cm.bk === 'quick',
+      `${size.name}: Coordinator mode has the facts line, Needs action and Deadlines, the rep and status pickers up top, and no My level`, [JSON.stringify(cm)]);
+    check(cm.actOn < cm.all && cm.actEnd && cm.back === cm.all, `${size.name}: Needs action hides the rest, says so, and comes back`, [JSON.stringify(cm)]);
+    check(!cm.offFacts && !cm.offAct && cm.offRep === 'ctlMore' && cm.offBk === 'ctlMore', `${size.name}: switched off, all of it goes back where it was`, [JSON.stringify(cm)]);
 
     check(!errors.length, `${size.name}: no JavaScript errors`, errors);
     check(!strays.length, `${size.name}: the page asked nothing of any other site`, strays);
