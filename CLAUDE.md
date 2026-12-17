@@ -257,17 +257,37 @@ routines in `.claude/skills/` keep it true.
   built in the workroom with the suites' fakes).
 - **Picking through a weekend** (Alan, 2026-12-17: "for the January 13 meeting ... we're going to be picking up until the
   last week of May ... all they're seeing is the events that they're able to pick for that date range"; all his defaults).
-  Filters has a drop-down, "Through any weekend" or "Through May 28–30": every upcoming weekend on the board, every season
+  The top bar has a drop-down, "All weekends" or "Through May 28–30": every upcoming weekend on the board, every season
   tab, under month-and-year headings (a weekend in another tab's year says its year). Shows on later weekends leave the
   board, the tally, the counts in Filters, the weekend jump, Grid and Copy; a show with no date stays. Each phone sets its
   own; it is kept on that phone (`store.thru`, the Friday as an ISO date, so the August meeting's September-February
   window works across two tabs) and turns itself off once that weekend is over (`wkPast`'s rule: past its Monday). While it
-  is on the Filters number counts it, a phone shows a "Through May 28 ✕" tag beside the Filters button (a wide screen shows
-  the drop-down outlined), and the board ends with "N shows after the May 28–30 weekend are hidden" and Show every weekend.
+  is on the drop-down is outlined, and the board ends with "N shows after the May 28–30 weekend are hidden" and Show every weekend.
   Not on Kiosk or Never; no database, SUNNY or routine change. The rules are the `pick-through` block in index.html
   (`thruKeeps`, `thruGone`, `thruOptions`, `thruShort`; tests/run-all.mjs runs it alone); phone-check turns it on and off
   at every size. Design: `docs/superpowers/specs/2026-12-17-picking-through-filter-design.md`. Checked on the live board
   read-only the same day (2027 through May 28: 52 weekends to 22, 1,132 open shifts to 444); not yet on an iPhone.
+- **Open shifts first** (Alan, 2026-12-17: reps at the picking meeting must "clearly see which days and shifts are open behind
+  each booth", nothing to learn coming from the Sheet, laptop first, phone second; five layouts compared, the rest his picks).
+  Design and the options turned down: `docs/superpowers/specs/2026-12-17-open-shifts-first-design.md`.
+  - **Grid opens first** (Cards one tap away; `store.sheetFirst` moved everyone over once, a later pick of Cards stays). Wide:
+    one table a weekend, Show · Booth · Shift · the days (`wideTable`). 860px and under (`OWN`): one table a show, its own days
+    only, a run past six days split in two (`ownTable`). One is drawn, never both. An open shift is a filled green box that says
+    Open; a taken one is the plain name; a day the show doesn't run is blank. An opened show in Grid lists its details without
+    the shifts again (`bodyHtml(e,true)`), except in Plan mode. "Date not confirmed" is on the show's line in Grid as on its card.
+  - **The top bar**: the weekend drop-down, **Open only**, **Key**, **Traditional**, **My level**, Search & filters. All start
+    off but the drop-down. They add up: My level Varsity + Key = the Key shows a Varsity rep can pick. The `levels` block holds the
+    rules (tests/run-all.mjs runs it alone): **Key means Key and Elite** (Alan: "Elite events are considered key shows"; Elite
+    alone is under Search & filters); Elite reps pick anything, Varsity pick Varsity, JV and Mesa and **never Elite**, JV pick JV
+    and Mesa, Freshmen Mesa.
+  - **Everyone sees every show.** My level is only for picking (Alan: "They should be able to see all the events"): off every time the
+    board opens; which level it was is kept (`store.lvl`), that it was on is not. The end of the board says how many shows each
+    filter hides, with a button that turns it off.
+  - **Coordinator tools are drawn for coordinators only**: Plan mode, Never, an empty year's tab, booking status, the Open / Full
+    chips, the season counts and the names row above a weekend ("Alan ×4", Plan mode only). `coord()` = a signed-in editor (or the seed
+    preview); `.coord-only` hides the rest. Not a lock (RLS is). "Coordinator sign in" at the foot of the page is the way in.
+    A rep never reads "Booked" or "MF": only Prospective, "Not booked yet", Cancelled, Show full or Closed, in grey.
+  - A tab saved in a year that is over is let go, and a phone with nothing saved opens on this year (it was always 2026).
 - `scripts/event-check.mjs` — the Wednesday Event Check against the board, unattended: matches every
   staffed non-Mesa event to a VectorConnect My Events pull (`scripts/lib/match.mjs`: VC number first, then
   name + shared distinctive word + date gate, aliases/rejects in `config/event-check.json`, Queen Creek by
@@ -401,8 +421,8 @@ routines in `.claude/skills/` keep it true.
   "needs network" failure against the change): a stand-in server listens through `listenLocal()` in
   `tests/helpers/local-server.cjs`, which falls back to a socket file and hands child processes `childEnv()`; give every
   child env `...childEnv()` and never `listen(0, '127.0.0.1')` directly (2026-12-02, Drop Shift was held by it).
-- `tests/phone-check.mjs` — the page itself in a real browser at 375 and 390px (iPhones) and 1000px, every view (Cards, Grid,
-  each season, Kiosk, Never), the Filters panel and an opened card: no sideways scroll, nothing cut off at the edge, every
+- `tests/phone-check.mjs` — the page itself in a real browser at 375 and 390px (iPhones), 1000px and a 1366 x 768 laptop, every view (Cards, Grid,
+  each season, Kiosk, Never), the filters panel, the top bar's switches, what a rep (not signed in) sees, and an opened card: no sideways scroll, nothing cut off at the edge, every
   button/tab/field at least 24x32px on a phone, no text under 11px, the Kiosk layout right for the width, no JS errors, and the
   name picker staying under its slot through a board redraw (2026-12-06: a redraw swapped the slot's button out, the old
   one measured 0,0, and the next letter typed threw the box into the top-left corner; `pickRelink()` in index.html). Blank

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
   Phone check: does the board still work on a phone? It opens index.html in a real browser at two iPhone sizes
-  (375 x 667, the SE; 390 x 844) and at 1000px, goes through every view (Cards, Grid, each season, Kiosk Schedule,
+  (375 x 667, the SE; 390 x 844), at 1000px and on a 1366 x 768 laptop, goes through every view (Cards, Grid, each season, Kiosk Schedule,
   Never), and fails loudly when something a rep would hit on a phone breaks:
 
     - the page scrolls sideways (something pushed the layout wider than the screen)
@@ -10,6 +10,8 @@
     - text smaller than 11px on a phone
     - the Kiosk Schedule shows the wrong layout (a phone gets one mall at a time, a wide screen the table)
     - the Filters panel doesn't fit the screen, or opening a show card pushes the page sideways
+    - Grid draws the wrong layout (a phone gets a table per show with nothing off to the side, a wide screen one per weekend),
+      an open shift isn't a filled box, or a rep (not signed in) is shown a coordinator's tool
     - any JavaScript error on the page
 
   It never touches the real board. config.js is replaced by a blank one, so the page runs its read-only preview from
@@ -44,6 +46,7 @@ const SIZES = [
   { name: 'iPhone SE', w: 375, h: 667, phone: true },
   { name: 'iPhone 390', w: 390, h: 844, phone: true },
   { name: 'desktop 1000', w: 1000, h: 800, phone: false },
+  { name: 'laptop 1366', w: 1366, h: 768, phone: false },
 ];
 const MIN_TAP_H = 32, MIN_TAP_W = 24, MIN_TEXT_PX = 11;
 
@@ -162,23 +165,61 @@ try {
 
     // Filters panel and an opened show card, on the first season's cards
     await page.click(`[role=tab][data-year="${years[0]}"]`); await page.click('[role=tab][data-view=cards]'); await page.waitForTimeout(250);
-    // Filters: a phone folds them behind the Filters button (#ctlToggle opens #ctlMore); a wide screen shows them inline
-    const fbtn = page.locator('#ctlToggle');
-    if (size.phone) {
-      if (await fbtn.isVisible()) {
-        await fbtn.click(); await page.waitForTimeout(350);
-        const fit = await page.evaluate(() => {
-          const p = document.getElementById('ctlMore'), r = p && p.getBoundingClientRect();
-          return { open: !!(r && r.height > 0), left: r && Math.round(r.left), right: r && Math.round(r.right), pageW: document.scrollingElement.scrollWidth };
-        });
-        check(fit.open && fit.left >= -1 && fit.right <= size.w + 1 && fit.pageW <= size.w + 1, `${size.name}: the Filters panel opens and fits the screen`, [JSON.stringify(fit)]);
-        if (SHOTS) await page.screenshot({ path: path.join(SHOT_DIR, `${size.w}-filters.png`) });
-        await fbtn.click(); await page.waitForTimeout(250);
-      } else check(false, `${size.name}: the Filters button shows on a phone`);
+    // Search & filters opens its panel at every size, and it fits
+    {
+      await page.click('#ctlToggle'); await page.waitForTimeout(300);
+      const fit = await page.evaluate(() => { const p = document.getElementById('ctlMore'), r = p.getBoundingClientRect();
+        return { open: r.height > 0 && !!document.getElementById('q').offsetParent, left: Math.round(r.left), right: Math.round(r.right), pageW: document.scrollingElement.scrollWidth }; });
+      const m = await page.evaluate(measure, { phone: size.phone, MIN_TAP_H, MIN_TAP_W, MIN_TEXT_PX });
+      check(fit.open && fit.left >= -1 && fit.right <= size.w + 1 && fit.pageW <= size.w + 1 && !m.small.length, `${size.name}: the filters panel opens and fits the screen`, [JSON.stringify(fit), ...m.small]);
+      if (SHOTS) await page.screenshot({ path: path.join(SHOT_DIR, `${size.w}-filters.png`) });
+      await page.click('#ctlToggle'); await page.waitForTimeout(200);
+    }
+
+    // Grid, the view a rep opens on (Alan, 2026-12-17): which layout, Open a filled box in sight, the top bar's switches
+    {
+      await page.click('[role=tab][data-view=grid]'); await page.click(`[role=tab][data-year="${years[1] || years[0]}"]`); await page.waitForTimeout(300);
+      const g = await page.evaluate(() => {
+        const o = [...document.querySelectorAll('#board .namecell.is-open')], cs = o[0] && getComputedStyle(o[0]);
+        return { own: document.querySelectorAll('#board .ownshow').length, wide: document.querySelectorAll('#board .gridwrap-w table.sg').length, open: o.length,
+          off: o.filter(x => { const r = x.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth; }).length,
+          box: !!cs && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && parseFloat(cs.borderTopWidth) > 0 && +cs.opacity === 1 && o.every(x => x.textContent.trim() === 'Open'),
+          clipped: o.filter(x => x.scrollWidth > x.clientWidth + 1).length, stuck: document.querySelector('.top').offsetHeight + parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stick')) };
+      });
+      check(size.phone ? g.own > 0 && !g.wide : g.wide > 0 && !g.own, `${size.name} · Grid: ${size.phone ? 'a table per show' : 'a table per weekend'}, not both`, [JSON.stringify(g)]);
+      check(g.open > 0 && g.box && !g.clipped, `${size.name} · Grid: every open shift is a filled box that says Open`, [JSON.stringify(g)]);
+      if (size.phone) check(!g.off, `${size.name} · Grid: no open shift is off the side of the screen`, [JSON.stringify(g)]);
+      check(g.stuck <= size.h * .2, `${size.name} · Grid: the pinned bar leaves the board at least 80% of the screen`, [`${g.stuck}px of ${size.h}`]);
+      const sw = await page.evaluate(async () => {
+        const wait = () => new Promise(r => setTimeout(r, 60)), $ = i => document.getElementById(i), names = () => [...document.querySelectorAll('#board .sg-show')];
+        const lv = () => [...new Set(names().map(n => n.querySelector('.lw:last-of-type').textContent))].sort().join();
+        const all = names().length, r = { all, off: $('lvlOn').getAttribute('aria-pressed'), allLv: lv() };
+        $('openOnly').click(); await wait(); r.openOnly = names().length; r.everyOpen = [...document.querySelectorAll('#board .sg-show')].length > 0 && !!document.querySelector('[data-open-off]');
+        document.querySelector('[data-open-off]')?.click(); await wait(); r.back = names().length;
+        $('lvlOn').click(); await wait(); r.which = !$('lvl').hidden; r.noLevelYet = names().length;
+        $('lvl').value = 'Varsity'; $('lvl').dispatchEvent(new Event('change')); await wait(); r.varsity = lv();
+        document.querySelector('#quick [data-qtier=Key]').click(); await wait(); r.varKey = [...new Set(names().map(n => n.querySelector('.lw').textContent))].join();
+        $('lvlOn').click(); await wait(); r.key = [...new Set(names().map(n => n.querySelector('.lw').textContent))].sort().join();
+        document.querySelector('#quick [data-qtier=Key]').click(); await wait(); r.end = names().length; return r;
+      });
+      check(sw.off === 'false' && sw.openOnly < sw.all && sw.everyOpen && sw.back === sw.all, `${size.name}: Open only hides the full shows, says so, and comes back`, [JSON.stringify(sw)]);
+      check(sw.which && sw.noLevelYet === sw.all && !/Elite/.test(sw.varsity) && /Varsity/.test(sw.varsity) && /JV/.test(sw.varsity) && /Elite/.test(sw.allLv) && sw.end === sw.all,
+        `${size.name}: My level starts off and hides nothing; on as Varsity it hides Elite; off again shows everything`, [JSON.stringify(sw)]);
+      check(sw.varKey === 'Key' && sw.key === 'Elite,Key', `${size.name}: Key shows Key and Elite; Varsity + Key shows Key alone`, [JSON.stringify(sw)]);
+      // what a rep sees: the preview shows coordinator tools, so take its mark off and look
+      const rep = await page.evaluate(() => { document.body.classList.remove('coord'); const vis = q => { const e = document.querySelector(q); return !!(e && e.getClientRects().length); };
+        const r = { plan: vis('.switch'), never: vis('[data-year=never]'), bk: vis('#bk'), names: vis('#board .rollup'), booked: /\bbooked\b/i.test([...document.querySelectorAll('#board .sg-sub')].map(x => x.textContent.replace(/Not booked yet/g, '')).join(' ')) }; document.body.classList.add('coord'); return r; });
+      check(!Object.values(rep).some(Boolean), `${size.name}: a rep sees no Plan mode, Never, booking status, names row or "booked"`, [JSON.stringify(rep)]);
+      // an opened show in Grid
+      await page.locator('#board .glink').first().click(); await page.waitForTimeout(300);
+      const m = await page.evaluate(measure, { phone: size.phone, MIN_TAP_H, MIN_TAP_W, MIN_TEXT_PX });
+      check(m.pageW <= m.W + 1 && !m.cut.length && !m.small.length, `${size.name} · Grid: an opened show fits the screen`, [`page ${m.pageW}px`, ...m.cut, ...m.small]);
+      await page.locator('#board .glink').first().click();
+      await page.click(`[role=tab][data-year="${years[0]}"]`); await page.click('[role=tab][data-view=cards]'); await page.waitForTimeout(250);
     }
     // picking through a weekend (Alan, 2026-12-17): on the second season, pick its first weekend that leaves later ones out;
-    // the tag beside Filters (a phone) and the line at the end of the board say so, everything still fits, and the line's
-    // button turns it off. Set by the drop-down's own change event: on a phone the panel holding it is folded away.
+    // the drop-down is outlined and the line at the end of the board says so, everything still fits, and the line's button
+    // turns it off.
     if (years[1]) {
       await page.click(`[role=tab][data-year="${years[1]}"]`); await page.waitForTimeout(250);
       const picked = await page.evaluate(y => {
@@ -190,20 +231,20 @@ try {
       else {
         await page.waitForTimeout(300);
         const st = await page.evaluate(() => {
-          const tag = document.getElementById('thruTag'), end = document.querySelector('#board .thru-end');
-          return { tag: !!tag && !tag.hidden && tag.getClientRects().length > 0, tagText: tag && tag.textContent.trim(), end: end && end.textContent.trim(),
-            n: document.getElementById('ctlN').textContent, later: [...document.querySelectorAll('#board .band[data-w]')].map(b => b.dataset.w) };
+          const sel = document.getElementById('thru'), end = document.querySelector('#board .thru-end');
+          return { on: sel.classList.contains('on') && sel.getClientRects().length > 0, end: end && end.textContent.trim(),
+            later: [...document.querySelectorAll('#board .band[data-w]')].map(b => b.dataset.w) };
         });
-        check(!!st.end && /are hidden|is hidden/.test(st.end) && st.later.every(w => w <= picked) && st.n === '1' && (!size.phone || (st.tag && /^Through /.test(st.tagText))),
-          `${size.name}: picking through ${picked} hides the later weekends and says so${size.phone ? ' (tag beside Filters, line at the end)' : ' (line at the end)'}`, [JSON.stringify(st)]);
+        check(!!st.end && /are hidden|is hidden/.test(st.end) && st.later.every(w => w <= picked) && st.on,
+          `${size.name}: picking through ${picked} hides the later weekends and says so (the drop-down, the line at the end)`, [JSON.stringify(st)]);
         const m = await page.evaluate(measure, { phone: size.phone, MIN_TAP_H, MIN_TAP_W, MIN_TEXT_PX });
         check(m.pageW <= m.W + 1 && !m.cut.length, `${size.name} · through a weekend: no sideways scroll, nothing cut off`, [`page ${m.pageW}px`, ...m.cut]);
         if (size.phone) check(!m.small.length && !m.tiny.length, `${size.name} · through a weekend: big enough to tap and read`, [...m.small, ...m.tiny]);
         if (SHOTS) { await page.evaluate(() => scrollTo(0, 0)); await page.screenshot({ path: path.join(SHOT_DIR, `${size.w}-through.png`) });
           await page.locator('#board .thru-end').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(SHOT_DIR, `${size.w}-through-end.png`) }); }
         await page.click('#board [data-thru-off]'); await page.waitForTimeout(250);
-        const off = await page.evaluate(() => ({ tag: document.getElementById('thruTag').hidden, sel: document.getElementById('thru').value, end: !!document.querySelector('#board .thru-end') }));
-        check(off.tag && off.sel === '' && !off.end, `${size.name}: "Show every weekend" turns it off`, [JSON.stringify(off)]);
+        const off = await page.evaluate(() => ({ on: document.getElementById('thru').classList.contains('on'), sel: document.getElementById('thru').value, end: !!document.querySelector('#board .thru-end') }));
+        check(!off.on && off.sel === '' && !off.end, `${size.name}: "Show every weekend" turns it off`, [JSON.stringify(off)]);
       }
       await page.click(`[role=tab][data-year="${years[0]}"]`); await page.waitForTimeout(250);
     }

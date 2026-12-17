@@ -686,8 +686,7 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(accOf({ name: 'Mesa Market Place Swapmeet', source: 'board', access: 'JV' }) === 'JV', 'accOf: an access someone picked still wins');
     ok(accOf({ name: 'Mesa Fall Fest', source: 'board', tier: 'Traditional' }) === 'JV' && accOf({ name: 'Crossroads of the West - Mesa', source: 'board', tier: 'Traditional' }) === 'JV',
       'accOf: other shows in Mesa keep their tier\'s level');
-    ok(/const LVL_SHOWS=\{JV:\['JV','Freshmen'\]\};/.test(html) && /if\(F\.lvl&&!\(LVL_SHOWS\[F\.lvl\]\|\|\[F\.lvl\]\)\.includes\(accOf\(e\)\)\)return false;/.test(html),
-      'index.html: the JV filter shows the Freshmen (Mesa) shows too (Alan, 2026-11-12)');
+    ok(/lvlKeeps\(lvlNow\(\),accOf\(e\)\)/.test(html) && /tierKeeps\(F\.tier,tierOf\(e\)\)/.test(html), 'matches() filters by the level and tier rules');
   });
 
   await section('index.html: a card\'s date label is Confirmed, Vector date only or Date not confirmed (Alan, 2026-12-08)', async () => {
@@ -695,8 +694,8 @@ def post(route, text, mention=None, fallback=True, **k):
     const dl = html.match(/\nfunction dateLabel\(e\)\{[\s\S]*?\n\}/), cd = html.match(/\nfunction card\(e\)\{[\s\S]*?\n\}/), es = html.match(/\nconst esc=[^\n]*/);
     ok(!!dl && !!cd && !!es, 'index.html: dateLabel, card and esc found');
     // card()'s other helpers, stubbed: a plain closed Traditional show with nothing else on its meta line
-    const stub = { tierOf: () => 'Traditional', accOf: () => 'JV', isDefaultAcc: () => true, pickState: () => ({ key: 'closed' }), open: new Set(),
-      SKEY: {}, KLABEL: { closed: 'Closed' }, BKSHORT: {}, dshort: d => d, fdate: d => d, plan: () => false, seriesOf: e => [e], mixed: () => false,
+    const stub = { tierOf: () => 'Traditional', levelWord: () => 'JV', bookWord: () => '', pickState: () => ({ key: 'closed' }), open: new Set(),
+      KLABEL: { closed: 'Closed' }, dshort: d => d, fdate: d => d, plan: () => false, seriesOf: e => [e], mixed: () => false,
       span: () => 'Jan 9–11', resultsLine: () => '', bodyHtml: () => '' };
     const P = new Function(...Object.keys(stub), es[0] + dl[0] + cd[0] + '\nreturn { dateLabel, card };')(...Object.values(stub));
     const show = x => ({ id: 'x', name: 'Show', status: 'Booked', booths: [], ...x });
@@ -2940,7 +2939,7 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(p2.patch.booths && p2.patch.booths[0].shifts[0].slots[0].rep === 'Eli' && !p2.patch.booths[0].shifts[0].slots[0].notWorked, 'sync: the Sheet puts someone else in that slot, and the mark goes with the old person');
     // MF: a tick in Plan mode, a pill when set
     ok(/<label class="tagfield mf" title="Column A on the Sheet"><span>MF<\/span><input type="checkbox" data-mf/.test(html) && /patchEvent\(id,\{flag:mf\.checked\?'MF':''\}\); if\(ok\) toast\(mf\.checked\?'Marked MF':'MF taken off'\); else mf\.checked=!mf\.checked;/.test(html)
-      && /if\(e\.flag==='MF'\) h\+=`<span class="acc mini pillish acc-none"/.test(html), 'MF: a tick beside Tier, Access and Booking in Plan mode, saved as flag "MF" or nothing, and a pill on the card');
+      && /e\.flag==='MF'\?`<span class="acc mini pillish acc-none"/.test(html), 'MF: a tick beside Tier, Access and Booking in Plan mode, saved as flag "MF" or nothing, and a pill on the card');
     // column C: the decision and the command
     const N = await import(path.join(REPO, 'scripts/lib/sheet-notes.mjs'));
     ok(['Booked', ' booked ', 'Prospective', 'Pending', 'Pending Promoter Acceptance', 'In Progress', 'Ok to Book - need contract', 'Show full', 'CANCELLED', 'submitted', 'Booking Request Needed'].every(N.isStatusWord)
@@ -3215,9 +3214,71 @@ def post(route, text, mention=None, fallback=True, **k):
     const rf = html.match(/function refreshFilters\(\)\{[\s\S]*?\n\}/);
     ok(!!rf && /thruKeeps\(/.test(rf[0]) && /thruOptions\(/.test(rf[0]), 'the counts in Filters count only the weekends picked through, and the drop-down is rebuilt with them');
     const bd = html.match(/function build\(\)\{[\s\S]*?\n\}/);
-    ok(!!bd && /thruGone\(store\.thru,TODAY\)/.test(bd[0]) && /store\.thru\?1:0/.test(bd[0]), 'build(): a passed weekend turns the filter off, and the Filters number counts it while it is on');
-    ok(/id="ctlMore">[\s\S]*?<select class="pick" id="thru" aria-label="Show shows through a weekend">[\s\S]*?<\/div>/.test(html), 'the drop-down is in the Filters panel');
-    ok(/id="thruTag"/.test(html) && /id="thruOff"|data-thru-off/.test(html), 'while it is on, a tag beside the Filters button and a line at the end of the board say so, each with a way to turn it off');
+    ok(!!bd && /thruGone\(store\.thru,TODAY\)/.test(bd[0]) && /endLine\(thruN/.test(bd[0]), 'build(): a passed weekend turns the filter off, and the end of the board says what is hidden while it is on');
+    ok(/id="quick">\s*<select class="pick" id="thru" aria-label="Show shows through a weekend">/.test(html), 'the drop-down is in the top bar, beside the weekend arrows');
+    ok(/data-thru-off/.test(html), 'a line at the end of the board says how many shows it hides, with a way to turn it off');
+  });
+
+  await section('index.html: open shifts first (Alan, 2026-12-17)', async () => {
+    const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
+    // who can pick what, and Key meaning Key and Elite: the page's own block, run by itself
+    const m = html.match(/\/\* levels:start[\s\S]*?\*\/([\s\S]*?)\/\* levels:end \*\//);
+    ok(!!m, 'index.html: the levels block is marked');
+    if (m) {
+      const { lvlKeeps, tierKeeps } = new Function(m[1] + '\nreturn { lvlKeeps, tierKeeps };')();
+      const sees = l => ['Elite', 'Varsity', 'JV', 'Freshmen'].filter(a => lvlKeeps(l, a)).join();
+      ok(sees('') === 'Elite,Varsity,JV,Freshmen' && lvlKeeps('', 'Unassigned') && lvlKeeps('', 'Trade/Industry'), 'My level off: every show, Elite included');
+      ok(sees('Elite') === 'Elite,Varsity,JV,Freshmen', 'an Elite rep can pick anything');
+      ok(sees('Varsity') === 'Varsity,JV,Freshmen', 'a Varsity rep: Varsity, JV and Mesa, never Elite');
+      ok(sees('JV') === 'JV,Freshmen' && sees('Freshmen') === 'Freshmen', 'a JV rep: JV and Mesa; a freshman: Mesa');
+      ok(lvlKeeps('Trade/Industry', 'Trade/Industry') && !lvlKeeps('Trade/Industry', 'JV'), 'a level outside the ladder shows its own shows');
+      const t = (...p) => ['Elite', 'Key', 'Traditional'].filter(x => tierKeeps(new Set(p), x)).join();
+      ok(t() === 'Elite,Key,Traditional' && t('Key') === 'Elite,Key', 'Key shows the Key and the Elite shows; no tier picked shows them all');
+      ok(t('Traditional') === 'Traditional' && t('Elite') === 'Elite' && t('Key', 'Traditional') === 'Elite,Key,Traditional', 'Traditional alone, Elite alone, and two at once');
+      const both = (l, p) => [['Elite', 'Elite'], ['Key', 'Varsity'], ['Traditional', 'JV'], ['Traditional', 'Varsity']].filter(([tier, acc]) => lvlKeeps(l, acc) && tierKeeps(new Set(p), tier)).map(x => x.join(':')).join();
+      ok(both('Varsity', ['Key']) === 'Key:Varsity', 'Varsity + Key: the Key shows, without the Elite ones');
+      ok(both('Varsity', ['Traditional']) === 'Traditional:JV,Traditional:Varsity', 'Varsity + Traditional: every Traditional show a Varsity rep can pick');
+    }
+    ok(/const F=\{q:'',rep:'',lvlOn:false,/.test(html) && /const lvlNow=\(\)=>F\.lvlOn\?store\.lvl\|\|'':'';/.test(html) && !/store\.lvlOn/.test(html),
+      'My level is off whenever the board opens; only which level it was is kept');
+    // the sheet-like view first, once, for phones that had Cards saved; a new year opens on its own tab
+    const boot = html.match(/let store=\{[\s\S]*?\n(?=const |let |function )/);
+    ok(!!boot, 'index.html: the saved settings are read in one place');
+    const start = (saved, y) => { const d = class extends Date { getFullYear() { return y; } };
+      return new Function('localStorage', 'LS', 'Date', boot[0] + '\nreturn store;')({ getItem: () => saved && JSON.stringify(saved) }, 'x', d); };
+    if (boot) {
+      ok(start(null, 2026).view === 'grid' && start({ view: 'cards', year: 2027 }, 2026).view === 'grid', 'everyone opens on Grid the first time');
+      ok(start({ view: 'cards', sheetFirst: 1 }, 2026).view === 'cards', 'Cards picked after that stays');
+      ok(start({ year: 2026 }, 2027).year === undefined && start({ year: 2027 }, 2027).year === 2027 && start({ year: 2027 }, 2026).year === 2027 && start({ year: 'kiosk' }, 2027).year === 'kiosk',
+        'a tab saved in a year that is over is let go; this year\'s, next year\'s and Kiosks are kept');
+      ok(/const year=\(\)=>\+store\.year\|\|TODAY\.getFullYear\(\);/.test(html), 'with no tab saved the board opens on this year');
+    }
+    // coordinator tools are not a rep's to see
+    ok(/const coord=\(\)=>!wired\|\|isEditor;/.test(html) && /body:not\(\.coord\) \.coord-only\{display:none !important\}/.test(html), 'coordinator tools show to a signed-in editor (and in the seed preview) only');
+    ok(/<label class="switch coord-only"/.test(html) && /class="tab-never coord-only"/.test(html) && /<select class="pick coord-only" id="bk"/.test(html) && /store\.year==='never'&&coord\(\)/.test(html),
+      'Plan mode, Never and booking status are coordinator tools');
+    ok(/body:not\(\.coord\) #planBar>\.btn\{display:none !important\}/.test(html), 'the sign-in box carries no coordinator buttons before anyone has signed in');
+    ok(/id="coordIn">Coordinator sign in<\/button>/.test(html) && /getElementById\('coordIn'\)\.addEventListener\('click'/.test(html), '"Coordinator sign in" at the foot of the page turns them on');
+    // what a rep is told about the booking
+    const bw = html.match(/const bookWord=\(e,ps\)=>\{[\s\S]*?\n[^\n]*return t\?[^\n]*\};/);
+    ok(!!bw, 'index.html: bookWord found');
+    if (bw) {
+      const word = (P, e, key = 'open') => new Function('plan', 'SKEY', 'BKSHORT', 'esc', bw[0] + '\nreturn bookWord;')(() => P, {}, { Booked: 'booked' }, x => String(x))(e, { key }).replace(/<[^>]*>/g, '');
+      ok(word(false, { status: 'Booked', flag: 'MF' }) === '', 'a rep sees no "Booked" and no "MF"');
+      ok(word(false, { status: 'Prospective' }) === 'Prospective' && word(false, { status: 'Booking Request Needed' }) === 'Not booked yet', 'a rep is told when a show is not booked yet');
+      ok(word(false, { status: 'Cancelled' }, 'closed') === 'Cancelled' && word(false, { status: 'Show Full' }, 'closed') === 'Show full' && word(false, { status: 'Booked', dead: true }, 'closed') === 'Closed', 'and when it is not happening');
+      ok(word(true, { status: 'Booked', flag: 'MF' }) === 'bookedMF', 'Plan mode has the status and MF');
+    }
+    ok(/dl&&dl\.cls==='est'\?/.test((html.match(/function showHead\(e,ps\)\{[\s\S]*?\n\}/) || [''])[0]), 'Grid says "Date not confirmed" on a show whose days may move, as Cards does');
+    ok(/\(plan\(\)\?rollup\(evs\):''\)/.test(html), 'the names row above a weekend is Plan mode\'s');
+    // the layout: one or the other is drawn, every booth and shift named on its own line, nothing merged across days
+    ok(/OWN\.matches\?evs\.map\(e=>ownTable\(w,e\)\)\.join\(''\):wideTable\(w,evs\)/.test(html) && /OWN\.addEventListener\('change',\(\)=>build\(\)\)/.test(html), 'Grid: one table a weekend when wide, one a show when narrow, redrawn when the width changes');
+    ok(/table\.wgrid\.sg td\.gcell\.na\{background:none\}/.test(html), 'a day a show doesn\'t run is blank');
+    ok(!/opacity:\.7[^}]*\}[^\n]*is-open|is-open\{[^}]*opacity:\.[0-9]/.test(html) && /\.namecell\.is-open[^{]*\{\s*background:var\(--ok-bg\);border:1\.5px solid/.test(html), 'an open shift is a filled box, never faded');
+    // contrast of the word Open on its box, from the page's own colours (4.5:1, the board's rule)
+    const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+    const pairs = [...html.matchAll(/--ok:(#[0-9a-f]{6}); --ok-bg:(#[0-9a-f]{6})/gi)].map(x => { const a = lum(x[1]), b = lum(x[2]); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); });
+    ok(pairs.length >= 2 && pairs.every(r => r >= 4.5), 'the word Open is 4.5:1 or better on its box, light and dark: ' + pairs.map(r => r.toFixed(2)).join(', '));
   });
 
   await section('index.html: an opened card\'s links are big enough to tap on a phone (2026-12-17)', async () => {

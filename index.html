@@ -249,32 +249,6 @@ table.wgrid thead th.se-col{background:color-mix(in srgb,var(--info) 9%,var(--su
 table.wgrid th.gname{position:sticky;left:0;z-index:3;background:var(--surface);min-width:136px;max-width:190px;padding:8px 10px;
   border-right:1px solid var(--line);border-bottom:1px solid var(--line-soft);font-weight:500;text-transform:none;letter-spacing:0;font-size:var(--t-foot);color:var(--ink)}
 .glink{max-width:100%;white-space:normal}
-/* event header: its own full-width row, with the name pinned while the days scroll under it */
-table.wgrid tr.gevent td.gev{padding:0;border-bottom:1px solid var(--line-soft);background:var(--surface);
-  border-top:1px solid var(--line)}
-table.wgrid tr:first-child td.gev{border-top:0}
-.gevin{position:sticky;left:0;width:max-content;max-width:min(calc(96vw / var(--bz,1)),780px);padding:9px 12px 8px 13px;
-  display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
-table.wgrid tr.gevent td.gev::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--tier,transparent)}
-table.wgrid tr.gevent{position:relative}
-table.wgrid tr.gevent.t-Elite{--tier:var(--elite)} table.wgrid tr.gevent.t-Key{--tier:var(--key)}
-table.wgrid tr.gevent.t-Traditional{--tier:var(--trad)} table.wgrid tr.gevent.t-Untagged{--tier:var(--untag)}
-table.wgrid tr.gevent.t-Elite td.gev{background:color-mix(in srgb,var(--elite) 6%,var(--surface))}
-table.wgrid tr.gevent.t-Key td.gev{background:color-mix(in srgb,var(--key) 6%,var(--surface))}
-table.wgrid tr.grow.t-Elite th.gname{--tier:var(--elite)} table.wgrid tr.grow.t-Key th.gname{--tier:var(--key)}
-table.wgrid tr.grow.t-Traditional th.gname{--tier:var(--trad)} table.wgrid tr.grow.t-Untagged th.gname{--tier:var(--untag)}
-table.wgrid tr.grow th.gname::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--tier,transparent);opacity:.32}
-table.wgrid tr.grow th.gname{position:sticky;left:0}
-.gevin .gsub{margin-top:0}
-table.wgrid tr.gbooth td.gbo{padding:0;border-bottom:1px solid var(--line-soft);background:var(--surface-2)}
-.gboin{position:sticky;left:0;width:max-content;max-width:min(calc(94vw / var(--bz,1)),720px);padding:5px 12px 5px 22px;
-  display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;font-size:var(--t-cap);color:var(--ink-2)}
-.gboin b{font-family:var(--f-disp);font-weight:600;color:var(--ink);font-size:var(--t-cap)}
-.gboin .bdesc{color:var(--ink-3)}
-.bdesc{color:var(--ink-3);font-weight:500}
-.gboin .bstat{font-size:var(--t-cap2);font-weight:700;text-transform:uppercase;letter-spacing:.04em;
-  color:var(--ok);background:var(--ok-bg);border-radius:3px;padding:1px 5px;margin-left:2px}
-table.wgrid tr.gbooth+tr.grow th.gname,table.wgrid tr.gbooth+tr.grow td.gcell{border-top:0}
 table.wgrid thead th.gname{background:var(--surface-2);z-index:13}
 /* tier + access, so a rep can tell at a glance what the show is and who it's reserved for */
 .tierbadge.mini{margin-left:2px}
@@ -438,16 +412,8 @@ tbody th{font-family:var(--f-disp);font-size:var(--t-cap2);font-weight:600;color
 /* An empty slot should whisper and a staffed one should speak. Before this, every empty cell was a
    full bordered control shouting "open" — on a board that is 70-75% unstaffed that is a wall of
    boxes carrying no information the OPEN n badge hasn't already given. */
-table.wgrid .slotbox.open-slot{border-color:transparent;background:none}
-table.wgrid .slotbox.open-slot .slotpick{background-image:none;padding-right:7px;font-size:var(--t-cap);
-  font-weight:600;color:var(--ok);opacity:.7;letter-spacing:.01em}
-table.wgrid .slotbox.open-slot:hover,table.wgrid .slotbox.open-slot:focus-within{border-color:var(--ok);
-  background:color-mix(in srgb,var(--ok) 8%,transparent)}
-table.wgrid .slotbox.open-slot:hover .slotpick,table.wgrid .slotbox.open-slot:focus-within .slotpick{opacity:1}
 table.wgrid .slotbox.xd{border-color:transparent;background:none}
 table.wgrid .slotbox.xd .slotpick{background-image:none;font-size:var(--t-cap2);opacity:.45;padding-right:7px}
-table.wgrid .namecell.is-open{border:0;background:none;color:var(--ok);opacity:.7;font-size:var(--t-cap);
-  font-weight:600;font-family:var(--f-body);letter-spacing:.01em;text-transform:lowercase;justify-content:flex-start;min-height:0;padding:6px 7px}
 table.wgrid .namecell.is-x{background:none;color:var(--ink-3);opacity:.4;font-size:var(--t-cap2);border-color:transparent;text-align:left}
 /* one show, one name: consecutive days with the same person read as a single bar instead of
    five identical boxes you have to read five times */
@@ -657,7 +623,6 @@ h1{font-size:1.18rem;font-weight:700;letter-spacing:-.015em}
 .ctl-toggle{display:none;align-items:center;gap:6px;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;
   background:var(--surface);font-family:var(--f-disp);font-size:var(--t-foot);font-weight:600;color:var(--ink-2);cursor:pointer;flex:none}
 .ctl-toggle b{font-family:var(--f-num);font-size:var(--t-cap2);font-weight:500;color:var(--on-accent);background:var(--navy);border-radius:99px;padding:1px 6px}
-.ctl-more.sels{display:contents}
 .chip{padding:5px 11px;font-weight:600;font-size:var(--t-cap);border-radius:99px;transition:border-color .12s,background .12s,transform .1s}
 .chip:active{transform:scale(.97)}
 .chip .n{font-family:var(--f-body);font-weight:500}
@@ -714,12 +679,6 @@ table.wgrid thead th{font-size:var(--t-cap2);letter-spacing:.04em}
 table.wgrid td.gcell.na{background:color-mix(in srgb,var(--ink-3) 13%,transparent);background-clip:content-box}
 /* phone */
 @media (max-width:640px){
-  .ctl-toggle{display:inline-flex}
-  .ctl-more{display:none!important}
-  body.filters-open .ctl-more.sels{display:flex!important;flex-wrap:wrap;gap:8px;width:100%}
-  body.filters-open .ctl-more.sels .pick{flex:1 1 140px}
-  body.filters-open .chips.ctl-more{display:flex!important}
-  body.filters-open p.legend.ctl-more{display:block!important}
   .tallyrow{gap:10px;padding-top:8px}
   .tally{gap:14px}
   .tally .t-open b{font-size:1.6rem}
@@ -737,7 +696,6 @@ table.wgrid td.gcell.na{background:color-mix(in srgb,var(--ink-3) 13%,transparen
 .legend{max-width:none}
 /* Traditional is the default for 9 in 10 shows, so its rail whispers; Key and Elite speak */
 .ev.t-Traditional::before,.ev.t-Untagged::before{opacity:.28}
-table.wgrid tr.gevent.t-Traditional td.gev::before,table.wgrid tr.gevent.t-Untagged td.gev::before{opacity:.28}
 table.wgrid td.gcell.na{background:color-mix(in srgb,var(--ink-3) 9%,transparent);background-clip:content-box}
 @media (max-width:640px){
   .stamp-db{display:none}
@@ -1022,9 +980,6 @@ h1{font-size:var(--t-title2);line-height:28px;letter-spacing:-.018em}
 .ctl-toggle{border-radius:10px}
 .btn{font-size:var(--t-foot);border-radius:10px;padding:8px 14px}
 @media (pointer:coarse){ .btn,.ctl-toggle,.sheetlink{min-height:44px} .sheetlink{display:inline-flex;align-items:center} }
-/* Grid: a show's name is a 36px tap target on a phone, not a 20px line of text (tests/phone-check.mjs). The padding
-   grows the button into .gevin's own 9-10px padding and the negative margin hands it back, so nothing moves. */
-@media (pointer:coarse){ .gevin .glink{padding:8px 0;margin:-8px 0} }
 .chip{font-family:var(--f-body);font-size:var(--t-foot);font-weight:500;min-height:30px}
 .chip .n{font-size:var(--t-cap)}
 @media (pointer:coarse){ .chip{min-height:36px;position:relative} .chip::after{content:"";position:absolute;inset:-4px -3px} }
@@ -1042,7 +997,7 @@ table.wgrid th.gname.sub{font-family:var(--f-body);font-size:var(--t-cap)}
 .pastsum .ps-n{font-family:var(--f-body);font-size:var(--t-cap)}
 details.more summary{font-size:var(--t-foot)}
 .boothh,.gboin b{font-weight:600}
-.namecell.is-open{font-size:var(--t-foot);font-weight:600;text-transform:capitalize}   /* "Open"; the grid keeps its lowercase whisper */
+.namecell.is-open{font-size:var(--t-foot);font-weight:600;text-transform:capitalize}
 
 /* ---- weekend bands: a real title, pinned under the bar as you scroll its shows (cards view; Grid pins its day row) ---- */
 .band-h{border-bottom:0;padding:0 0 8px;margin-bottom:8px;align-items:baseline}
@@ -1159,19 +1114,129 @@ body:not(.gridv):not(.kioskv) .band:not(.past)>.band-h{position:sticky;top:calc(
 .offbar span{flex:1 1 220px}
 .offbar button{flex:none;font:inherit;font-weight:600;color:inherit;background:none;border:1px solid currentColor;border-radius:99px;padding:4px 14px;min-height:32px;cursor:pointer}
 @media (pointer:coarse){ .offbar button{min-height:44px} }
-/* picking through a weekend (2026-12-17): the tag beside Filters shows on a phone, where the panel is folded away (a wide
-   screen shows the drop-down itself, outlined); the line at the end of the board says how many shows it hides */
-.thrutag{display:none;align-items:center;gap:7px;height:36px;padding:0 12px;border:1px solid var(--navy);border-radius:10px;flex:none;cursor:pointer;
-  background:color-mix(in srgb,var(--navy) 14%,var(--surface));color:var(--ink);font-family:var(--f-body);font-size:var(--t-foot);font-weight:600;font-variant-numeric:tabular-nums}
-.thrutag svg{flex:none;color:var(--ink-2)}
-@media (max-width:640px){ .thrutag:not([hidden]){display:inline-flex} }
-@media (pointer:coarse){ .thrutag{min-height:44px} }
 #thru.on{border-color:var(--navy);color:var(--ink)}
 .thru-end{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 14px;margin:18px 0 8px;padding:16px 16px 4px;
   border-top:1px dashed var(--line);text-align:center;color:var(--ink-2);font-size:var(--t-foot)}
+/* ==== open shifts first (Alan, 2026-12-17): docs/superpowers/specs/2026-12-17-open-shifts-first-design.md ====
+   Open is the one loud thing on the board: a filled green box that says the word (never color alone), in Grid, an opened card
+   and the kiosks alike. --ok on --ok-bg: 5:1 light, 6.8:1 dark. A taken shift is the plain name; a day a show doesn't run is blank. */
+body:not(.coord) .coord-only{display:none !important} body:not(.coord) #planBar>.btn{display:none !important}   /* the bar is also the sign-in box's: no tools in it until someone has signed in */
+body.neverv .quick,body.neverv .ctlpanel,body.neverv .openkey{display:none !important}
+.namecell.is-open,table.wgrid .namecell.is-open,.slotbox.open-slot:not(.se),table.wgrid .slotbox.open-slot:not(.se){
+  background:var(--ok-bg);border:1.5px solid color-mix(in srgb,var(--ok) 72%,var(--surface));color:var(--ok);opacity:1}
+.namecell.is-open,table.wgrid .namecell.is-open{font-family:var(--f-body);font-size:var(--t-foot);font-weight:700;letter-spacing:0;text-transform:none;text-align:center}
+table.wgrid .slotbox.open-slot .slotpick{color:var(--ok);font-size:var(--t-foot);font-weight:700}
+table.sg .slotbox.open-slot .slotpick{background-image:none;padding-left:4px;padding-right:4px;text-align:center}
+
+/* the header: the title, the one number and the meeting; then one pinned row: season, weekend, the picking buttons */
+.top-in{display:flex;flex-wrap:wrap;align-items:flex-start;gap:0 10px}
+.offbar{flex:1 0 100%}
+.brandrow{flex:none;align-self:center}
+.season{display:none}
+.tallyrow{order:1;flex:1 1 calc(100% - 340px);min-width:0;align-self:center;padding:0 0 0 6px;gap:2px 18px}
+.tally .t-open b{font-size:var(--t-title2);line-height:28px}
+.tally .t-open span{color:var(--ok);font-size:var(--t-sub);font-weight:600}
+.openkey{display:inline-flex;align-items:center;gap:7px;font-size:var(--t-foot);color:var(--ink-2)}
+.openkey i,.openkey+.x{font-style:normal;font-size:var(--t-cap);font-weight:700;color:var(--ok);background:var(--ok-bg);border:1.5px solid color-mix(in srgb,var(--ok) 72%,var(--surface));border-radius:6px;padding:1px 8px}
+.stamp{font-size:var(--t-foot);color:var(--ink-2)}
+.segrow{order:2;flex:none;padding-top:8px}
+.modes{order:4;flex:none;margin-left:auto;padding-top:8px}
+.quick{order:3;flex:0 1 auto;min-width:0;display:flex;flex-wrap:wrap;gap:8px;padding-top:8px}
+.quick .pick,.ctlpanel .pick,.ctlpanel .field{height:34px;border-radius:10px;font-size:var(--t-foot)}
+.quick .pick,.ctlpanel .pick,.ctlpanel .field{border:1px solid var(--line);background-color:var(--surface)}
+.quick .pick,.ctlpanel .pick{max-width:100%;font-weight:600;color:var(--ink)}
+.quick .pick[hidden]{display:none}
+#thru{width:176px} #lvl{width:104px}
+@media (pointer:coarse){ #thru{width:208px} #lvl{width:124px} }   /* 16px text there */
+.qb,.quick .ctl-toggle{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);
+  color:var(--ink);font-family:var(--f-body);font-size:var(--t-foot);font-weight:600;white-space:nowrap;cursor:pointer;
+  transition:background-color var(--d-fast) ease,border-color var(--d-fast) ease,color var(--d-fast) ease,transform var(--d-base) var(--ease-pop)}
+.quick .ctl-toggle{height:auto}
+.qb:hover{border-color:var(--steel)}
+.qb:active{transform:scale(.96);transition-duration:0ms}
+.qb.q-Key{color:var(--key)}
+.qb[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.qb[aria-pressed="true"]::before{content:"\2713";font-weight:700}
+#openOnly[aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:var(--on-ok)}
+.lvlbox{display:inline-flex;gap:4px}
+body.filters-open .ctl-toggle{border-color:var(--navy)}
+.ctlpanel{order:5;display:none;flex:1 0 100%;flex-wrap:wrap;align-items:center;gap:8px;padding-top:8px}
+body.filters-open .ctlpanel{display:flex}
+.ctlpanel .field{flex:0 1 280px}
+@media (pointer:coarse){ .qb,.quick .ctl-toggle,.quick .pick,.ctlpanel .pick,.ctlpanel .field{min-height:44px} }
+@media (max-width:860px){ .openkey{display:none} }
+@media (max-width:640px){
+  /* a phone keeps only the season and the weekend pinned; the buttons scroll away with the title */
+  .segrow{order:9;flex:1 0 100%} .modes{order:0;padding-top:0;align-self:center}
+  .tallyrow{flex:1 0 100%;padding:4px 0 0} .stamp{width:auto;margin-left:0;font-size:var(--t-cap)}
+  .quick,.ctlpanel{flex:1 0 100%} .quick{gap:6px} .qb,.quick .ctl-toggle{padding:0 11px}
+  .ctlpanel .field{flex:1 0 100%} .ctlpanel .pick{flex:1 1 140px}
+}
+body.gridv .wrap{max-width:1320px} .top-in{max-width:1320px}
+.controls{padding:4px 0}
+#coordIn{margin-left:auto}
+@media (pointer:coarse){ #coordIn{min-height:44px;padding:0 6px} }
+
+.bdesc{color:var(--ink-3);font-weight:400}
+.bstat{font-size:var(--t-cap2);font-weight:700;color:var(--ok);background:var(--ok-bg);border-radius:3px;padding:1px 5px;margin-left:4px}
+.pastsum .caret{position:static}   /* on a phone it was placed against the page, over the tabs at the top */
+/* the level and where the booking stands, said in words on every show */
+.lw{font-weight:700;color:var(--ink-2)} .lw-Elite{color:var(--elite)} .lw-Varsity,.lw-Key{color:var(--key)} .lw-Freshmen{color:var(--warn)}
+.bw{font-size:var(--t-foot);color:var(--ink-3);font-weight:400}
+.band-h{justify-content:flex-start;gap:12px} .band-h .cov{margin-left:0}
+.band-h .cov-open{font-size:var(--t-sub);font-weight:700;color:var(--ok)}
+
+/* Grid, wide: show, booth, shift, then the days */
+table.sg{table-layout:fixed;width:100%;min-width:calc(490px + var(--n,3) * 92px);font-size:var(--t-foot)}
+.gridwrap-w:has(>table.sg){margin:0 0 14px;padding:0}
+table.sg .c-show{width:280px} table.sg .c-booth{width:150px} table.sg .c-shift{width:60px}
+@media (max-width:1180px){ table.sg{min-width:calc(390px + var(--n,3) * 80px)} table.sg .c-show{width:220px} table.sg .c-booth{width:116px} table.sg .c-shift{width:54px} }   /* a small laptop: a seven-day week with no scrolling sideways */
+table.wgrid.sg thead th{padding:8px 10px;font-size:var(--t-foot);color:var(--ink);border-left:0}
+@media (max-width:1180px){ table.wgrid.sg:not(.own) thead th{padding-left:8px;padding-right:2px} }
+table.sg thead th.sg-d span{font-weight:400;color:var(--ink-2)}
+table.sg tbody th{font-weight:400;text-transform:none;letter-spacing:0;white-space:normal}
+table.sg .sg-show{position:sticky;left:0;z-index:2;padding:8px 10px 8px 14px;background:color-mix(in srgb,var(--surface-2) 70%,var(--surface));font-size:var(--t-cap);line-height:16px}
+.sg-show::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:transparent}
+.t-Elite>.sg-show::before{background:var(--elite)} .t-Key>.sg-show::before{background:var(--key)}
+.t-Elite .sg-show .gn{color:var(--elite)} .t-Key .sg-show .gn{color:var(--key)}
+.sg-show .glink{display:block;color:var(--ink)}
+.sg-sub{display:block;margin-top:2px;color:var(--ink-3);font-size:var(--t-cap);line-height:16px}
+.sg-est{color:var(--warn);font-weight:600;white-space:nowrap} .sg-sub i{font-style:normal} .sg-sub .bw{font-size:inherit}
+table.sg tbody .sg-booth{padding:9px 8px;font-size:var(--t-cap);line-height:16px;overflow-wrap:anywhere}
+table.sg .sg-booth b{font-size:var(--t-foot);font-weight:600;color:var(--ink);display:block}
+table.sg tbody .sg-shift{padding:0 4px !important;font-size:var(--t-cap);color:var(--ink-2);vertical-align:middle;white-space:nowrap}
+table.wgrid.sg td.gcell{padding:2px;min-width:0;border-bottom:0;vertical-align:middle}
+table.wgrid.sg td.gcell.na{background:none}
+table.sg tr.grow>*{border-top:1px solid var(--line-soft)}
+table.sg tr.sg-b1>.sg-booth,table.sg tr.sg-b1>.sg-shift,table.sg tr.sg-b1>td{border-top-color:var(--line)}
+table.sg tr.sg-first>*{border-top:2px solid var(--line)!important}
+table.sg tbody tr:first-child>*{border-top:0!important}
+table.wgrid.sg .namecell{border:1.5px solid transparent;background:none;min-height:30px;padding:5px 9px;font-size:var(--t-foot);line-height:17px;font-weight:500;overflow-wrap:anywhere}
+table.wgrid.sg .namecell.is-open{border-color:color-mix(in srgb,var(--ok) 72%,var(--surface));background:var(--ok-bg);font-weight:700;padding:5px 2px}
+table.wgrid.sg .namecell.is-x{color:var(--ink-3);opacity:1;font-size:var(--t-foot)}
+table.wgrid.sg .slotbox .slotpick{min-height:30px;font-size:var(--t-foot)}
+table.sg tr.k-closed>*,.ownshow.k-closed{opacity:.62}   /* the one thing that recedes: a show that isn't happening */
+
+/* Grid, narrow: each show its own small table with only its own days */
+.ownshow{position:relative;background:var(--surface);border-radius:12px;margin-bottom:10px;overflow:hidden}
+.ownshow>.sg-show{position:relative;padding:10px 12px 8px 14px}
+.ownshow .glink{padding:8px 0;margin:-8px 0}
+table.sg.own{min-width:0}
+table.wgrid.sg.own thead th{padding:5px 4px 5px 6px;font-size:var(--t-cap);white-space:normal;position:static}
+table.sg.own .sg-shift{width:56px} table.sg.own tbody .sg-shift{padding-left:14px !important}
+table.sg.own:not(.many) .sg-shift{width:66px}
+table.sg.own .own-b th{padding:7px 12px 3px 14px;border-top:1px solid var(--line-soft);font-size:var(--t-cap);line-height:16px}
+table.sg.own .own-b b{font-weight:600;color:var(--ink)}
+table.sg.own tr.grow>*,table.sg.own tbody tr:first-child>*{border-top:0!important}
+table.sg.own tbody tr:last-child>*{padding-bottom:6px}
+@media (pointer:coarse){ table.wgrid.sg .slotbox .slotpick{min-height:40px} }
+table.sg.many thead .sg-d span:not(.setag){display:block}
+table.wgrid.sg.many .namecell{padding-left:3px;padding-right:3px;font-size:var(--t-cap)}
+.sg-none{margin:0;padding:0 14px 12px;color:var(--ink-3);font-size:var(--t-foot)}
 </style>
 
-<!-- Only the last row (.segrow, plus .modes beside it on a wide screen) stays pinned: the header sticks at a negative
+<!-- Only the row that starts at .segrow stays pinned (on a wide screen .quick, .modes and the open filters panel share it;
+     a phone puts .segrow last, by itself): the header sticks at a negative
      top that syncTopH() measures, so the title and the tallies scroll away above it (Alan, 2026-10-15). -->
 <nav class="sitebar" aria-label="Rep pages"><a href="./" aria-current="page">Shifts</a><a href="https://allinalan.github.io/rsd-events/">My Stats</a><a href="https://allinalan.github.io/rsd-events/picking.html">Picking</a></nav>
 <header class="top">
@@ -1182,12 +1247,12 @@ body:not(.gridv):not(.kioskv) .band:not(.past)>.band-h{position:sticky;top:calc(
    <span class="season" id="divchip">Rising Sun Division</span>
   </div>
   <div class="modes">
-   <div class="seg ev-only" id="viewSeg" role="tablist"><button role="tab" data-view="cards" aria-selected="true">Cards</button><button role="tab" data-view="grid" aria-selected="false">Grid</button></div>
-   <label class="switch" title="Coordinator tools: staffing, tier and access, roll forward, settings">
+   <div class="seg ev-only" id="viewSeg" role="tablist"><button role="tab" data-view="grid" aria-selected="true">Grid</button><button role="tab" data-view="cards" aria-selected="false">Cards</button></div>
+   <label class="switch coord-only" title="Coordinator tools: staffing, tier and access, roll forward, settings">
     <input type="checkbox" id="planMode"><span class="knob"></span><span class="sw-l">Plan mode</span>
    </label>
   </div>
-  <div class="tallyrow"><div class="tally" id="tally"></div><div class="stamp" id="stamp"></div></div>
+  <div class="tallyrow"><div class="tally" id="tally"></div><span class="openkey ev-only"><i>Open</i>nobody on it yet</span><div class="stamp" id="stamp"></div></div>
   <div class="segrow"><div class="seg" id="seasonSeg" role="tablist"></div>
    <div class="wkjump ev-only" id="wkJump" hidden>
     <button type="button" id="wkPrev" aria-label="Previous weekend" title="Previous weekend"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button>
@@ -1199,30 +1264,30 @@ body:not(.gridv):not(.kioskv) .band:not(.past)>.band-h{position:sticky;top:calc(
     </label>
     <button type="button" id="wkNext" aria-label="Next weekend" title="Next weekend"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></button>
    </div></div>
+  <div class="quick ev-only" id="quick">
+   <select class="pick" id="thru" aria-label="Show shows through a weekend"><option value="">All weekends</option></select>
+   <button class="qb" type="button" id="openOnly" aria-pressed="false">Open only</button>
+   <button class="qb q-Key" type="button" data-qtier="Key" aria-pressed="false" title="Key and Elite shows">Key</button>
+   <button class="qb" type="button" data-qtier="Traditional" aria-pressed="false">Traditional</button>
+   <span class="lvlbox"><button class="qb" type="button" id="lvlOn" aria-pressed="false" title="Only the shows your level can pick. Off, you see every show.">My level</button>
+    <select class="pick" id="lvl" aria-label="Your level" hidden><option value="">Which?</option></select></span>
+   <button class="ctl-toggle" id="ctlToggle" type="button" aria-expanded="false" aria-controls="ctlMore">Search &amp; filters<b id="ctlN" hidden></b></button>
+  </div>
+  <div class="ctlpanel ev-only" id="ctlMore">
+   <label class="field">
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
+    <input id="q" type="search" placeholder="Event, city, promoter&hellip;" autocomplete="off">
+   </label>
+   <select class="pick" id="rep" aria-label="One rep's shows"><option value="">All reps</option></select>
+   <div class="chips" id="tierChips"></div>
+   <select class="pick coord-only" id="bk" aria-label="Booking status"><option value="">Any booking status</option></select>
+   <div class="chips coord-only" id="stateChips"></div>
+  </div>
  </div>
 </header>
 
 <div class="wrap">
  <div class="controls">
-  <div class="ctl-row ev-only">
-   <label class="field">
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
-    <input id="q" type="search" placeholder="Event, city, promoter&hellip;" autocomplete="off">
-   </label>
-   <button class="ctl-toggle" id="ctlToggle" type="button" aria-expanded="false" aria-controls="ctlMore">
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 4h12M4.5 8h7M7 12h2"/></svg>Filters<b id="ctlN" hidden></b>
-   </button>
-   <button class="thrutag" id="thruTag" type="button" hidden><span id="thruTagL"></span><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
-   <div class="ctl-more sels" id="ctlMore">
-    <select class="pick" id="rep"><option value="">All reps</option></select>
-    <select class="pick" id="lvl"><option value="">All access levels</option></select>
-    <select class="pick" id="bk"><option value="">Any booking status</option></select>
-    <select class="pick" id="thru" aria-label="Show shows through a weekend"><option value="">Through any weekend</option></select>
-   </div>
-  </div>
-  <div class="chips ctl-more ev-only" id="stateChips"></div>
-  <div class="chips ctl-more ev-only" id="tierChips"></div>
-  <p class="legend ctl-more ev-only" id="legend"></p>
   <div class="ctl-row plan-only" id="planBar">
    <a class="sheetlink ev-only" id="sheetTop" href="https://docs.google.com/spreadsheets/d/10p5Ro2WpeJ7mMOyS92OWIT3w3Nl-KGX4vBMkXJoOCTs/edit?gid=1119870878#gid=1119870878" target="_blank" rel="noopener">Open the Sheet &#8599;</a>
    <button class="btn ghost ev-only" id="btnSync" hidden title="Carry the Sheet's latest changes onto the board now, the same sync the Wednesday job runs">Sync from the Sheet</button>
@@ -1356,6 +1421,7 @@ body:not(.gridv):not(.kioskv) .band:not(.past)>.band-h{position:sticky;top:calc(
   <button class="btn plan-only" id="copy">Copy staffing summary</button>
   <button class="btn ghost plan-only ev-only" id="reset" hidden>Reset my scratchpad</button>
   <span id="footNote"></span>
+  <button class="linkbtn" type="button" id="coordIn">Coordinator sign in</button>
  </div>
 </div>
 <div id="pickpop" role="dialog" aria-label="Assign this shift" hidden>
@@ -1388,8 +1454,12 @@ const TODAY=new Date(); TODAY.setHours(0,0,0,0);   // the same Date all day; rol
 const DEFAULT_SETTINGS={name:'Rising Sun Division',short:'RSD',code:'75',roster:D.roster};
 const BASE_YEARS=[2026,2027,2028];
 
-let store={slots:{},tiers:{},access:{},extra:{},plan:false,year:2026,view:'cards'};
+let store={slots:{},tiers:{},access:{},extra:{},plan:false,view:'grid'};
 try{const r=localStorage.getItem(LS); if(r) store=Object.assign(store,JSON.parse(r));}catch(e){}
+/* The sheet-like view opens first for everyone (Alan, 2026-12-17): once, since every phone already had "cards" saved; a
+   later pick of Cards stays. A season tab saved in a year that is over is let go, so January opens on the new year. */
+if(!store.sheetFirst){ store.view='grid'; store.sheetFirst=1; }
+if(+store.year<new Date().getFullYear()) delete store.year;
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(store));}catch(e){}};
 
 let settings=Object.assign({},DEFAULT_SETTINGS);
@@ -1406,8 +1476,10 @@ let ovMap={};                     // sheet event id -> shared field overrides
 let kiosks=[], kioskState='loading';   // `kiosks` docs, all years · loading | ready | missing (no kiosks table in the database yet)
 let kYearSel=null, kRep='', kShowPast=false;   // the kiosk season on screen (not remembered: the tab opens on this season) · rep highlighted · the days already gone unfolded
 const kOpen=new Set();
-const F={q:'',rep:'',lvl:'',bk:'',state:new Set(),tier:new Set()};   // not kept: a reload starts clean. The "through" weekend is (store.thru)
-let thruHtml='';
+const F={q:'',rep:'',lvlOn:false,bk:'',state:new Set(),tier:new Set()};   // not kept: a reload starts clean. The "through" weekend is (store.thru)
+let thruHtml='', lvlHtml='';
+const openOnly=()=>F.state.size===1&&F.state.has('open');
+const TOPTIERS=['Key','Traditional'];   // their buttons are in the top bar; any other tier is in Search & filters
 const open=new Set(), pastClosed=new Set(); let pastAllOpen=false;
 /* A two-tap remove (a show, a booth, a shift row, a mall) is armed here in the page, not in the button: a save redraws
    the board half a second later, and a button that kept its own "tap again" was reset by it, so the second tap only
@@ -1419,10 +1491,13 @@ function arm(key,redraw){ const prev=armed, at=Date.now(); armed={key,at,redraw}
   setTimeout(()=>{ if(armed&&armed.at===at){ armed=null; redraw(); } },ARM_MS+50); }
 const plan=()=>!!store.plan && (dbKind!=='supabase' || isEditor) && !onCopy();   // the phone's saved copy is view only
 const onCopy=()=>!!offline&&offline.kind==='copy';
-const viewNever=()=>store.year==='never';
+/* Coordinator tools (Plan mode, Never, an empty year's tab, booking status) are hidden from reps (Alan, 2026-12-17): an
+   editor who is signed in sees them, and so does the seed preview. Reps get "Coordinator sign in" at the foot of the page. */
+const coord=()=>!wired||isEditor;
+const viewNever=()=>store.year==='never'&&coord();
 const viewKiosk=()=>store.year==='kiosk';
 const gridView=()=>store.view==='grid';
-const year=()=>{ const y=+(store.year||2026); return isNaN(y)?2026:y; };
+const year=()=>+store.year||TODAY.getFullYear();
 const yearOf=e=>+(e.year||e.season||0);
 const years=()=>{const s=new Set(BASE_YEARS); D.events.forEach(e=>s.add(yearOf(e))); boardEvents.forEach(e=>{if(yearOf(e))s.add(yearOf(e));}); return [...s].sort();};
 const ROSTER=()=>settings.roster||D.roster;
@@ -1518,9 +1593,17 @@ const TIER_ACCESS={Elite:'Elite',Key:'Varsity',Traditional:'JV'};
    not its tier's JV, and "Freshmen" shows up in the access-level drop-down. Same pattern as config mesaPattern (the tests
    hold the two together). Tier stays Traditional: the picking system counts Mesa shifts as Traditional. */
 const MESA_RE=/mesa\s*market|swap\s*meet|swapmeet/i;
-/* What each access-level filter shows (Alan, 2026-11-12): a JV rep can work Mesa too, so JV lists the Freshmen shows
-   beside its own, and its count in the drop-down includes them. Every other level shows only its own shows. */
-const LVL_SHOWS={JV:['JV','Freshmen']};
+/* levels:start  tests/run-all.mjs runs this block by itself: it may use nothing else from the page
+   Who can pick what (Alan, 2026-11-12 and 2026-12-17): an Elite rep anything below too; a Varsity rep Varsity, JV and Mesa,
+   never Elite ("only elite members can pick those"); a JV rep JV and Mesa; a freshman Mesa. Everyone SEES every event: "My
+   level" is a switch for picking, off whenever the board opens (the level itself is kept, store.lvl). An Elite show is a Key
+   show, so the Key button shows both. Filters stack: Varsity + Key is the Key shows without the Elite ones. */
+const LVL_SHOWS={Elite:['Elite','Varsity','JV','Freshmen'],Varsity:['Varsity','JV','Freshmen'],JV:['JV','Freshmen'],Freshmen:['Freshmen']};
+const TIER_SHOWS={Key:['Key','Elite']};
+const lvlKeeps=(lvl,acc)=>!lvl||(LVL_SHOWS[lvl]||[lvl]).includes(acc);
+const tierKeeps=(picked,tier)=>{ const t=[...picked]; return !t.length||t.some(x=>(TIER_SHOWS[x]||[x]).includes(tier)); };
+/* levels:end */
+const lvlNow=()=>F.lvlOn?store.lvl||'':'';
 const accOf=e=>{
   let v=e.access;
   if(!v&&e.source!=='board') v=e.level==='Varsity'?'Varsity':e.level==='JV'?'JV':e.level==='Trade/Industry'?'Trade/Industry':'';
@@ -1613,8 +1696,8 @@ function matches(e){
   const ps=pickState(e);
   if(F.state.size&&!F.state.has(ps.key))return false;
   if(F.bk&&e.status!==F.bk)return false;
-  if(F.tier.size&&!F.tier.has(tierOf(e)))return false;
-  if(F.lvl&&!(LVL_SHOWS[F.lvl]||[F.lvl]).includes(accOf(e)))return false;
+  if(!tierKeeps(F.tier,tierOf(e)))return false;
+  if(!lvlKeeps(lvlNow(),accOf(e)))return false;
   if(F.rep){
     let hit=false;
     boothsOf(e).forEach((b,bi)=>b.shifts.forEach((s,si)=>s.slots.forEach((sl,di)=>{
@@ -1770,7 +1853,7 @@ function jumpToWeekend(w){
   if(wkPast(w)&&!pastAllOpen){ pastAllOpen=true; build(); }
   const el=[...document.querySelectorAll('#board .band')].find(b=>b.dataset.w===w); if(!el) return;
   const topH=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--topH'))||0;
-  scrollTo(0,Math.max(0,screenRect(el).top+scrollY-topH));
+  scrollTo(0,Math.max(0,screenRect(el).top+scrollY-topH-(document.body.classList.contains('gridv')?10:0)));   // Grid's weekend title isn't pinned: a little air above it
   wkAt={w,y:scrollY}; markWeekend(topH);
 }
 const stepWeekend=d=>{ const w=wkOrder[wkOrder.indexOf(document.getElementById('wkJumpSel').value)+d]; if(w) jumpToWeekend(w); };
@@ -1820,7 +1903,7 @@ function screenRect(el){
   board.addEventListener('gesturestart',e=>e.preventDefault());   // Safari's own page zoom, where touch-action alone doesn't stop it
 }
 function drawColRules(){
-  document.querySelectorAll('table.wgrid').forEach(t=>{
+  document.querySelectorAll('table.wgrid:not(.own)').forEach(t=>{
     const ths=[...t.querySelectorAll('thead th')];
     if(ths.length<2){ t.style.backgroundImage=''; return; }
     const parts=[]; let prev=0;
@@ -1842,12 +1925,10 @@ function renderTally(list){
     if(p.key==='open')openN+=p.n; else if(p.key==='full')full++;
     if(e.status==='Booked')booked++;
     if(['Booking Request Needed','Booking Request Submitted','OK to Book - Need Contract','Pending Promoter Acceptance','Pending Coordinator'].includes(e.status))act++;});
-  const up=list.filter(e=>!wkPast(e.weekend)).length;
+  /* a rep can use one of these numbers; the rest are the coordinators' (Alan, 2026-12-17) */
   document.getElementById('tally').innerHTML=
-   `<div class="t-open"><b>${openN}</b><span>Open shifts</span></div>`+
-   `<div><b>${full}</b><span>Full</span></div>`+
-   `<div class="t-booked"><b>${booked}</b><span>Booked</span></div>`+
-   (plan()?`<div><b>${act}</b><span>Need action</span></div>`:`<div><b>${up}</b><span>Upcoming</span></div>`);
+   `<div class="t-open"><b>${openN}</b><span>open shift${openN===1?'':'s'}</span></div>`+
+   (plan()?`<div><b>${full}</b><span>Full</span></div><div class="t-booked"><b>${booked}</b><span>Booked</span></div><div><b>${act}</b><span>Need action</span></div>`:'');
 }
 function renderHeader(){
   document.querySelectorAll('#viewSeg [data-view]').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===(gridView()?'grid':'cards')));
@@ -1855,10 +1936,11 @@ function renderHeader(){
   document.getElementById('glyph').textContent=(settings.short||'RSD').toUpperCase();
   document.getElementById('divchip').textContent=settings.name||'';
   const seg=document.getElementById('seasonSeg'), segLeft=seg.scrollLeft;
+  const P=plan();   // the small counts are the coordinators': a rep has the open shifts
   seg.innerHTML=years().map(y=>{const n=eventsIn(y).length;
-    return `<button role="tab" data-year="${y}" aria-selected="${!viewNever()&&!viewKiosk()&&y===year()}">${y}${n?` <small>${n}</small>`:''}</button>`;}).join('')
-    +(()=>{ const n=kList(kYear()).length; return `<button role="tab" data-year="kiosk" class="tab-kiosk" aria-selected="${viewKiosk()}" title="Mall kiosks: one shift per mall per day">Kiosk Schedule${n?` <small>${n}</small>`:''}</button>`; })()
-    +`<button role="tab" data-year="never" class="tab-never" aria-selected="${viewNever()}" title="Events we never work again">Never${neverList.length?` <small>${neverList.length}</small>`:''}</button>`;
+    return `<button role="tab" data-year="${y}"${n||y===year()?'':' class="coord-only"'} aria-selected="${!viewNever()&&!viewKiosk()&&y===year()}">${y}${P&&n?` <small>${n}</small>`:''}</button>`;}).join('')
+    +(()=>{ const n=kList(kYear()).length; return `<button role="tab" data-year="kiosk" class="tab-kiosk" aria-selected="${viewKiosk()}" title="Mall kiosks: one shift per mall per day">Kiosks${P&&n?` <small>${n}</small>`:''}</button>`; })()
+    +`<button role="tab" data-year="never" class="tab-never coord-only" aria-selected="${viewNever()}" title="Events we never work again">Never${neverList.length?` <small>${neverList.length}</small>`:''}</button>`;
   seg.scrollLeft=segLeft;
   { const sel=seg.querySelector('[aria-selected="true"]');   // on a small phone the pill scrolls; the tab you are on stays in view
     if(sel&&seg.scrollWidth>seg.clientWidth&&(sel.offsetLeft<seg.scrollLeft||sel.offsetLeft+sel.offsetWidth>seg.scrollLeft+seg.clientWidth)) seg.scrollLeft=Math.max(0,sel.offsetLeft-(seg.clientWidth-sel.offsetWidth)/2); }
@@ -1866,7 +1948,7 @@ function renderHeader(){
   const st=document.getElementById('stamp');
   const parts=[];
   if(nS) parts.push(`<span>${nS} from the Sheet · snapshot ${esc(D.meta.sheetAsOf)} · VC status as of ${esc(D.meta.vcAsOf)}</span>`);
-  if(nB) parts.push(`<span>${nB} events · ${liveWord()}</span>`);
+  if(nB&&(P||!wired)) parts.push(`<span>${nB} events · ${liveWord()}</span>`);
   { const nm=nextMeeting(); if(nm) parts.push(`<span class="stamp-mtg">Next shift-picking meeting <b>${esc(nm.label)}</b> · ${nm.days===0?'today':nm.days===1?'tomorrow':'in '+nm.days+' days'}</span>`); }
   if(dbState==='none') parts.push(`<span class="stamp-db">shared storage unavailable in this view</span>`);
   if(!nS&&!nB) parts.push(`<span>nothing in ${year()} yet</span>`);
@@ -1874,8 +1956,6 @@ function renderHeader(){
   { const b=document.getElementById('btnRoll'); b.hidden=!(dbState==='ready'&&!viewNever()&&eventsIn(year()).length>0); b.textContent=`Roll ${year()} into ${year()+1}`; }
   document.getElementById('btnQuickAdd').hidden=dbState!=='ready';
   document.getElementById('btnImport').hidden=dbState!=='ready';
-  const lg=document.getElementById('legend');
-  if(lg) lg.textContent='No tag = Traditional. No access pill = that tier\'s usual level (Key → Varsity, Traditional → JV).';
   document.getElementById('sheetTop').hidden=!(nS||(dbKind==='supabase'&&isEditor));
   { const ab=document.getElementById('authBox'); if(ab){
     ab.innerHTML=dbKind!=='supabase'?'':(authUser
@@ -1900,21 +1980,24 @@ function refreshFilters(){
   const rs=document.getElementById('rep'); const keep=rs.value; rs.innerHTML='<option value="">All reps</option>';
   ROSTER().forEach(r=>{const o=document.createElement('option');o.value=o.textContent=r;rs.appendChild(o);}); rs.value=keep;
   { const th=document.getElementById('thru'), tg=thruOptions(years().flatMap(eventsIn).map(e=>wkIso(e.weekend)),year(),TODAY,store.thru||'');
-    const html='<option value="">Through any weekend</option>'+tg.map(g=>`<optgroup label="${esc(g.group)}">`+g.opts.map(o=>`<option value="${esc(o.v)}">${esc(o.label)}</option>`).join('')+'</optgroup>').join('');
+    const html='<option value="">All weekends</option>'+tg.map(g=>`<optgroup label="${esc(g.group)}">`+g.opts.map(o=>`<option value="${esc(o.v)}">${esc(o.label)}</option>`).join('')+'</optgroup>').join('');
     if(html!==thruHtml){ th.innerHTML=html; thruHtml=html; }   // a redraw while the list is open leaves it alone
     th.value=store.thru||''; th.classList.toggle('on',!!store.thru); }
   const sc={},tc={},ac={},kc={};
   EV.forEach(e=>{ if(wkPast(e.weekend)||!thruKeeps(wkIso(e.weekend),store.thru))return;
     sc[e.status]=(sc[e.status]||0)+1;tc[tierOf(e)]=(tc[tierOf(e)]||0)+1;ac[accOf(e)]=(ac[accOf(e)]||0)+1;
     const k=pickState(e).key;kc[k]=(kc[k]||0)+1;});
-  const ls=document.getElementById('lvl'); const kl=ls.value; ls.innerHTML='<option value="">All access levels</option>';
-  const lvlN=x=>(LVL_SHOWS[x]||[x]).reduce((n,y)=>n+(ac[y]||0),0);
-  ACCESS.concat(ac['Unassigned']?['Unassigned']:[]).filter(x=>ac[x]).forEach(x=>{
-    const o=document.createElement('option');o.value=x;o.textContent=(x==='Unassigned'?'No access set':x)+' ('+lvlN(x)+')';ls.appendChild(o);}); ls.value=kl;
+  { const ls=document.getElementById('lvl'), opts=ACCESS.filter(x=>LVL_SHOWS[x]||ac[x]).concat(coord()&&ac['Unassigned']?['Unassigned']:[]);
+    if(store.lvl&&!opts.includes(store.lvl)) opts.push(store.lvl);
+    const html='<option value="">Which?</option>'+opts.map(x=>`<option value="${esc(x)}">${x==='Unassigned'?'No access set':esc(x)}</option>`).join('');
+    if(html!==lvlHtml){ ls.innerHTML=html; lvlHtml=html; }
+    ls.value=store.lvl||''; ls.hidden=!F.lvlOn; document.getElementById('lvlOn').setAttribute('aria-pressed',F.lvlOn); }
+  document.getElementById('openOnly').setAttribute('aria-pressed',openOnly());
+  document.querySelectorAll('#quick [data-qtier]').forEach(b=>b.setAttribute('aria-pressed',F.tier.has(b.dataset.qtier)));
   const bks=document.getElementById('bk'); const kb=bks.value; bks.innerHTML='<option value="">Any booking status</option>';
   SORDER.filter(s=>sc[s]).forEach(s=>{const o=document.createElement('option');o.value=s;o.textContent=s+' ('+sc[s]+')';bks.appendChild(o);}); bks.value=kb;
   chipBar('stateChips',KORDER.filter(k=>kc[k]).map(k=>[k,kc[k]]),F.state,'c-',KLABEL);
-  chipBar('tierChips',TIERS.filter(t=>tc[t]).map(t=>[t,tc[t]]),F.tier,'c-');
+  chipBar('tierChips',TIERS.filter(t=>tc[t]&&!TOPTIERS.includes(t)).map(t=>[t,tc[t]]),F.tier,'c-',{Elite:'Elite only',Untagged:'No tier'});
 }
 
 /* ---- board ---- */
@@ -1922,13 +2005,15 @@ function build(){
   document.querySelector('.controls').hidden=false;
   renderOffline();
   document.body.classList.toggle('plan',plan());
-  document.body.classList.toggle('gridv',gridView());
+  document.body.classList.toggle('coord',coord());
+  document.body.classList.toggle('gridv',gridView()&&!OWN.matches);   // each show its own small table (a phone) pins the weekend's title, like Cards
   document.body.classList.toggle('kioskv',viewKiosk());
+  document.body.classList.toggle('neverv',viewNever());
+  document.getElementById('coordIn').hidden=coord()||onCopy();
   applyZoom();
   if(store.thru&&thruGone(store.thru,TODAY)){ delete store.thru; save(); }   // the weekend picked through is over: everything shows again
-  { const n=(F.rep?1:0)+(F.lvl?1:0)+(F.bk?1:0)+(store.thru?1:0)+F.state.size+F.tier.size, b=document.getElementById('ctlN'); if(b){ b.hidden=!n; b.textContent=n; } }
-  { const t=document.getElementById('thruTag'); t.hidden=!store.thru;
-    if(store.thru){ document.getElementById('thruTagL').textContent='Through '+thruShort(store.thru); t.setAttribute('aria-label',`Showing shows through the ${wkRange(store.thru)} weekend. Show every weekend`); } }
+  /* the number on Search & filters counts only what is set inside it: the top bar's own buttons show when they are on */
+  { const n=(F.q.trim()?1:0)+(F.rep?1:0)+(F.bk?1:0)+(openOnly()?0:F.state.size)+[...F.tier].filter(t=>!TOPTIERS.includes(t)).length, b=document.getElementById('ctlN'); b.hidden=!n; b.textContent=n; }
   renderHeader();
   renderWeekJump(null);   // shown again below once there are weekends to jump between
   if(viewNever()){ renderNever(); return; }
@@ -1937,7 +2022,13 @@ function build(){
   const EV=cur(); const list=EV.filter(matches);
   renderTally(list);
   const thruN=store.thru?EV.filter(e=>!thruKeeps(wkIso(e.weekend),store.thru)).length:0;
-  const thruEnd=thruN?`<p class="thru-end">${thruN} show${thruN===1?'':'s'} after the ${esc(wkRange(store.thru))} weekend ${thruN===1?'is':'are'} hidden.<button class="btn ghost" type="button" data-thru-off>Show every weekend</button></p>`:'';
+  /* what the top bar's switches are hiding, said at the end of the board with the way to bring it back */
+  const inWin=EV.filter(e=>!wkPast(e.weekend)&&thruKeeps(wkIso(e.weekend),store.thru)), L=lvlNow();
+  const lvlN=L?inWin.filter(e=>!lvlKeeps(L,accOf(e))).length:0;
+  const fullN=openOnly()?inWin.filter(e=>lvlKeeps(L,accOf(e))&&tierKeeps(F.tier,tierOf(e))&&pickState(e).key!=='open').length:0;
+  const endLine=(n,why,attr,btn)=>n?`<p class="thru-end">${n} show${n===1?'':'s'} ${why} ${n===1?'is':'are'} hidden.<button class="btn ghost" type="button" ${attr}>${btn}</button></p>`:'';
+  const thruEnd=endLine(thruN,`after the ${esc(wkRange(store.thru))} weekend`,'data-thru-off','Show every weekend')+
+    endLine(lvlN,`${esc(L)} reps can't pick`,'data-lvl-off','Show every level')+endLine(fullN,'with nothing open','data-open-off','Show full shows too');
   const board=document.getElementById('board');
   if(!EV.length){
     const y=year(), prev=eventsIn(y-1).length;
@@ -1955,11 +2046,11 @@ function build(){
     const past=wkPast(w), collapsed=past&&pastClosed.has(w);
     let openN=0,live=0; evs.forEach(e=>{const p=pickState(e);if(p.key==='open')openN+=p.n;if(p.key!=='closed')live++;});
     const cov=past?`<span class="cov">past · ${evs.length} event${evs.length===1?'':'s'}</span>`
-      :openN?`<span class="cov cov-open">${openN} open shift${openN===1?'':'s'}</span>`
+      :openN?`<span class="cov cov-open">${openN} open</span>`
       :(live?`<span class="cov">Full</span>`:`<span class="cov">Nothing on</span>`);
     return `<section class="band${past?' past':''}${collapsed?' collapsed':''}" data-w="${esc(w)}">`+
      `<div class="band-h" ${past?'role="button" tabindex="0"':''}><h2>${esc(wkLabel(w))}</h2>${cov}</div>`+
-     (collapsed?'':(rollup(evs)+(gridView()?gridTable(w,evs):evs.map(card).join(''))))+`</section>`;
+     (collapsed?'':((plan()?rollup(evs):'')+(gridView()?gridTable(w,evs):evs.map(card).join(''))))+`</section>`;
   };
   /* history folds into one row above the live weekends, so the first thing a rep sees is this weekend */
   const pastW=order.filter(w=>wkPast(w)), liveW=order.filter(w=>!wkPast(w));
@@ -2165,10 +2256,10 @@ function kCell(k,d,P){
   const cv=v&&v!=='__X__'?covHtml(covAt(covKey.kiosk(k.id,d),v)):'';
   if(!P||st==='Cancelled'){
     if(v==='__X__') return `<div class="namecell is-x">${esc(day.note||'closed')}</div>`;
-    if(!v) return st==='Booked'&&!kPast(d)?`<div class="namecell is-open">open</div>`:`<div class="namecell is-x">—</div>`;
+    if(!v) return st==='Booked'&&!kPast(d)?`<div class="namecell is-open">Open</div>`:`<div class="namecell is-x">—</div>`;
     return `<div class="namecell${st==='Cancelled'?' kcx':hit?' khit':kRep?' kdim':''}">${kNames(v)}${nwt}${note}${cv}</div>`;
   }
-  const txt=v==='__X__'?(day.note||'closed'):(v||(st==='Booked'?'open':'—'));
+  const txt=v==='__X__'?(day.note||'closed'):(v||(st==='Booked'?'Open':'—'));
   const cls=v==='__X__'?'xd':(v?'filled':'open-slot'+(st==='Booked'?'':' kprosp'));
   return `<div class="slotbox ${cls}${hit?' khit':''}"><button class="slotpick" data-kid="${esc(k.id)}" data-kday="${d}" aria-haspopup="listbox" aria-label="${esc(k.name)} ${kDow(d)} ${fdate(d)} — ${esc(txt)}${nwt?', didn\'t work':''}">${esc(txt)}</button>${nwt}${note}${cv}</div>`;
 }
@@ -2496,19 +2587,18 @@ const appTag=(e,f)=>{ const s=appSrc(e,f); if(!s) return '';
 const manualSrc=()=>({kind:'manual',by:editorName,at:iso(TODAY)});
 const shortBooth=(l,bi)=>{ l=(l||'').replace(/\s*\(.*$/,'').trim()||('Booth '+(bi+1)); return l.length>22?l.slice(0,21)+'…':l; };
 const ACCCLS=a=>a==='Unassigned'?'none':a.replace('/','');
-const ACCSHORT={'Trade/Industry':'Trade','Unassigned':'any level'};
-/* tier + who it's reserved for — the grid's version of the card's meta line */
-/* Only the exceptions get tagged. Traditional is 51 of 67 shows and the access level is the tier's
-   own default on most of them, so tagging every row said nothing and buried Elite/Key and the
-   overridden levels. No tier badge = Traditional; no access pill = the usual level for that tier. */
-const isDefaultAcc=e=>accOf(e)===TIER_ACCESS[tierOf(e)];
-function gtags(e){
-  const t=tierOf(e), ac=accOf(e); let h='';
-  if(t!=='Traditional') h+=`<span class="tierbadge mini t-${t}">${t==='Untagged'?'no tier':esc(t)}</span>`;
-  if(!isDefaultAcc(e)) h+=`<span class="acc mini pillish acc-${ACCCLS(ac)}"><i>for</i> ${esc(ACCSHORT[ac]||ac)}</span>`;
-  if(e.flag==='MF') h+=`<span class="acc mini pillish acc-none" title="Column A on the Sheet">MF</span>`;
-  return h;
-}
+/* Every show says who can pick it, in the Sheet's own words (JV, Varsity, Elite, Freshmen), with Key said too, since Key is a
+   button. Until 2026-12-17 only the exceptions were tagged and a legend explained the rest. */
+const levelWord=e=>{ const t=tierOf(e), a=accOf(e), w=(x,c)=>`<b class="lw lw-${c}">${esc(x)}</b>`;
+  const lv=w(a==='Unassigned'?'No level set':a,ACCCLS(a));
+  return t==='Key'||(t==='Elite'&&a!=='Elite')?w(t,t)+' · '+lv:lv; };
+/* Where the booking stands. A rep is told only when it isn't booked yet (a green "Booked" beside a green "Open" read as
+   taken); Plan mode has the status itself, and MF. */
+const bookWord=(e,ps)=>{
+  if(plan()) return (ps.key==='closed'?`<span class="bw">${esc(e.status==='Show Full'?'Show full':e.status==='Cancelled'?'Cancelled':'Closed')}</span>`:`<span class="bk p-${SKEY[e.status]||'X'}">${esc(BKSHORT[e.status]||e.status)}</span>`)+
+    (e.flag==='MF'?`<span class="acc mini pillish acc-none" title="Column A on the Sheet">MF</span>`:'');
+  const t=ps.key==='closed'?(e.status==='Show Full'?'Show full':e.status==='Cancelled'?'Cancelled':'Closed'):e.status==='Booked'?'':e.status==='Prospective'?'Prospective':'Not booked yet';
+  return t?`<span class="bw">${t}</span>`:''; };
 function cellFor(e,b,bi,s,si,di,ps,P,wide){
   const sl=s.slots[di]||{rep:'',ft:[]}; const v=val(e,bi,si,di,sl.rep), se=isSE(b.days[di]), off=!v&&offDay(b.days[di]);
   const nw=!!sl.notWorked&&!!v&&v!=='__X__', nwTag=nw?'<span class="nwtag">didn\'t work</span>':'';
@@ -2517,12 +2607,12 @@ function cellFor(e,b,bi,s,si,di,ps,P,wide){
   const cv=v&&v!=='__X__'?covHtml(covAt(covKey.show(e.id,bi,si,di),v)):'';
   if(!P){
     if(v==='__X__'||off) return `<div class="namecell is-x">${wide?'no shift':'—'}</div>`;
-    if(!v&&se) return `<div class="namecell is-se" title="${SETIP}">sharpening</div>`;
-    if(!v) return `<div class="namecell is-open">${ps.key==='closed'?'—':'open'}</div>`;
+    if(!v&&se) return wide?`<div class="namecell is-se" title="${SETIP}">sharpening</div>`:'';   // nobody on a sharpening day: nothing to pick
+    if(!v) return `<div class="namecell ${ps.key==='closed'?'is-x':'is-open'}">${ps.key==='closed'?'—':'Open'}</div>`;
     return `<div class="namecell${se?' se-on':''}${nw?' nw':''}"${se?` title="${SETIP}"`:''}>${nw?`<s>${esc(v)}</s>`:esc(v)}${se?'<span class="setag">SE</span>':''}${nwTag}${ft}${cv}</div>`;
   }
   const cls=(v==='__X__'||off?'xd':(v?'filled':'open-slot'))+(se?' se':'')+(nw?' nw':'');
-  const txt=v==='__X__'?'no shift':(v||(se||off?'nobody':'open'));
+  const txt=v==='__X__'?'no shift':(v||(se||off?'nobody':'Open'));
   return `<div class="slotbox ${cls}"${se?` title="${SETIP}"`:''}><button class="slotpick" data-b="${bi}" data-s="${si}" data-d="${di}" aria-haspopup="listbox" aria-label="${esc(s.label)} ${esc(b.days[di])}${se?' (sharpening event)':''} — ${esc(txt)}${nw?', didn\'t work':''}">${esc(txt)}</button>${nwTag}${ft}${cv}</div>`;
 }
 
@@ -2535,36 +2625,57 @@ function gridCells(cols,byDate,e,b,bi,s,si,ps,P){
     return di==null?`<td class="gcell na${seCls}"></td>`:`<td class="gcell${seCls}">${cellFor(e,b,bi,s,si,di,ps,P,false)}</td>`;
   }).join('');
 }
-function gridTable(w,evs){
+/* Grid: one line says it all, show, booth, shift, then the days (Alan, 2026-12-17: "everyone can clearly see which days and
+   shifts are open behind each booth"). An open shift is a filled box that says Open, a taken one is the plain name, and a day
+   the show doesn't run is blank, as on the Sheet. Wide, a weekend is one table with the days lined up down it. At 860px and
+   under each show is its own small table with only its own days, so nothing waits off the side of a phone; a run over six days
+   is cut into rows of days. One or the other is drawn, never both (the name picker finds its slot by what is on the page). */
+const OWN=matchMedia('(max-width:860px)'), OWN_DAYS=6;
+function showHead(e,ps){
+  const r=results(e), best=r.best?'Best '+fk(r.best.cpo):r.isNew?'New show':'';
+  /* the one date label a rep needs while picking: these days may move (64 of 155 shows on 2026-12-17). Cards has all three. */
+  const dl=dateLabel(e), est=dl&&dl.cls==='est'?`<span class="sg-est"${dl.title?` title="${esc(dl.title)}"`:''}>${dl.text}</span>`:'';
+  const bits=[levelWord(e),esc(String(e.cityState||'').replace(/,\s*AZ$/i,'')),best,bookWord(e,ps),est].filter(Boolean);
+  return `<button class="glink" data-gopen="1" aria-expanded="${open.has(e.id)}"><span class="gn">${esc(e.name)}</span></button><span class="sg-sub">${bits.join('<i> · </i>')}</span>`;
+}
+function boothHead(e,b,bi){
+  const n=e.booths.length>1||b.label?boothTitle(b,bi):'';
+  return n?n+spotTag(b)+(plan()&&b.status?`<span class="bstat">${esc(b.status)}</span>`:''):'';
+}
+const shiftHead=s=>esc(s.label)+(plan()&&s.labelInferred?'<span class="inflbl" title="This shift row has no label on the Sheet — the board numbered it. Worth adding &quot;Shift 2&quot; in column E.">*</span>':'');
+const dayHeads=cols=>cols.map(([,l,se])=>{ const [d,...n]=l.split(' '); return `<th scope="col" class="sg-d${se?' se-col':''}"${se?` title="${SETIP}"`:''}>${esc(d)} <span>${esc(n.join(' '))}</span>${se?'<span class="setag">SE</span>':''}</th>`; }).join('');
+const byDateOf=(b,w)=>{ const ds=slotDates(b,w), m={}; b.days.forEach((d,i)=>{ if(ds[i]&&m[ds[i]]==null) m[ds[i]]=i; }); return m; };
+function gridTable(w,evs){ return OWN.matches?evs.map(e=>ownTable(w,e)).join(''):wideTable(w,evs); }
+function wideTable(w,evs){
   const cols=weekendCols(w,evs), P=plan();
-  const anyLbl=evs.some(e=>e.booths.length>1||boothsOf(e).some(b=>b.shifts.length>1));
-  const head=`<tr><th class="gname"></th>${cols.map(([k,l,se])=>`<th${se?` class="se-col" title="${SETIP}"`:''}>${esc(l)}${se?'<span class="setag">SE</span>':''}</th>`).join('')}</tr>`;
   const rows=evs.map(e=>{
-    const ps=pickState(e), t=tierOf(e), sk=SKEY[e.status]||'X', isOpen=open.has(e.id), multi=e.booths.length>1;
-    /* the event header is its own full-width row. Sharing a row with the first shift made that one
-       cell tall enough to leave a dead gap beside Shift 1's slots. */
-    let out=`<tr class="gevent t-${t}${isOpen?' open':''}" data-id="${e.id}"><td class="gev" colspan="${cols.length+1}"><div class="gevin">`+
-      `<button class="glink" data-gopen="1"><span class="gn">${esc(e.name)}</span></button>`+
-      `<span class="gsub"><span class="st st-${ps.key} mini">${ps.key==='open'?'Open '+ps.n:KLABEL[ps.key]}</span>`+
-      `${ps.key!=='closed'?`<span class="bk p-${sk}">${esc(BKSHORT[e.status]||e.status)}</span>`:''}${gtags(e)}</span></div></td></tr>`;
-    boothsOf(e).forEach((b,bi)=>{
-      /* Booths get their own titled row, the way the Sheet lays them out — "Booth #2  Ag Building"
-         once, with its shifts beneath — instead of a truncated label repeated on every shift row. */
-      if(multi) out+=`<tr class="gbooth" data-id="${e.id}"><td class="gbo" colspan="${cols.length+1}"><div class="gboin">${boothTitle(b,bi)}${spotTag(b)}${b.status?`<span class="bstat">${esc(b.status)}</span>`:''}</div></td></tr>`;
-      b.shifts.forEach((s,si)=>{
-      const ds=slotDates(b,w), byDate={}; b.days.forEach((d,i)=>{ if(ds[i]&&byDate[ds[i]]==null) byDate[ds[i]]=i; });
-      /* every booth gets named on every one of its rows, so a merged show's A Row is never implied */
-      const inf=s.labelInferred?'<span class="inflbl" title="This shift row has no label on the Sheet — the board numbered it. Worth adding &quot;Shift 2&quot; in column E.">*</span>':'';
-      const lone=!multi&&b.shifts.length===1;   // "Shift 1" on a one-shift show is pure noise
-      const rowlbl=(lone&&!s.labelInferred)?'':esc(s.label)+inf;
-      const cells=gridCells(cols,byDate,e,b,bi,s,si,ps,P);
-      out+=`<tr class="grow t-${t}" data-id="${e.id}"><th class="gname sub">${rowlbl}</th>${cells}</tr>`;
-      });
-    });
-    if(isOpen) out+=`<tr class="gdetail" data-id="${e.id}"><td colspan="${cols.length+1}"><div class="ev-b" style="display:block">${bodyHtml(e)}</div></td></tr>`;
+    const ps=pickState(e), bs=boothsOf(e), tag=`t-${tierOf(e)} k-${ps.key}`, R=bs.reduce((n,b)=>n+Math.max(1,b.shifts.length),0)||1;
+    const show=`<th class="sg-show" scope="rowgroup" rowspan="${R}">${showHead(e,ps)}</th>`;
+    let first=true, out='';
+    bs.forEach((b,bi)=>{ const byDate=byDateOf(b,w), list=b.shifts.length?b.shifts:[null];
+      list.forEach((s,si)=>{
+        out+=`<tr class="grow ${tag}${first?' sg-first':''}${si?'':' sg-b1'}" data-id="${e.id}">${first?show:''}`+
+          (si?'':`<th class="sg-booth" scope="rowgroup" rowspan="${list.length}">${boothHead(e,b,bi)}</th>`)+
+          (s?`<th class="sg-shift" scope="row">${shiftHead(s)}</th>${gridCells(cols,byDate,e,b,bi,s,si,ps,P)}`:`<td colspan="${cols.length+1}"></td>`)+`</tr>`;
+        first=false; }); });
+    if(!bs.length) out=`<tr class="grow ${tag} sg-first" data-id="${e.id}">${show}<td colspan="${cols.length+2}"></td></tr>`;
+    if(open.has(e.id)) out+=`<tr class="gdetail" data-id="${e.id}"><td colspan="${cols.length+3}"><div class="ev-b" style="display:block">${bodyHtml(e,true)}</div></td></tr>`;
     return out;
   }).join('');
-  return `<div class="gridwrap gridwrap-w"><table class="wgrid${anyLbl?'':' nolbl'}"><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
+  return `<div class="gridwrap gridwrap-w"><table class="wgrid sg" style="--n:${cols.length}"><colgroup><col class="c-show"><col class="c-booth"><col class="c-shift">${'<col>'.repeat(cols.length)}</colgroup>`+
+    `<thead><tr><th scope="col">Show</th><th scope="col">Booth</th><th scope="col"><span class="ksr">Shift</span></th>${dayHeads(cols)}</tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function ownTable(w,e){
+  const ps=pickState(e), P=plan(), all=weekendCols(w,[e]), bs=boothsOf(e), parts=Math.ceil(all.length/OWN_DAYS), size=parts?Math.ceil(all.length/parts):0;
+  let h='';
+  for(let i=0;i<all.length;i+=size){ const cols=all.slice(i,i+size);
+    h+=`<table class="wgrid sg own${cols.length>4?' many':''}"><thead><tr><th class="sg-shift"><span class="ksr">Shift</span></th>${dayHeads(cols)}</tr></thead><tbody>`;
+    bs.forEach((b,bi)=>{ const byDate=byDateOf(b,w); if(!cols.some(([k])=>byDate[k]!=null)) return;
+      const bh=boothHead(e,b,bi); if(bh) h+=`<tr class="own-b"><th colspan="${cols.length+1}" scope="rowgroup">${bh}</th></tr>`;
+      b.shifts.forEach((s,si)=>{ h+=`<tr class="grow"><th class="sg-shift" scope="row">${shiftHead(s)}</th>${gridCells(cols,byDate,e,b,bi,s,si,ps,P)}</tr>`; }); });
+    h+='</tbody></table>'; }
+  return `<section class="ownshow t-${tierOf(e)} k-${ps.key}" data-id="${e.id}"><div class="sg-show">${showHead(e,ps)}</div>${h||'<p class="sg-none">No days set yet</p>'}`+
+    (open.has(e.id)?`<div class="ev-b" style="display:block">${bodyHtml(e,true)}</div>`:'')+`</section>`;
 }
 // The card's one date label (the words are Alan's, 2026-12-08). Research writes datesSource.basis: 'researched' when the
 // show's own page backed the dates, 'vc' when only Vector's dates are known. Dates typed in with no research verdict get
@@ -2579,10 +2690,9 @@ function dateLabel(e){
   return null;
 }
 function card(e){
-  const t=tierOf(e), ac=accOf(e), ps=pickState(e), isOpen=open.has(e.id);
-  const sk=SKEY[e.status]||'X';
+  const t=tierOf(e), ps=pickState(e), isOpen=open.has(e.id);
   const pill=`<span class="st st-${ps.key}">${ps.key==='open'?`Open <b>${ps.n}</b>`:KLABEL[ps.key]}</span>`+
-    (ps.key!=='closed'?`<span class="bk p-${sk}">${esc(BKSHORT[e.status]||e.status)}</span>`:'');
+    (ps.key!=='closed'?bookWord(e,ps):'');
   const chips=(ps.key==='open')?
     `<span class="openchips">${ps.open.slice(0,4).map(o=>`<span>${esc(dshort(o.day))}${o.date?' '+fdate(o.date):''}${o.booth?' · '+esc(o.booth.split(' ').slice(0,2).join(' ')):''} · ${esc(o.shift)}</span>`).join('')}${ps.n>4?`<span class="more">+${ps.n-4} more</span>`:''}</span>`:'';
   const vcflag=plan()&&e.source==='sheet'&&e.sheetOnly&&e.status==='Booked'?`<span class="acc acc-none" title="Marked Booked on the sheet but no VectorConnect record">no VC #</span>`:'';
@@ -2591,8 +2701,7 @@ function card(e){
     <span class="ev-main">
      <span class="ev-name">${esc(e.name)}</span>
      <span class="ev-meta">
-      ${t==='Traditional'?'':`<span class="tierbadge">${t}</span>`}
-      ${isDefaultAcc(e)?'':`<span class="acc acc-${ac==='Unassigned'?'none':ac.replace('/','')}">${ac==='Unassigned'?'no access set':esc(ac)}</span>`}
+      ${levelWord(e)}
       ${e.booths.length>1?`<span class="acc acc-JV">${e.booths.length} booths</span>`:''}
       ${(()=>{const n=seriesOf(e).length; return n>1?`<span class="acc acc-series" title="Repeats ${n} times this year — details are shared">&#8635; ${n} dates</span>`:'';})()}
       ${mixed()&&e.source==='sheet'?'<span class="src">sheet</span>':''}
@@ -2680,7 +2789,8 @@ function grid(e,b,bi,ps,P){
   return `${bh}<div class="gridwrap"><table class="shift"><thead>${head}</thead><tbody>${rows}</tbody></table></div>`+
     (P?`<button class="addshift" data-add="${bi}">+ Add shift row${b.label?' to '+esc(b.label.split(' ').slice(0,2).join(' ')):''}</button>`:'');
 }
-function bodyHtml(e){
+/* inGrid: opened from Grid, where the shifts are on the line just above; only Plan mode needs them again, to add rows and booths */
+function bodyHtml(e,inGrid){
   const t=tierOf(e), ac=accOf(e), ps=pickState(e), P=plan(), B=e.source==='board';
   const d=(label,v,mono,href)=>`<div class="dl"><dt>${label}</dt><dd class="${mono?'mono':''}${v?'':' empty'}">`+
     (v?(href?`<a href="${esc(href)}" target="_blank" rel="noopener">${esc(v)}</a>`:esc(v)):'not listed yet')+`</dd></div>`;
@@ -2722,8 +2832,8 @@ function bodyHtml(e){
     `<label class="tagfield mf" title="Column A on the Sheet"><span>MF</span><input type="checkbox" data-mf aria-label="MF (column A on the Sheet)"${e.flag==='MF'?' checked':''}></label></div>`+
     (B?`<div class="editrow"><label class="tagfield"><span>Start</span><input type="date" data-start value="${esc(e.startDate||'')}"></label></div>`:'');
   return `${edit}
-   <div class="sec-l">Shifts${B?(P?'':' — assigned at the picking meeting'):(P?' (scratchpad)':' — as they stand in the Sheet')}</div>
-   ${grids}
+   ${inGrid&&!P?'':`<div class="sec-l">Shifts${B?(P?'':' — assigned at the picking meeting'):(P?' (scratchpad)':' — as they stand in the Sheet')}</div>
+   ${grids}`}
    <div class="detail">
     ${P?'':d('Booking status',e.status)}
     ${P?'':d('Tier',t)}
@@ -2896,6 +3006,8 @@ const board=document.getElementById('board');
 board.addEventListener('click',async ev=>{
   if(ev.target.id==='emptyRoll'){openRoll(year());return;}
   if(ev.target.closest('[data-thru-off]')){ setThru(''); return; }
+  if(ev.target.closest('[data-lvl-off]')){ F.lvlOn=false; build(); return; }
+  if(ev.target.closest('[data-open-off]')){ setOpenOnly(false); return; }
   const rc=ev.target.closest('.rchip[data-rep]');
   if(rc){ F.rep=(F.rep===rc.dataset.rep)?'':rc.dataset.rep; document.getElementById('rep').value=F.rep; build(); return; }
   const sp=ev.target.closest('.slotpick');
@@ -3303,11 +3415,16 @@ document.getElementById('wkJumpSel').addEventListener('change',e=>jumpToWeekend(
 document.getElementById('wkPrev').addEventListener('click',()=>stepWeekend(-1));
 document.getElementById('wkNext').addEventListener('click',()=>stepWeekend(1));
 document.getElementById('rep').addEventListener('change',e=>{F.rep=e.target.value;build();});
-document.getElementById('lvl').addEventListener('change',e=>{F.lvl=e.target.value;build();});
+document.getElementById('lvlOn').addEventListener('click',()=>{ F.lvlOn=!F.lvlOn; build(); if(F.lvlOn&&!store.lvl) document.getElementById('lvl').focus({preventScroll:true}); });
+document.getElementById('lvl').addEventListener('change',e=>{ store.lvl=e.target.value; save(); build(); });
+const setOpenOnly=on=>{ F.state.clear(); if(on) F.state.add('open'); build(); };
+document.getElementById('openOnly').addEventListener('click',()=>setOpenOnly(!openOnly()));
+document.querySelectorAll('#quick [data-qtier]').forEach(b=>b.addEventListener('click',()=>{ const t=b.dataset.qtier; F.tier.has(t)?F.tier.delete(t):F.tier.add(t); build(); }));
+document.getElementById('coordIn').addEventListener('click',()=>{ const p=document.getElementById('planMode'); p.checked=true; p.dispatchEvent(new Event('change')); });
+OWN.addEventListener('change',()=>build());   // a phone turned on its side, a window made narrow
 document.getElementById('bk').addEventListener('change',e=>{F.bk=e.target.value;build();});
 function setThru(v){ if(v) store.thru=v; else delete store.thru; save(); build(); }
 document.getElementById('thru').addEventListener('change',e=>setThru(e.target.value));
-document.getElementById('thruTag').addEventListener('click',()=>setThru(''));
 document.getElementById('planMode').addEventListener('change',e=>{store.plan=e.target.checked;save();build();
   if(store.plan&&dbKind==='supabase'&&!isEditor) openSignin(); });
 document.getElementById('viewSeg').addEventListener('click',e=>{const b=e.target.closest('[data-view]'); if(!b)return; store.view=b.dataset.view; save(); build();});
