@@ -176,6 +176,38 @@ try {
         await fbtn.click(); await page.waitForTimeout(250);
       } else check(false, `${size.name}: the Filters button shows on a phone`);
     }
+    // picking through a weekend (Alan, 2026-12-17): on the second season, pick its first weekend that leaves later ones out;
+    // the tag beside Filters (a phone) and the line at the end of the board say so, everything still fits, and the line's
+    // button turns it off. Set by the drop-down's own change event: on a phone the panel holding it is folded away.
+    if (years[1]) {
+      await page.click(`[role=tab][data-year="${years[1]}"]`); await page.waitForTimeout(250);
+      const picked = await page.evaluate(y => {
+        const s = document.getElementById('thru'), vs = [...s.options].map(o => o.value).filter(v => v.startsWith(y));
+        if (vs.length < 2) return '';
+        s.value = vs[0]; s.dispatchEvent(new Event('change')); return vs[0];
+      }, years[1]);
+      if (!picked) check(false, `${size.name}: season ${years[1]} has two weekends to pick through`);
+      else {
+        await page.waitForTimeout(300);
+        const st = await page.evaluate(() => {
+          const tag = document.getElementById('thruTag'), end = document.querySelector('#board .thru-end');
+          return { tag: !!tag && !tag.hidden && tag.getClientRects().length > 0, tagText: tag && tag.textContent.trim(), end: end && end.textContent.trim(),
+            n: document.getElementById('ctlN').textContent, later: [...document.querySelectorAll('#board .band[data-w]')].map(b => b.dataset.w) };
+        });
+        check(!!st.end && /are hidden|is hidden/.test(st.end) && st.later.every(w => w <= picked) && st.n === '1' && (!size.phone || (st.tag && /^Through /.test(st.tagText))),
+          `${size.name}: picking through ${picked} hides the later weekends and says so${size.phone ? ' (tag beside Filters, line at the end)' : ' (line at the end)'}`, [JSON.stringify(st)]);
+        const m = await page.evaluate(measure, { phone: size.phone, MIN_TAP_H, MIN_TAP_W, MIN_TEXT_PX });
+        check(m.pageW <= m.W + 1 && !m.cut.length, `${size.name} · through a weekend: no sideways scroll, nothing cut off`, [`page ${m.pageW}px`, ...m.cut]);
+        if (size.phone) check(!m.small.length && !m.tiny.length, `${size.name} · through a weekend: big enough to tap and read`, [...m.small, ...m.tiny]);
+        if (SHOTS) { await page.evaluate(() => scrollTo(0, 0)); await page.screenshot({ path: path.join(SHOT_DIR, `${size.w}-through.png`) });
+          await page.locator('#board .thru-end').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(SHOT_DIR, `${size.w}-through-end.png`) }); }
+        await page.click('#board [data-thru-off]'); await page.waitForTimeout(250);
+        const off = await page.evaluate(() => ({ tag: document.getElementById('thruTag').hidden, sel: document.getElementById('thru').value, end: !!document.querySelector('#board .thru-end') }));
+        check(off.tag && off.sel === '' && !off.end, `${size.name}: "Show every weekend" turns it off`, [JSON.stringify(off)]);
+      }
+      await page.click(`[role=tab][data-year="${years[0]}"]`); await page.waitForTimeout(250);
+    }
+
     // open the first show card (tap its title row) and make sure nothing inside it pushes the page sideways
     const card = page.locator('.ev[data-id]').first();
     if (await card.count()) {

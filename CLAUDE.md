@@ -255,6 +255,19 @@ routines in `.claude/skills/` keep it true.
   of Alan's**: paste `supabase/show-lookups.sql` into the Supabase SQL editor once (until then the box tells the owner so,
   hides for the others, and the listener logs it once). Not yet tried against the live API or on an iPhone (2026-11-25:
   built in the workroom with the suites' fakes).
+- **Picking through a weekend** (Alan, 2026-12-17: "for the January 13 meeting ... we're going to be picking up until the
+  last week of May ... all they're seeing is the events that they're able to pick for that date range"; all his defaults).
+  Filters has a drop-down, "Through any weekend" or "Through May 28–30": every upcoming weekend on the board, every season
+  tab, under month-and-year headings (a weekend in another tab's year says its year). Shows on later weekends leave the
+  board, the tally, the counts in Filters, the weekend jump, Grid and Copy; a show with no date stays. Each phone sets its
+  own; it is kept on that phone (`store.thru`, the Friday as an ISO date, so the August meeting's September-February
+  window works across two tabs) and turns itself off once that weekend is over (`wkPast`'s rule: past its Monday). While it
+  is on the Filters number counts it, a phone shows a "Through May 28 ✕" tag beside the Filters button (a wide screen shows
+  the drop-down outlined), and the board ends with "N shows after the May 28–30 weekend are hidden" and Show every weekend.
+  Not on Kiosk or Never; no database, SUNNY or routine change. The rules are the `pick-through` block in index.html
+  (`thruKeeps`, `thruGone`, `thruOptions`, `thruShort`; tests/run-all.mjs runs it alone); phone-check turns it on and off
+  at every size. Design: `docs/superpowers/specs/2026-12-17-picking-through-filter-design.md`. Checked on the live board
+  read-only the same day (2027 through May 28: 52 weekends to 22, 1,132 open shifts to 444); not yet on an iPhone.
 - `scripts/event-check.mjs` — the Wednesday Event Check against the board, unattended: matches every
   staffed non-Mesa event to a VectorConnect My Events pull (`scripts/lib/match.mjs`: VC number first, then
   name + shared distinctive word + date gate, aliases/rejects in `config/event-check.json`, Queen Creek by

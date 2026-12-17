@@ -3179,6 +3179,47 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(!!sr && raw === (sr[0].match(/getBoundingClientRect\(/g) || []).length, 'every getBoundingClientRect is inside screenRect (call screenRect instead)');
   });
 
+  await section('index.html: picking through a weekend (Alan, 2026-12-17)', async () => {
+    // At a shift-picking meeting the team says how far ahead it is picking ("up to the last week of May"). Each phone picks a
+    // weekend in Filters and sees only the shows up to it. The rules are a block the test runs by itself.
+    const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
+    const m = html.match(/\/\* pick-through:start[\s\S]*?\*\/([\s\S]*?)\/\* pick-through:end \*\//);
+    ok(!!m, 'index.html: the pick-through block is marked');
+    if (!m) return;
+    const { thruKeeps, thruGone, thruOptions, thruShort } = new Function(m[1] + '\nreturn { thruKeeps, thruGone, thruOptions, thruShort };')();
+    ok(thruKeeps('2027-06-04', '') && thruKeeps('2027-06-04', null), 'no weekend picked: every show stays');
+    ok(thruKeeps('2027-05-21', '2027-05-28') && thruKeeps('2027-05-28', '2027-05-28'), 'a weekend before the one picked, and the one picked itself, stay');
+    ok(!thruKeeps('2027-06-04', '2027-05-28'), 'a weekend after it goes');
+    ok(thruKeeps('', '2027-05-28') && thruKeeps(null, '2027-05-28'), 'a show with no date yet stays (nobody can say it is after the window)');
+    ok(thruKeeps('2026-11-20', '2027-02-26'), 'the picked weekend can be in next year (the August meeting picks September through February)');
+    const fri = new Date(2027, 4, 28), mon = new Date(2027, 4, 31), tue = new Date(2027, 5, 1);
+    ok(!thruGone('2027-05-28', fri) && !thruGone('2027-05-28', mon), 'the weekend picked is still on through its Monday (the board\'s own wkPast)');
+    ok(thruGone('2027-05-28', tue), 'and is over on the Tuesday after: the filter turns itself off');
+    ok(!thruGone('', tue) && !thruGone('nonsense', tue), 'nothing picked, or a value that is not a date: never "over"');
+    ok(thruShort('2027-05-28') === 'May 28' && thruShort('2027-01-01') === 'Jan 1', 'the tag says the weekend short: "May 28"');
+    const today = new Date(2027, 0, 13);
+    const g = thruOptions(['2027-05-28', '2027-01-08', '2027-01-29', '2027-05-28', '2027-04-30', '', 'x'], 2027, today, '');
+    const flat = g.flatMap(x => x.opts);
+    ok(flat.map(o => o.v).join() === '2027-01-29,2027-04-30,2027-05-28', 'upcoming weekends only, once each, in order (Jan 8 is over by the 13th; blanks and junk dropped)');
+    ok(g.map(x => x.group).join('|') === 'January 2027|April 2027|May 2027', 'under month-and-year headings');
+    ok(flat[0].label === 'Through Jan 29–31' && flat[1].label === 'Through Apr 30–May 2' && flat[2].label === 'Through May 28–30',
+      'each says the weekend it runs through, Friday to Sunday, across a month end too');
+    const fall = thruOptions(['2026-11-20', '2027-02-26'], 2026, new Date(2026, 7, 15), '').flatMap(x => x.opts);
+    ok(fall[0].label === 'Through Nov 20–22' && fall[1].label === 'Through Feb 26–28, 2027', 'a weekend in another tab\'s year says its year');
+    const kept = thruOptions(['2027-05-21'], 2027, today, '2027-05-28').flatMap(x => x.opts);
+    ok(kept.map(o => o.v).join() === '2027-05-21,2027-05-28', 'the weekend picked is always offered, even with no show on it any more (the drop-down never reads "any" while the filter is on)');
+    ok(thruOptions([], 2027, today, '').length === 0 && thruOptions(null, 2027, today, '').length === 0, 'no weekends: no options, nothing thrown');
+    // the page uses them: the shows, the counts, the Filters number, the turn-off, where the drop-down sits
+    const mt = html.match(/function matches\(e\)\{[\s\S]*?\n\}/);
+    ok(!!mt && /thruKeeps\(/.test(mt[0]), 'matches(): a show after the weekend picked is filtered out like any other filter');
+    const rf = html.match(/function refreshFilters\(\)\{[\s\S]*?\n\}/);
+    ok(!!rf && /thruKeeps\(/.test(rf[0]) && /thruOptions\(/.test(rf[0]), 'the counts in Filters count only the weekends picked through, and the drop-down is rebuilt with them');
+    const bd = html.match(/function build\(\)\{[\s\S]*?\n\}/);
+    ok(!!bd && /thruGone\(store\.thru,TODAY\)/.test(bd[0]) && /store\.thru\?1:0/.test(bd[0]), 'build(): a passed weekend turns the filter off, and the Filters number counts it while it is on');
+    ok(/id="ctlMore">[\s\S]*?<select class="pick" id="thru" aria-label="Show shows through a weekend">[\s\S]*?<\/div>/.test(html), 'the drop-down is in the Filters panel');
+    ok(/id="thruTag"/.test(html) && /id="thruOff"|data-thru-off/.test(html), 'while it is on, a tag beside the Filters button and a line at the end of the board say so, each with a way to turn it off');
+  });
+
   await section('index.html: today moves on when the page is left open overnight (Alan, 2026-12-05)', async () => {
     // a Home Screen app or a tab left open is resumed, not loaded again: TODAY was set once at load, so on Saturday
     // the board still said Friday the 4th was today
