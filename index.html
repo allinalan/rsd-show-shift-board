@@ -1154,6 +1154,16 @@ body:not(.gridv):not(.kioskv) .band:not(.past)>.band-h{position:sticky;top:calc(
 .offbar span{flex:1 1 220px}
 .offbar button{flex:none;font:inherit;font-weight:600;color:inherit;background:none;border:1px solid currentColor;border-radius:99px;padding:4px 14px;min-height:32px;cursor:pointer}
 @media (pointer:coarse){ .offbar button{min-height:44px} }
+/* picking through a weekend (2026-12-17): the tag beside Filters shows on a phone, where the panel is folded away (a wide
+   screen shows the drop-down itself, outlined); the line at the end of the board says how many shows it hides */
+.thrutag{display:none;align-items:center;gap:7px;height:36px;padding:0 12px;border:1px solid var(--navy);border-radius:10px;flex:none;cursor:pointer;
+  background:color-mix(in srgb,var(--navy) 14%,var(--surface));color:var(--ink);font-family:var(--f-body);font-size:var(--t-foot);font-weight:600;font-variant-numeric:tabular-nums}
+.thrutag svg{flex:none;color:var(--ink-2)}
+@media (max-width:640px){ .thrutag:not([hidden]){display:inline-flex} }
+@media (pointer:coarse){ .thrutag{min-height:44px} }
+#thru.on{border-color:var(--navy);color:var(--ink)}
+.thru-end{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 14px;margin:18px 0 8px;padding:16px 16px 4px;
+  border-top:1px dashed var(--line);text-align:center;color:var(--ink-2);font-size:var(--t-foot)}
 </style>
 
 <!-- Only the last row (.segrow, plus .modes beside it on a wide screen) stays pinned: the header sticks at a negative
@@ -1197,10 +1207,12 @@ body:not(.gridv):not(.kioskv) .band:not(.past)>.band-h{position:sticky;top:calc(
    <button class="ctl-toggle" id="ctlToggle" type="button" aria-expanded="false" aria-controls="ctlMore">
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 4h12M4.5 8h7M7 12h2"/></svg>Filters<b id="ctlN" hidden></b>
    </button>
+   <button class="thrutag" id="thruTag" type="button" hidden><span id="thruTagL"></span><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
    <div class="ctl-more sels" id="ctlMore">
     <select class="pick" id="rep"><option value="">All reps</option></select>
     <select class="pick" id="lvl"><option value="">All access levels</option></select>
     <select class="pick" id="bk"><option value="">Any booking status</option></select>
+    <select class="pick" id="thru" aria-label="Show shows through a weekend"><option value="">Through any weekend</option></select>
    </div>
   </div>
   <div class="chips ctl-more ev-only" id="stateChips"></div>
@@ -1389,7 +1401,8 @@ let ovMap={};                     // sheet event id -> shared field overrides
 let kiosks=[], kioskState='loading';   // `kiosks` docs, all years · loading | ready | missing (no kiosks table in the database yet)
 let kYearSel=null, kRep='', kShowPast=false;   // the kiosk season on screen (not remembered: the tab opens on this season) · rep highlighted · the days already gone unfolded
 const kOpen=new Set();
-const F={q:'',rep:'',lvl:'',bk:'',state:new Set(),tier:new Set()};
+const F={q:'',rep:'',lvl:'',bk:'',state:new Set(),tier:new Set()};   // not kept: a reload starts clean. The "through" weekend is (store.thru)
+let thruHtml='';
 const open=new Set(), pastClosed=new Set(); let pastAllOpen=false;
 /* A two-tap remove (a show, a booth, a shift row, a mall) is armed here in the page, not in the button: a save redraws
    the board half a second later, and a button that kept its own "tap again" was reset by it, so the second tap only
@@ -1561,7 +1574,37 @@ function pickState(e){
   if(!opens.length) return {key:'full',open:[],n:0};
   return {key:'open',open:opens,n:opens.length};
 }
+/* ---- picking through a weekend (Alan, 2026-12-17: "for the January 13 meeting ... we're going to be picking up until the
+   last week of May ... all they're seeing is the events that they're able to pick for that date range"; all his defaults).
+   Filters has a drop-down of the board's upcoming weekends; the one picked is kept on this phone (store.thru, the Friday as
+   an ISO date, not tied to a season tab: the August meeting picks September through February across two tabs) and shows
+   after it leave the board, its counts and the weekend jump. A show with no date stays. It turns itself off once that
+   weekend is over (the board's own wkPast: past its Monday). While it is on, the Filters number counts it, a tag beside the
+   Filters button and a line at the end of the board say so, and each turns it off. Kiosk and Never don't use it. */
+/* pick-through:start  tests/run-all.mjs runs this block by itself: it may use nothing else from the page */
+const THRU_RE=/^(\d{4})-(\d{2})-(\d{2})$/;
+const thruDay=s=>{ const m=THRU_RE.exec(s||''); return m?new Date(+m[1],+m[2]-1,+m[3]):null; };
+const thruMon=d=>d.toLocaleDateString('en-US',{month:'short'});
+function thruKeeps(wIso,thru){ return !thru||!wIso||String(wIso)<=String(thru); }
+function thruGone(thru,today){ const d=thruDay(thru); if(!d) return false; d.setDate(d.getDate()+3); return d<today; }
+function thruShort(thru){ const d=thruDay(thru); return d?thruMon(d)+' '+d.getDate():''; }
+function thruOptions(weekends,tabYear,today,current){
+  const set=new Set((Array.isArray(weekends)?weekends:[]).filter(w=>thruDay(w)&&!thruGone(w,today)));
+  if(thruDay(current)) set.add(current);
+  const groups=[];
+  [...set].sort().forEach(w=>{
+    const d=thruDay(w), e=new Date(d); e.setDate(e.getDate()+2);
+    const group=d.toLocaleDateString('en-US',{month:'long'})+' '+d.getFullYear();
+    const label='Through '+thruMon(d)+' '+d.getDate()+'–'+(e.getMonth()===d.getMonth()?'':thruMon(e)+' ')+e.getDate()+(d.getFullYear()===tabYear?'':', '+d.getFullYear());
+    if(!groups.length||groups[groups.length-1].group!==group) groups.push({group,opts:[]});
+    groups[groups.length-1].opts.push({v:w,label});
+  });
+  return groups;
+}
+/* pick-through:end */
+const wkIso=w=>{ const d=wkDate(w); return d?iso(d):''; };
 function matches(e){
+  if(!thruKeeps(wkIso(e.weekend),store.thru))return false;
   const ps=pickState(e);
   if(F.state.size&&!F.state.has(ps.key))return false;
   if(F.bk&&e.status!==F.bk)return false;
@@ -1851,8 +1894,12 @@ function refreshFilters(){
   const EV=cur();
   const rs=document.getElementById('rep'); const keep=rs.value; rs.innerHTML='<option value="">All reps</option>';
   ROSTER().forEach(r=>{const o=document.createElement('option');o.value=o.textContent=r;rs.appendChild(o);}); rs.value=keep;
+  { const th=document.getElementById('thru'), tg=thruOptions(years().flatMap(eventsIn).map(e=>wkIso(e.weekend)),year(),TODAY,store.thru||'');
+    const html='<option value="">Through any weekend</option>'+tg.map(g=>`<optgroup label="${esc(g.group)}">`+g.opts.map(o=>`<option value="${esc(o.v)}">${esc(o.label)}</option>`).join('')+'</optgroup>').join('');
+    if(html!==thruHtml){ th.innerHTML=html; thruHtml=html; }   // a redraw while the list is open leaves it alone
+    th.value=store.thru||''; th.classList.toggle('on',!!store.thru); }
   const sc={},tc={},ac={},kc={};
-  EV.forEach(e=>{ if(wkPast(e.weekend))return;
+  EV.forEach(e=>{ if(wkPast(e.weekend)||!thruKeeps(wkIso(e.weekend),store.thru))return;
     sc[e.status]=(sc[e.status]||0)+1;tc[tierOf(e)]=(tc[tierOf(e)]||0)+1;ac[accOf(e)]=(ac[accOf(e)]||0)+1;
     const k=pickState(e).key;kc[k]=(kc[k]||0)+1;});
   const ls=document.getElementById('lvl'); const kl=ls.value; ls.innerHTML='<option value="">All access levels</option>';
@@ -1873,7 +1920,10 @@ function build(){
   document.body.classList.toggle('gridv',gridView());
   document.body.classList.toggle('kioskv',viewKiosk());
   applyZoom();
-  { const n=(F.rep?1:0)+(F.lvl?1:0)+(F.bk?1:0)+F.state.size+F.tier.size, b=document.getElementById('ctlN'); if(b){ b.hidden=!n; b.textContent=n; } }
+  if(store.thru&&thruGone(store.thru,TODAY)){ delete store.thru; save(); }   // the weekend picked through is over: everything shows again
+  { const n=(F.rep?1:0)+(F.lvl?1:0)+(F.bk?1:0)+(store.thru?1:0)+F.state.size+F.tier.size, b=document.getElementById('ctlN'); if(b){ b.hidden=!n; b.textContent=n; } }
+  { const t=document.getElementById('thruTag'); t.hidden=!store.thru;
+    if(store.thru){ document.getElementById('thruTagL').textContent='Through '+thruShort(store.thru); t.setAttribute('aria-label',`Showing shows through the ${wkRange(store.thru)} weekend. Show every weekend`); } }
   renderHeader();
   renderWeekJump(null);   // shown again below once there are weekends to jump between
   if(viewNever()){ renderNever(); return; }
@@ -1881,6 +1931,8 @@ function build(){
   refreshFilters();
   const EV=cur(); const list=EV.filter(matches);
   renderTally(list);
+  const thruN=store.thru?EV.filter(e=>!thruKeeps(wkIso(e.weekend),store.thru)).length:0;
+  const thruEnd=thruN?`<p class="thru-end">${thruN} show${thruN===1?'':'s'} after the ${esc(wkRange(store.thru))} weekend ${thruN===1?'is':'are'} hidden.<button class="btn ghost" type="button" data-thru-off>Show every weekend</button></p>`:'';
   const board=document.getElementById('board');
   if(!EV.length){
     const y=year(), prev=eventsIn(y-1).length;
@@ -1888,7 +1940,7 @@ function build(){
     if(dbState==='none'){const [b,why]=noneMsg(); board.innerHTML=`<div class="empty-season"><b>${b}</b><span>${why}</span></div>`;return;}
     board.innerHTML=`<div class="empty-season"><b>${y} is empty.</b><span>${plan()?(prev?`Roll ${y-1} forward to start from its ${prev} shows, or add events one at a time.`:'Add events one at a time, or roll forward once the year before has shows.'):'Turn on Plan mode to roll forward or add events.'}</span>${plan()&&prev&&dbState==='ready'?`<button class="btn" id="emptyRoll">Roll ${y-1} into ${y}</button>`:''}</div>`;return;
   }
-  if(!list.length){board.innerHTML='<p class="empty-state">Nothing matches those filters.</p>';return;}
+  if(!list.length){board.innerHTML='<p class="empty-state">Nothing matches those filters.</p>'+thruEnd;return;}
   const byW={};
   list.forEach(e=>{const d=wkDate(e.weekend); const w=d?iso(d):'Unscheduled'; (byW[w]=byW[w]||[]).push(e);});
   const order=Object.keys(byW).sort((a,b)=>{const da=wkDate(a),dbb=wkDate(b); if(!da&&!dbb)return 0; if(!da)return 1; if(!dbb)return -1; return da-dbb;});
@@ -1914,7 +1966,7 @@ function build(){
       `<svg class="caret" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6l4 4 4-4"/></svg></button>`+
       (pastAllOpen?`<div class="pastbands">${pastW.map(bandHtml).join('')}</div>`:'')+`</div>`;
   }
-  board.innerHTML=pastHtml+liveW.map(bandHtml).join('');
+  board.innerHTML=pastHtml+liveW.map(bandHtml).join('')+thruEnd;
   if(pickCtx&&!pickCtx.kind&&pickRelink()) placePop();   // the name picker follows its slot to the redrawn board
 }
 /* ---- the never-work list ---- */
@@ -2838,6 +2890,7 @@ async function rollForward(includeDead){
 const board=document.getElementById('board');
 board.addEventListener('click',async ev=>{
   if(ev.target.id==='emptyRoll'){openRoll(year());return;}
+  if(ev.target.closest('[data-thru-off]')){ setThru(''); return; }
   const rc=ev.target.closest('.rchip[data-rep]');
   if(rc){ F.rep=(F.rep===rc.dataset.rep)?'':rc.dataset.rep; document.getElementById('rep').value=F.rep; build(); return; }
   const sp=ev.target.closest('.slotpick');
@@ -3247,6 +3300,9 @@ document.getElementById('wkNext').addEventListener('click',()=>stepWeekend(1));
 document.getElementById('rep').addEventListener('change',e=>{F.rep=e.target.value;build();});
 document.getElementById('lvl').addEventListener('change',e=>{F.lvl=e.target.value;build();});
 document.getElementById('bk').addEventListener('change',e=>{F.bk=e.target.value;build();});
+function setThru(v){ if(v) store.thru=v; else delete store.thru; save(); build(); }
+document.getElementById('thru').addEventListener('change',e=>setThru(e.target.value));
+document.getElementById('thruTag').addEventListener('click',()=>setThru(''));
 document.getElementById('planMode').addEventListener('change',e=>{store.plan=e.target.checked;save();build();
   if(store.plan&&dbKind==='supabase'&&!isEditor) openSignin(); });
 document.getElementById('viewSeg').addEventListener('click',e=>{const b=e.target.closest('[data-view]'); if(!b)return; store.view=b.dataset.view; save(); build();});
