@@ -537,6 +537,11 @@ body.ksheet .top{position:static}   /* the board's header (220px on a phone) let
 .dl dd.mono{font-family:var(--f-num);font-size:var(--t-foot);font-variant-numeric:tabular-nums}
 .dl dd a{color:var(--navy);text-decoration:none;border-bottom:1px solid var(--line)}
 .dl dd a:hover{border-bottom-color:var(--navy)}
+/* An opened card's links (website, phone, email, vendor application, Sheet row) were 17px tall on a phone (phone check,
+   2026-12-17). On a touch screen the tap area reaches 13px above and below the text; the negative margin keeps the
+   layout where it was, and the underline moves from the border (which the padding would push down) to the text. */
+@media (pointer:coarse){ .dl dd a{display:inline-block;padding:13px 0;margin:-13px 0;border-bottom:0;
+  text-decoration:underline;text-decoration-color:var(--line);text-decoration-thickness:1px;text-underline-offset:3px} }
 .dl dd input.fld{font:inherit;font-size:var(--t-foot);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:100%;min-width:0}
 .dl dd select.fld{font:inherit;font-size:var(--t-foot);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:100%}
 .dl dd input.fld:focus{border-color:var(--navy);outline:none}

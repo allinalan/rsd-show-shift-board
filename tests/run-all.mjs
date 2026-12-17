@@ -3220,6 +3220,17 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(/id="thruTag"/.test(html) && /id="thruOff"|data-thru-off/.test(html), 'while it is on, a tag beside the Filters button and a line at the end of the board say so, each with a way to turn it off');
   });
 
+  await section('index.html: an opened card\'s links are big enough to tap on a phone (2026-12-17)', async () => {
+    // the website, phone, email, vendor application and Sheet row links were 17px tall on a phone (phone-check found it)
+    const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
+    const r = html.match(/@media \(pointer:coarse\)\{ \.dl dd a\{([^}]*)\}/);
+    ok(!!r && /display:inline-block/.test(r[1]) && /padding:13px 0/.test(r[1]) && /margin:-13px 0/.test(r[1]),
+      'on a touch screen a card link reaches 13px above and below its text (43px to tap), and the layout stays put');
+    ok(!!r && /border-bottom:0/.test(r[1]) && /text-decoration:underline/.test(r[1]), 'its underline stays under the text, not under the padding');
+    const d = html.match(/const d=\(label,v,mono,href\)=>[^\n]*\n[^\n]*/);
+    ok(!!d && /<a href="\$\{esc\(href\)\}"/.test(d[0]), 'the card\'s links are the .dl dd a the rule sizes');
+  });
+
   await section('index.html: today moves on when the page is left open overnight (Alan, 2026-12-05)', async () => {
     // a Home Screen app or a tab left open is resumed, not loaded again: TODAY was set once at load, so on Saturday
     // the board still said Friday the 4th was today
