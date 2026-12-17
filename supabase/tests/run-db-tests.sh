@@ -1,5 +1,5 @@
 #!/bin/bash
-# Executes the coverage-request change (finding A3, and since 2026-12-02 the same for drops: drop-principal.sql; since 2026-12-08 answering in SUNNY: coverage-answers.sql) on a DISPOSABLE local Postgres 17 that mirrors the live board
+# Executes the coverage-request change (finding A3, and since 2026-12-02 the same for drops: drop-principal.sql; since 2026-12-08 answering in SUNNY: coverage-answers.sql; since 2026-12-17 asking the team: coverage-open.sql) on a DISPOSABLE local Postgres 17 that mirrors the live board
 # project, step by step in release order, with tests after every step. Nothing here talks to Supabase.
 #
 #   bash supabase/tests/run-db-tests.sh                 # makes its own throwaway cluster (initdb) on a unix socket
@@ -113,6 +113,21 @@ say "ANSWER 3: rollback, anon's EXECUTE revoked"
 "${PG[@]}" -c "revoke execute on function coverage_answer_v2(jsonb, text), coverage_decide_v2(jsonb, text) from anon"
 "${API[@]}" -v phase=revoked -f "$T/60-answers.sql"
 "${PG[@]}" -c "grant execute on function coverage_answer_v2(jsonb, text), coverage_decide_v2(jsonb, text) to anon"
+say "OPEN 1: supabase/coverage-open.sql (as postgres): asking the team, the first yes wins"
+"${PG[@]}" -f "$REPO/supabase/coverage-open.sql" >/dev/null
+"${PG[@]}" -f "$REPO/supabase/coverage-open.sql" >/dev/null   # safe to run again
+"${API[@]}" -v phase=open -f "$T/70-open.sql"
+PGBIN=$PGBIN SOCK=$SOCK DB=$DB SUPER=$SUPER PHASE=open bash "$T/concurrency.sh"
+OSTATE="select md5(pg_get_functiondef('coverage_open_v1(jsonb,text)'::regprocedure)) || ' ' || (select proacl::text from pg_proc where proname = 'coverage_open_v1') || ' ' || md5(pg_get_functiondef('coverage_take_v1(jsonb,text)'::regprocedure)) || ' ' || (select proacl::text from pg_proc where proname = 'coverage_take_v1')"
+OSTEPS=$("${PG[@]}" -At -c "$OSTATE")
+say "OPEN 2: rollback, SUNNY's caller row paused (coverage-rollback-pause.sql)"
+"${PG[@]}" -f "$REPO/supabase/coverage-rollback-pause.sql" >/dev/null
+"${API[@]}" -v phase=paused -f "$T/70-open.sql"
+"${PG[@]}" -c "update coverage_callers set active = true where name = 'sunny'"
+say "OPEN 3: rollback, anon's EXECUTE revoked"
+"${PG[@]}" -c "revoke execute on function coverage_open_v1(jsonb, text), coverage_take_v1(jsonb, text) from anon"
+"${API[@]}" -v phase=revoked -f "$T/70-open.sql"
+"${PG[@]}" -c "grant execute on function coverage_open_v1(jsonb, text), coverage_take_v1(jsonb, text) to anon"
 say "the final schema.sql (fresh database, as postgres): same function text and grants as the step files"
 "${P[@]}" -U "$SUPER" -d postgres -c "create database ${DB}_final owner postgres"
 "${P[@]}" -U "$SUPER" -d "${DB}_final" -f "$M/01-platform-db.sql"
@@ -131,7 +146,10 @@ echo "drop steps : $DSTEPS"; echo "drop schema: $DFIN"
 "${SU[@]}" -c "select t.check('final', 'schema.sql ends in the same drop_request_v2 and drop_request text and grants as the DROP steps', \$\$$DFIN\$\$ = \$\$$DSTEPS\$\$)" >/dev/null
 AFIN=$("${P[@]}" -U postgres -d "${DB}_final" -At -c "$ASTATE")
 echo "answer steps : $ASTEPS"; echo "answer schema: $AFIN"
-"${SU[@]}" -c "select t.check('final', 'schema.sql ends in the same coverage_answer_v2 and coverage_decide_v2 text and grants as the ANSWER step', \$\$$AFIN\$\$ = \$\$$ASTEPS\$\$)" >/dev/null
+"${SU[@]}" -c "select t.check('final', 'schema.sql ends in the same coverage_answer_v2 and coverage_decide_v2 text and grants as the ANSWER step', \$\$AFIN\$\$ = \$\$ASTEPS\$\$)" >/dev/null
+OFIN=$("${P[@]}" -U postgres -d "${DB}_final" -At -c "$OSTATE")
+echo "open steps : $OSTEPS"; echo "open schema: $OFIN"
+"${SU[@]}" -c "select t.check('final', 'schema.sql ends in the same coverage_open_v1 and coverage_take_v1 text and grants as the OPEN step', \$\$$OFIN\$\$ = \$\$$OSTEPS\$\$)" >/dev/null
 "${P[@]}" -U "$SUPER" -d postgres -c "drop database ${DB}_final"
 
 say "RESULT"

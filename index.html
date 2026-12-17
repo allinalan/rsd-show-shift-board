@@ -1732,9 +1732,11 @@ function coverageMap(rows){
     const c=r&&r.data; if(!c||typeof c!=='object') return;
     // a drop (2026-12-01, SUNNY's Drop shift) has no cover: "Drop asked", and once the one other rep that day is texted, who
     const drop=c.kind==='drop';
-    if(!COV_OPEN.includes(c.status)||(!drop&&!str(c.cover))||!str(c.requester)) return;   // ended, unknown or half-written: nothing
-    const waiting=c.status==='asking-cover', cover=drop?(str(c.partner)?c.partner.trim():''):c.cover.trim(), requester=c.requester.trim();
-    const mark={text:drop?(waiting&&cover?'Drop asked · waiting on '+cover:'Drop asked'):(waiting?'Waiting on ':'Coverage asked: ')+cover,cover,requester,status:c.status,waiting,drop};
+    // an open ask (SUNNY's Ask everyone, 2026-12-17) has no cover until the first teammate says yes: "Asked the team", then who took it
+    const open=!drop&&c.open===true;
+    if(!COV_OPEN.includes(c.status)||(!drop&&!open&&!str(c.cover))||!str(c.requester)) return;   // ended, unknown or half-written: nothing
+    const waiting=c.status==='asking-cover', cover=drop?(str(c.partner)?c.partner.trim():''):(str(c.cover)?c.cover.trim():''), requester=c.requester.trim();
+    const mark={text:drop?(waiting&&cover?'Drop asked · waiting on '+cover:'Drop asked'):open?(cover?'Taken by '+cover:'Asked the team'):(waiting?'Waiting on ':'Coverage asked: ')+cover,cover,requester,status:c.status,waiting,drop,open};
     (Array.isArray(c.slots)?c.slots:[]).forEach(s=>{
       if(!s||!str(s.event)) return;
       const b=idx(s.booth), sh=idx(s.shift), d=idx(s.day);
@@ -1752,7 +1754,7 @@ const covHolds=(mark,rep)=>!!mark&&String(rep||'').split(' / ').some(n=>n.trim()
 /* coverage-map:end */
 let covMap=new Map(), covSig='[]', covSeq=0, covSub=false, covTimer=0;
 const covAt=(key,rep)=>{ if(!covMap.size) return null; const c=covMap.get(key); return c&&covHolds(c,rep)?c:null; };
-const covHtml=c=>c?`<span class="covask" title="${c.drop?esc(c.requester)+' asked to drop this shift. '+(c.waiting&&c.cover?esc(c.cover)+' has been texted; it is emptied once they reply YES.':'Nothing changes until a coordinator approves and they confirm by text.'):esc(c.requester)+' asked '+esc(c.cover)+' to cover. '+(c.waiting?esc(c.cover)+' has been texted; the shift moves once they reply YES.':'Nothing moves until both say YES by text.')}">${esc(c.text)}</span>`:'';
+const covHtml=c=>c?`<span class="covask" title="${c.open?(c.cover?esc(c.cover)+' said yes first in SUNNY to '+esc(c.requester)+'\'s ask. The shift moves once it goes through.':esc(c.requester)+' asked the team in SUNNY. The first teammate to say yes takes it.'):c.drop?esc(c.requester)+' asked to drop this shift. '+(c.waiting&&c.cover?esc(c.cover)+' has been texted; it is emptied once they reply YES.':'Nothing changes until a coordinator approves and they confirm by text.'):esc(c.requester)+' asked '+esc(c.cover)+' to cover. '+(c.waiting?esc(c.cover)+' has been texted; the shift moves once they reply YES.':'Nothing moves until both say YES by text.')}">${esc(c.text)}</span>`:'';
 async function loadCoverage(){
   if(!(dbKind==='supabase'&&db&&db.client)) return;   // the seed preview has no coverage asks
   const seq=++covSeq;
@@ -3494,12 +3496,14 @@ P('impGo').addEventListener('click',async()=>{
 P('btnSettings').addEventListener('click',()=>{ closePanels(); P('stName').value=settings.name||''; P('stShort').value=settings.short||''; P('stCode').value=settings.code||''; P('stMeetings').value=(settings.meetings||[]).join('\n'); P('stRoster').value=(settings.roster||[]).join('\n'); P('setPanel').hidden=false; });
 P('stCancel').addEventListener('click',closePanels);
 P('stGo').addEventListener('click',async()=>{
-  // fields this panel doesn't show (former: reps who left, kept by the morning roster sync) survive a save
+  // fields this panel doesn't show survive a save: former (reps who left, kept by the morning roster sync) and coverage
+  // (who may ask for coverage, written by the mini). A save is a merge (update = merge_doc), never a whole-document set:
+  // the old .set() wiped settings/division.coverage until the mini's next publish (2026-12-17, 4:28-4:34pm; overnight none).
   const s={former:settings.former||[],rosterSyncedAt:settings.rosterSyncedAt||null,name:P('stName').value.trim()||DEFAULT_SETTINGS.name,short:P('stShort').value.trim()||DEFAULT_SETTINGS.short,code:P('stCode').value.trim(),
     roster:P('stRoster').value.split('\n').map(x=>x.trim()).filter(Boolean),
     meetings:P('stMeetings').value.split('\n').map(x=>x.trim()).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)).sort(),updatedAt:new Date().toISOString()};
   if(!db){ settings=Object.assign({},DEFAULT_SETTINGS,s); build(); closePanels(); toast('Saved on this device only'); return; }
-  try{ await db.doc('settings/division').set(s); closePanels(); toast('Settings saved for everyone'); }catch(err){ toastErr('Couldn\'t save settings — check your edit access'); }
+  try{ await db.doc('settings/division').update(s); closePanels(); toast('Settings saved for everyone'); }catch(err){ toastErr('Couldn\'t save settings — check your edit access'); }
 });
 
 P('copy').addEventListener('click',()=>{

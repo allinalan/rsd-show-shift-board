@@ -1,5 +1,5 @@
 #!/bin/bash
-# Concurrency for coverage requests: N separate sessions (as PostgREST: authenticator -> anon) fire at once.
+# Concurrency for coverage requests (and, with PHASE=open, for taking an open ask): N separate sessions (as PostgREST: authenticator -> anon) fire at once.
 # With HOLD=1 a superuser session holds the function's advisory lock first, so every request is in flight and queued
 # on that lock when it is let go; with HOLD=0 they simply race. Called by run-db-tests.sh with PGBIN SOCK DB SUPER PHASE.
 set -euo pipefail
@@ -28,6 +28,29 @@ race() {
   echo "[$PHASE $label] $(sort <<< "$RES" | uniq -c | tr '\n' ';')"
 }
 check() { su "select t.check('C $PHASE', \$\$$1\$\$, $2, \$\$$3\$\$)" >/dev/null; }
+
+# ---------- asking the team (coverage-open.sql, 2026-12-17): the first yes wins, every time ----------
+# PHASE=open runs only these (run-db-tests.sh calls it after the OPEN step); the request races above ran before.
+if [ "$PHASE" = open ]; then
+  su "select t.reset_window(); select t.set_open_on(true);" >/dev/null
+  ask() { "${PSQL[@]}" -U authenticator -c "select t.api('anon', t.ov1(t.oreq('Casey Lin', jsonb_build_array(t.slot('race-open', 0, 0, $1, 30)), '[\"Morgan Diaz\",\"Quinn Hale\",\"Avery Stone\",\"Jordan Reyes\"]', t.link('Casey Lin')), t.secret('sunny')))->'r'->>'id'"; }
+  takes() { local id=$1; for r in 'Morgan Diaz' 'Quinn Hale' 'Avery Stone' 'Jordan Reyes'; do echo "t.tk1(t.take('$id', '$r', t.link('$r')), t.secret('sunny'))"; done; }
+  # T1: the four offered teammates tap Yes at the same moment (a free race)
+  ID=$(ask 0); calls=(); while IFS= read -r l; do calls+=("$l"); done < <(takes "$ID")   # bash 3.2: no mapfile
+  race T1 0 "${calls[@]}"
+  check "T1 four yeses at once: exactly one taker recorded" "$OKS = 1 and coalesce(t.cov('$ID')->>'cover', '') <> ''" "$RES"
+  check "T1 the other three were told who was first" "$(grep -c 'already took this one' <<< "$RES") = 3" "$RES"
+  # T2: the row is held locked first (as the mini's merge would), so all four queue on it, then it is let go
+  ID=$(ask 1); calls=(); while IFS= read -r l; do calls+=("$l"); done < <(takes "$ID")   # bash 3.2: no mapfile
+  "${PSQL[@]}" -U "$SUPER" -c "begin; select 1 from coverage where id = '$ID' for update; select pg_sleep(1.5); commit;" >/dev/null & hp=$!
+  sleep 0.4
+  race T2 0 "${calls[@]}"
+  wait "$hp" 2>/dev/null || true
+  check "T2 four yeses queued on a held row: exactly one taker recorded" "$OKS = 1 and coalesce(t.cov('$ID')->>'cover', '') <> ''" "$RES"
+  check "T2 the other three were told who was first" "$(grep -c 'already took this one' <<< "$RES") = 3" "$RES"
+  su "select t.reset_window()" >/dev/null
+  exit 0
+fi
 
 # C1: the same show shift asked six times at once (six reps)
 su "select t.reset_window()" >/dev/null
