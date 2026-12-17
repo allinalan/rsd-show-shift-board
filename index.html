@@ -576,7 +576,8 @@ body.ksheet .top{position:static}   /* the board's header (220px on a phone) let
   border-radius:3px;padding:0 5px;white-space:nowrap;flex:none}
 .gboin .spot{margin-left:2px}
 /* where an application date came from (scripts/lib/app-dates.mjs): a small line under the date, the page's own words
-   under that. Last year's estimate gets the same dashed "est." edge as a rolled booth spot; research disagreeing with a
+   under that. Last year's estimate gets the same dashed "est." edge as a rolled booth spot, and so does next year's guess
+   under a passed deadline (.next, 2026-12-15); research disagreeing with a
    date typed in by hand sits on the warn ground (ink on it, 4.5:1 or better in both themes). */
 .srctag{display:block;width:fit-content;font-family:var(--f-body);font-size:var(--t-cap2);font-weight:400;color:var(--ink-3);margin-top:3px}
 .srctag a{color:inherit}
@@ -2413,6 +2414,16 @@ const rollAppDates=(e,Y,fromYear)=>{ const out={};
     if(!from||n<1||n>3){ out[f]=''; out[f+'Source']=null; continue; }
     out[f]=shiftYears(from.date,n); out[f+'Source']={kind:'rolled',from:from.date,fromYear:from.year}; }
   return out; };
+/* Next year's deadline, a guess (Alan, 2026-12-15, Start on The Sun's plan: a passed deadline "does give us an indicator on
+   when next year's deadlines are"). nextYearLikely is the lib's: a date before today, the same day a year on (Feb 29 ->
+   Feb 28), more years while still before today. appNext is the line under a passed deadline (a rolled one counts from the
+   date it really came from, so it never drifts). Display only: never saved, never an input's value, never sent. */
+const nextYearLikely=(iso,today)=>{ iso=String(iso??'').trim(); today=String(today??'').trim();
+  if(!APP_ISO.test(iso)||!APP_ISO.test(today)||iso>=today) return '';
+  let n=1; while(shiftYears(iso,n)<today&&n<200) n++; return shiftYears(iso,n); };
+const appNext=(e,f,today)=>{ const s=f==='applyBy'?appSrc(e,f):null; if(!s||!nextYearLikely(e[f],today)) return '';
+  const n=(s.kind==='rolled'&&nextYearLikely(s.from,today))||nextYearLikely(e[f],today), [y,m,d]=n.split('-').map(Number);
+  return `<span class="srctag est next" title="This year's deadline a year on: a guess until next year's is posted. Shown here only, never saved or sent.">Next year's likely about ${appEsc(new Date(y,m-1,d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}))} (estimate)</span>`; };
 const appMD=iso=>{ if(!APP_ISO.test(String(iso||''))) return ''; const [y,m,d]=iso.split('-').map(Number); return new Date(y,m-1,d).toLocaleDateString('en-US',{month:'short',day:'numeric'}); };
 const appHost=u=>{ try{ const x=new URL(String(u)); return /^https?:$/.test(x.protocol)?x.hostname.replace(/^www\./,''):''; }catch(err){ return ''; } };
 const appLink=u=>{ const h=appHost(u); return h?`<a href="${appEsc(u)}" target="_blank" rel="noopener">${appEsc(h)}</a>`:'a page'; };
@@ -2626,8 +2637,8 @@ function bodyHtml(e){
   const setSel=`<div class="dl"><dt>Indoor or outdoor</dt><dd><select class="fld" data-f="setting">${SETTINGS.map(([v,l])=>`<option value="${v}"${(e.setting||'')===v?' selected':''}>${l}</option>`).join('')}</select></dd></div>`;
   const settingLabel=(SETTINGS.find(x=>x[0]===(e.setting||''))||['',''])[1];
   const appLabel=k=>{ const v=e[k]; if(!v) return ''; const dd=fromISO(v); return dd?dd.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})+(k==='applyBy'&&dd<TODAY?' — passed':''):v; };
-  const appDl=(label,k)=>{ const v=appLabel(k); return `<div class="dl"><dt>${label}</dt><dd class="${v?'':'empty'}">${v?esc(v)+appTag(e,k):'not listed yet'}</dd></div>`; };
-  const appEd=(label,k)=>`<div class="dl"><dt>${label}</dt><dd><input class="fld" type="date" data-f="${k}" value="${esc(e[k]||'')}" aria-label="${label}">${appTag(e,k)}</dd></div>`;
+  const appDl=(label,k)=>{ const v=appLabel(k); return `<div class="dl"><dt>${label}</dt><dd class="${v?'':'empty'}">${v?esc(v)+appTag(e,k)+appNext(e,k,iso(TODAY)):'not listed yet'}</dd></div>`; };
+  const appEd=(label,k)=>`<div class="dl"><dt>${label}</dt><dd><input class="fld" type="date" data-f="${k}" value="${esc(e[k]||'')}" aria-label="${label}">${appTag(e,k)}${appNext(e,k,iso(TODAY))}</dd></div>`;
   const subLen=String(e.submissionNotes||'').length;
   const subEd=`<div class="dl wide"><dt>Submission notes for Cutco</dt><dd><textarea class="fld" data-f="submissionNotes" rows="3" maxlength="${SUBMISSION_MAX}" placeholder="What Cutco's events team should know: booth number to ask for, returning vendor since 2022, promoter already contacted…">${esc(e.submissionNotes||'')}</textarea>`+
     `<span class="cnt" data-cnt>${subLen}/${SUBMISSION_MAX} · goes in the Booking Request's comments</span></dd></div>`;

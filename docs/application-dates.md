@@ -13,7 +13,7 @@ Each show, in "Promoter, cost & VC details" (edited in Plan mode, read-only for 
 | Shown as | Field | Notes |
 |---|---|---|
 | Application opens | `applyOpens` (YYYY-MM-DD) + `applyOpensSource` | |
-| Application deadline | `applyBy` (YYYY-MM-DD) + `applyBySource` | "— passed" once it is behind us |
+| Application deadline | `applyBy` (YYYY-MM-DD) + `applyBySource` | "— passed" once it is behind us, and next year's guess under it (below) |
 | Submission notes for Cutco | `submissionNotes` | 350 characters at most, with a counter |
 | Team notes (never sent to Cutco) | `notes` | was "Notes for the booking request" until 2026-10-26 |
 
@@ -31,6 +31,15 @@ The tag under each date (`scripts/lib/app-dates.mjs`, the page's `app-dates` blo
 - under a Manual date, in amber: `Research found Nov 15 on fairtest.org, your date kept`.
 
 A date with no tag (typed before tags existed) counts as Manual: a person's, never overwritten.
+
+**Next year's deadline, a guess** (Alan, 2026-12-15, to The Sun: passed deadlines "give us an indicator on when next
+year's deadlines are! In the show shift board make sure that is indicated"; he said Start to the plan). Under a deadline
+that has passed, whatever its tag, one more dashed line: `Next year's likely about Nov 1, 2027 (estimate)`. It is the same
+day a year on (Feb 29 -> Feb 28), more years while that is still behind today, and a rolled date counts from the date it
+really came from. `nextYearLikely` in the lib, the same in the page's block; `appNext` draws it. It shows in the read view
+and under the date field in Plan mode (a line under the field; the field still holds the saved date). Display only: never
+saved, never a field's value, never in quick add or a roll, never sent, never in a Booking Request (the sweep reads
+`applyBy` itself). The tests hold all of that, and the opens date gets no guess.
 
 ## Research (the preflight, and the booking sweep's research step)
 

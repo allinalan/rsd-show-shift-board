@@ -535,6 +535,10 @@ editors only). Editors read and ask, at most 3 open each; only the service key m
   to Cutco (label "Team notes (never sent to Cutco)"). The page and `board.mjs` load the lib's rules; the tests hold the page's
   copy to it. The Show Research switches (rsd-shift-picking `config/divisions/<id>.json` `showResearch`, The Block's rules)
   reach `board-research.mjs apply` as `--app-dates` and `--manual-wins`.
+  **Next year's deadline** (2026-12-15, Alan: Start on The Sun's plan): under a passed deadline, a dashed
+  "Next year's likely about <Mon D, YYYY> (estimate)" line (`nextYearLikely` in the lib and the block, `appNext`), in the
+  read view and under the Plan-mode date field. Same day a year on (Feb 29 -> Feb 28), more years while still behind today.
+  Display only: never saved, never a field's value, never sent or put in a Booking Request (the tests hold it).
 - **A show's shifts and booths are saved so two screens never undo each other** (stage 3, 2026-10-27: two coordinators
   type at the January 13 meeting). The page saves one slot with `set_slot` (written only if the slot still holds what the
   page showed; otherwise nothing changes and the coordinator is told who has it) and any other change to `booths` (add or
