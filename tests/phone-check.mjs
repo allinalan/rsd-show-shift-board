@@ -21,6 +21,7 @@
 
       node tests/phone-check.mjs              headless Chromium
       node tests/phone-check.mjs --shots      also saves a screenshot of every view and size to out/phone-check/
+      node tests/phone-check.mjs --only=1366  one size (375, 390, 1000 or 1366), so the four can run side by side
       node tests/phone-check.mjs --headed     in a window you can watch
 
   Exit 0: every check passed · 1: a check failed · 2: it couldn't run (no Playwright, no browser, the page didn't load).
@@ -48,6 +49,8 @@ const SIZES = [
   { name: 'desktop 1000', w: 1000, h: 800, phone: false },
   { name: 'laptop 1366', w: 1366, h: 768, phone: false },
 ];
+const ONLY = [...args].filter(a => a.startsWith('--only=')).flatMap(a => a.slice(7).split(',')).map(Number);
+if (ONLY.some(w => !SIZES.some(s => s.w === w))) { console.log(`CAN'T RUN: --only takes ${SIZES.map(s => s.w).join(', ')}`); process.exit(2); }
 const MIN_TAP_H = 32, MIN_TAP_W = 24, MIN_TEXT_PX = 11;
 
 const cantRun = msg => { console.log(`CAN'T RUN: ${msg}`); process.exit(2); };
@@ -120,7 +123,7 @@ try { browser = await chromium.launch({ headless: !HEADED }); } catch (e) { srv.
 if (SHOTS) fs.mkdirSync(SHOT_DIR, { recursive: true });
 
 try {
-  for (const size of SIZES) {
+  for (const size of SIZES.filter(s => !ONLY.length || ONLY.includes(s.w))) {
     const ctx = await browser.newContext({ viewport: { width: size.w, height: size.h }, serviceWorkers: 'block',
       isMobile: size.phone, hasTouch: size.phone, deviceScaleFactor: SHOTS ? 2 : 1 });
     const page = await ctx.newPage();
@@ -193,13 +196,13 @@ try {
       const cost = await page.evaluate(() => {
         const heads = [...document.querySelectorAll('#board .sg-show')].filter(h => !h.closest('.k-closed')), name = h => h.querySelector('.gn').textContent;
         const tag = h => h.querySelector('.sg-cost'), box = x => x.getBoundingClientRect();
-        const words = /^Cost (\$[\d,]+(\/mo|\/yr)?( · \$[\d,]+\/shift( if full)?( · \$[\d,]+ shared Fri\/Sun)?)?|Free|not listed)$/;
-        return { shows: heads.length, perShift: heads.filter(h => tag(h) && /\/shift/.test(tag(h).textContent)).length,
+        const words = /^((Confirmed cost|Last year's cost|Unconfirmed cost|Cost) (\$[\d,]+(\/mo|\/yr)?( · \$[\d,]+\/shift( if full)?( · \$[\d,]+ shared Fri\/Sun)?)?|Free)|Cost not (announced yet|listed))$/;
+        return { shows: heads.length, labelled: heads.filter(h => tag(h) && tag(h).querySelector('[class^=cs-]')).length, perShift: heads.filter(h => tag(h) && /\/shift/.test(tag(h).textContent)).length,
           none: heads.filter(h => !tag(h) || !tag(h).getClientRects().length).map(name), odd: heads.filter(h => tag(h) && !words.test(tag(h).textContent)).map(h => tag(h).textContent),
           out: heads.filter(h => tag(h) && [...tag(h).children].some(x => box(x).right > Math.min(innerWidth, box(h).right) + 1)).map(name),
           moved: heads.filter(h => tag(h) && Math.abs(box(tag(h)).left - box(h.querySelector('.gn')).left) > 2).map(name) };
       });
-      check(cost.shows > 0 && cost.perShift > 0 && !cost.none.length && !cost.odd.length && !cost.out.length && !cost.moved.length, `${size.name} · Grid: every show says its cost and cost per shift right under its name, nothing cut off`, [JSON.stringify(cost)]);
+      check(cost.shows > 0 && cost.perShift > 0 && cost.labelled > 0 && !cost.none.length && !cost.odd.length && !cost.out.length && !cost.moved.length, `${size.name} · Grid: every show says its cost, how sure it is and the cost per shift right under its name, nothing cut off`, [JSON.stringify(cost)]);
       check(g.stuck <= size.h * .2, `${size.name} · Grid: the pinned bar leaves the board at least 80% of the screen`, [`${g.stuck}px of ${size.h}`]);
       const sw = await page.evaluate(async () => {
         const wait = () => new Promise(r => setTimeout(r, 60)), $ = i => document.getElementById(i), names = () => [...document.querySelectorAll('#board .sg-show')];
@@ -285,6 +288,7 @@ try {
       if (!btn) return { none: true };
       btn.scrollIntoView({ block: 'center' }); btn.click(); await wait(100);
       const pop = document.getElementById('pickpop'), q = document.getElementById('pickq');
+      await Promise.all(pop.getAnimations().map(a => a.finished.catch(() => {})));   // measured once it has finished opening, however busy the machine
       const at = () => { const r = pop.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; };
       const typed = () => q.dispatchEvent(new Event('input'));   // what a letter typed does: the list is drawn and placed again
       q.value = 'a'; typed(); const before = at();
@@ -318,7 +322,19 @@ try {
       }
       if (SHOTS) await page.screenshot({ path: path.join(SHOT_DIR, `${size.w}-coordinator-${view}.png`) });
     }
+    // how sure a price is: the picker in an opened show (Alan, 2026-12-18), there for a coordinator and gone for a rep
     await page.click('[role=tab][data-view=grid]'); await page.waitForTimeout(250);
+    {
+      const pick = await page.evaluate(async () => {
+        const wait = () => new Promise(r => setTimeout(r, 120)), P = document.getElementById('planMode'), row = [...document.querySelectorAll('#board .sg-show')].find(h => h.querySelector('[class^=cs-]'));
+        const id = row.closest('[data-id]').dataset.id, see = () => document.querySelector(`#board [data-id="${CSS.escape(id)}"] select[data-cost-mark]`);
+        row.querySelector('.glink').click(); await wait();
+        const s = see(), r = { there: !!s, opts: s ? [...s.options].map(o => o.textContent).join() : '', h: s ? Math.round(s.getBoundingClientRect().height) : 0 };
+        P.click(); await wait(); r.rep = !!see(); P.click(); await wait();
+        document.querySelector(`#board [data-id="${CSS.escape(id)}"] .glink`).click(); await wait(); return r;
+      });
+      check(pick.there && pick.opts === "Confirmed,Last year's price,Unconfirmed" && pick.h >= MIN_TAP_H && !pick.rep, `${size.name}: a coordinator can say how sure a price is, a rep can't`, [JSON.stringify(pick)]);
+    }
     const cm = await page.evaluate(async () => {
       const wait = () => new Promise(r => setTimeout(r, 80)), $ = i => document.getElementById(i), vis = e => !!(e && e.getClientRects().length);
       const shows = () => document.querySelectorAll('#board .sg-show').length;

@@ -246,6 +246,12 @@ async function main() {
     if (t(e.vcStatus) !== spans[0].vcStatus) patch.vcStatus = spans[0].vcStatus;
     const split = spans.length > 1 ? spans : null;
     if (JSON.stringify(e.vcMonths ?? null) !== JSON.stringify(split)) patch.vcMonths = split;
+    // The price is never touched here, but once VC has the month Booked at the very price the board shows, it is marked
+    // confirmed (Alan, 2026-12-18: label every cost confirmed, last year's or unconfirmed; the page's costState).
+    const first = mesa.months.get(spans[0].vcNumber), vcCost = Math.round(Number(first.eventCost) || 0), mk = e.costMark || {};
+    if (vcCost > 0 && /^booked/i.test(t(first.status)) && vcCost === Number(e.costNum) && !(mk.kind === 'confirmed' && mk.cost === vcCost)) {
+      patch.costMark = { kind: 'confirmed', cost: vcCost, by: 'VectorConnect', at: TODAY };
+    }
     if (Object.keys(patch).length) { patch.vcCheckedAt = TODAY; patches.push({ id: e.id, name: e.name, patch, before: { status: t(e.status), vcStatus: t(e.vcStatus), vcNumber: t(e.vcNumber), dead: !!e.dead } }); }
   }
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];

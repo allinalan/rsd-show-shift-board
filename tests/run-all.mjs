@@ -1850,9 +1850,9 @@ def post(route, text, mention=None, fallback=True, **k):
     e('2026-o', 'Omicron Balloon Fest', '2026-10-23', ['Sarah'], { startDate: '2025-10-24', endDate: '2025-10-26', vcNumber: '00300013', vcStatus: 'Booked', status: 'Booked', days: ['Friday', 'Saturday', 'Sunday'], dates: ['2026-10-23', '2026-10-24', '2026-10-25'] });
     // Mesa: VC keeps one record per calendar month, the board one per weekend (Alan, 2026-10-14: "Mesa should be listed as an event")
     const fss = ['Friday', 'Saturday', 'Sunday'];
-    e('2026-p', 'Mesa Market Place Swapmeet', '2026-10-30', ['Foss'], { days: fss, dates: ['2026-10-30', '2026-10-31', '2026-11-01'], endDate: '2026-11-01' });
+    e('2026-p', 'Mesa Market Place Swapmeet', '2026-10-30', ['Foss'], { days: fss, dates: ['2026-10-30', '2026-10-31', '2026-11-01'], endDate: '2026-11-01', cost: '$2,089', costNum: 2089, costBasis: 'month' });
     e('2026-q', 'Mesa Market Place Swapmeet', '2026-12-11', ['Sean'], { days: fss, dates: ['2026-12-11', '2026-12-12', '2026-12-13'] });
-    e('2026-r', 'Mesa Market Place Swapmeet', '2026-11-13', ['Kendall'], { days: fss, dates: ['2026-11-13', '2026-11-14', '2026-11-15'], vcNumber: '00300099', vcMonths: [{ from: 'x' }] });
+    e('2026-r', 'Mesa Market Place Swapmeet', '2026-11-13', ['Kendall'], { days: fss, dates: ['2026-11-13', '2026-11-14', '2026-11-15'], vcNumber: '00300099', vcMonths: [{ from: 'x' }], cost: '$2,089', costNum: 2089, costBasis: 'month' });
     // booked in VC, not on the board (Alan, 2026-10-26): unstaffed board shows count too; a show on another weekend is named
     e('2026-s', 'Sigma Art Walk', '2026-12-18', [], { status: 'Prospective' });
     e('2026-t', 'Tau Craft Fair', '2026-11-06', [], { status: 'Prospective' });
@@ -1868,7 +1868,7 @@ def post(route, text, mention=None, fallback=True, **k):
       { eventNumber: '00300012', name: 'Nu Artisan Fair', status: 'Promoter Cancelled Event', startDate: '2026-09-18', endDate: '2026-09-20' },
       { eventNumber: '00300013', name: 'Omicron Balloon Fest', status: 'Booked', startDate: '2026-10-23', endDate: '2026-10-25' },
       { eventNumber: '00300020', name: 'Mesa Market Place Swapmeet - October', status: 'Booked', startDate: '2026-10-01', endDate: '2026-10-31', eventCost: 2089 },
-      { eventNumber: '00300021', name: 'Mesa Market Place Swapmeet - November', status: 'Prospective', startDate: '2026-11-01', endDate: '2026-11-30' },
+      { eventNumber: '00300021', name: 'Mesa Market Place Swapmeet - November', status: 'Prospective', startDate: '2026-11-01', endDate: '2026-11-30', eventCost: 2089 },
       { eventNumber: '00300030', name: 'Zeta Home Show', status: 'Booked', startDate: '2026-11-06', endDate: '2026-11-08', city: 'Glendale', location: 'State Farm Stadium', eventCost: 11668.05 },
       { eventNumber: '00300031', name: 'Sigma Art Walk', status: 'Booked - Needs Insurance', startDate: '2026-11-27', endDate: '2026-11-29' },
       { eventNumber: '00300032', name: 'Gilbert Service & Sales Event @ Desert Monks', status: 'Booked', startDate: '2026-11-16', endDate: '2026-11-16' },
@@ -1897,9 +1897,12 @@ def post(route, text, mention=None, fallback=True, **k):
     const A = T('events').get('2026-a'), B = T('events').get('2026-b'), C = T('events').get('2026-c'), D = T('events').get('2026-d'), E = T('events').get('2026-e'), F = T('events').get('2026-f');
     ok(A.vcStatus === 'Booked' && A.status === 'Booked' && A.vcCheckedAt === '2026-10-01', 'event-check: a status change is written in VC\'s words and the board\'s');
     ok(B.vcNumber === '00300002' && B.status === 'Pending Promoter Acceptance', 'event-check: a name match gets its VC number and status');
-    ok(C.vcNumber === '00300020' && C.vcStatus === 'Booked' && C.vcCheckedAt === '2026-10-01' && C.status === 'Booked' && C.cost === undefined && C.vcMonths === undefined,
+    ok(C.vcNumber === '00300020' && C.vcStatus === 'Booked' && C.vcCheckedAt === '2026-10-01' && C.status === 'Booked' && C.cost === undefined && C.costMark === undefined && C.vcMonths === undefined,
       'event-check: a Mesa weekend gets its month\'s VC number and status, and nothing else');
     const P = T('events').get('2026-p'), Q = T('events').get('2026-q'), Rm = T('events').get('2026-r');
+    ok(P.costMark && P.costMark.kind === 'confirmed' && P.costMark.cost === 2089 && P.costMark.by === 'VectorConnect' && P.cost === '$2,089' && P.costSource === undefined,
+      'event-check: a Mesa price VC has Booked for that month is marked confirmed, and the price itself is left alone: ' + JSON.stringify(P.costMark));
+    ok(Rm.costMark === undefined, 'event-check: a Mesa month VC does not have Booked confirms no price');
     ok(P.vcNumber === '00300020' && P.vcStatus === 'Booked' && JSON.stringify(P.vcMonths) === JSON.stringify([
       { from: '2026-10-30', to: '2026-10-31', vcNumber: '00300020', vcStatus: 'Booked' }, { from: '2026-11-01', to: '2026-11-01', vcNumber: '00300021', vcStatus: 'Prospective' }]),
       'event-check: a Mesa weekend that runs into the next month carries both months, day by day: ' + JSON.stringify(P.vcMonths));
@@ -3360,8 +3363,9 @@ def post(route, text, mention=None, fallback=True, **k):
     const m = html.match(/\/\* cost-tag:start[\s\S]*?\*\/([\s\S]*?)\/\* cost-tag:end \*\//);
     ok(!!m, 'index.html: the cost-tag block is marked');
     if (m) {
-      const { costNum, costTag, shiftCost } = new Function(m[1] + '\nreturn { costNum, costTag, shiftCost };')();
-      const say = (cost, costBasis, closed, sc) => costTag({ cost, costBasis }, closed, sc).replace(/<[^>]*>/g, '');
+      const { costNum, costTag, shiftCost, costState, costSaves } = new Function(m[1] + '\nreturn { costNum, costTag, shiftCost, costState, costSaves };')();
+      // a show that has run: the plain words, without how sure the price is (those are below)
+      const say = (cost, costBasis, closed, sc) => costTag({ cost, costBasis }, closed, sc, true).replace(/<[^>]*>/g, '');
       // cost per shift (Alan, the same day: "total cost and cost/shift"), by the rule the charges use (rsd-shift-picking
       // lib/shift-cost.js countSlots): a filled shift is one share; at Mesa two reps on one row's Friday or Sunday are half each
       const day = (date, reps, { ahead = true, row = 'A' } = {}) => reps.map(rep => ({ row, date, rep, ahead }));
@@ -3387,14 +3391,58 @@ def post(route, text, mention=None, fallback=True, **k):
       ok(say('$850') === 'Cost $850' && say('1200') === 'Cost $1,200' && say('$11,668', 'date') === 'Cost $11,668', 'the booth cost, in dollars');
       ok(say('$437.50') === 'Cost $438', 'in whole dollars, as Cards has it');
       ok(say('$4,800', 'month') === 'Cost $4,800/mo' && say('$9,000', 'season') === 'Cost $9,000/yr', 'a cost for the whole month or year says so');
-      ok(say('$0') === 'Cost $0' && say('FREE') === 'Cost Free' && say('free ') === 'Cost Free', 'a show that costs nothing says $0 or Free, as it was written');
-      ok(['', undefined, null, '?', '??', 'TBD', '.'].every(c => say(c) === 'Cost not listed'), 'no cost yet is said, never left blank (a blank reads as free)');
+      ok(say('FREE') === 'Cost Free' && say('free ') === 'Cost Free', 'a show that costs nothing is written Free');
+      ok(['', undefined, null, '?', '??', 'TBD', '.', '$0', '0'].every(c => say(c) === 'Cost not listed'), 'no cost is said, never left blank (a blank reads as free)');
+      // how sure the price is (Alan, the same day: "label them as to whether they're confirmed ... or if they're estimated from
+      // last year, or just unconfirmed. Meaning, if it's zero, it just means that there hasn't been any announcement")
+      const tag = (e, sc) => costTag(e, false, sc).replace(/<[^>]*>/g, ''), vc = { cost: '$300', costNum: 300, costSource: 'VC' };
+      ok(['$0', '0', '', '?', '??', undefined].every(c => costState({ cost: c }) === 'none' && tag({ cost: c }) === 'Cost not announced yet'), '$0, blank or "?": not announced yet');
+      ok(costState({ cost: '$0', costSource: 'VC', vcStatus: 'Booked', lastYear: { cost: '$0' }, costMark: { kind: 'confirmed', cost: 0 } }) === 'none', 'and nothing turns a $0 into a price');
+      ok(costState({ ...vc, vcStatus: 'Booked' }) === 'confirmed' && costState({ ...vc, vcStatus: 'Booked - Needs Insurance' }) === 'confirmed' && tag({ ...vc, vcStatus: 'Booked' }) === 'Confirmed cost $300', 'VectorConnect has it Booked at that price: confirmed');
+      ok(costState({ ...vc, vcStatus: 'Prospective' }) === 'unconfirmed' && costState({ ...vc, vcStatus: 'OK to Book - Need Contract', lastYear: { cost: '$300' } }) === 'lastYear', 'not Booked there yet: the price may be the one our own request sent, so it is not confirmed');
+      ok(costState({ cost: '$620', lastYear: { cost: '$620' } }) === 'lastYear' && costState({ cost: '$1,200', lastYear: { cost: '1200' } }) === 'lastYear' && tag({ cost: '$620', lastYear: { cost: '$620' } }, shiftCost(620, six, false)) === "Last year's cost $620 · $103/shift if full", 'the price the show rolled in with: last year\'s');
+      ok(costState({ cost: '$700', lastYear: { cost: '$620' } }) === 'unconfirmed' && tag({ cost: '$700' }) === 'Unconfirmed cost $700', 'a price with nothing behind it: unconfirmed');
+      const mark = (kind, cost) => ({ costMark: { kind, cost, by: 'JP', at: '2027-01-13' } });
+      ok(costState({ cost: '$700', ...mark('confirmed', 700) }) === 'confirmed' && costState({ cost: '$700', ...mark('lastYear', 700) }) === 'lastYear' && costState({ cost: '$620', lastYear: { cost: '$620' }, ...mark('confirmed', 620) }) === 'confirmed', 'a coordinator\'s mark says which it is');
+      ok(costState({ cost: '$750', ...mark('confirmed', 700) }) === 'unconfirmed' && costState({ cost: '$700', ...mark('sure', 700) }) === 'unconfirmed', 'a mark is for the price it was put on: a new price starts over, whoever wrote it');
+      ok(costState({ ...vc, vcStatus: 'Booked', ...mark('lastYear', 300) }) === 'confirmed', 'Booked in VectorConnect outranks a mark');
+      ok(costState({ cost: 'FREE', lastYear: { cost: 'Free' } }) === 'lastYear' && costState({ cost: 'Free', ...mark('confirmed', 0) }) === 'confirmed' && tag({ cost: 'FREE' }) === 'Unconfirmed cost Free', 'a free show is labelled the same way');
+      ok(costTag({ cost: '$850', lastYear: { cost: '$850' } }, true).replace(/<[^>]*>/g, '') === 'Cost $850', 'a show that is not happening, or has run, has no label');
+      // a price typed on the board: the number everything else reads moves with it, its old backing goes, later years get it as last year's
+      const ev = (id, year, x = {}) => ({ id, year, cost: '$620', ...x });
+      const w = costSaves('$700', ev('2027-a', 2027, { costSource: 'VC', vcStatus: 'Booked' }), [ev('2027-a', 2027, { costSource: 'VC', vcStatus: 'Booked' }), ev('2027-a2', 2027), ev('2027-a3', 2027, { costNum: 620, costSource: 'VC', vcStatus: 'Booked' })],
+        [ev('2028-a', 2028, { lastYear: { cost: '$620', vcNumber: '1' } }), ev('2028-a2', 2028, mark('confirmed', 620))]);
+      ok(w.map(x => x.id).join() === '2027-a,2027-a2,2028-a', 'a typed price goes to the show\'s dates and later years, never over another date\'s or year\'s confirmed price: ' + w.map(x => x.id).join());
+      ok(w[0].patch.cost === '$700' && w[0].patch.costNum === 700 && w[0].patch.costSource === null && w[0].patch.costMark === null && !('lastYear' in w[0].patch), 'the number SUNNY reads moves with it, and the old backing is dropped');
+      ok(w[2].patch.lastYear.cost === '$700' && w[2].patch.lastYear.vcNumber === '1' && costState({ ...ev('2028-a', 2028), ...w[2].patch }) === 'lastYear', 'a later year has it as last year\'s price');
+      ok(costSaves('', ev('2027-a', 2027), [ev('2027-a', 2027)], [])[0].patch.costNum === null, 'cleared: no number');
       ok(say('', 'date', true) === '' && say('$850', 'date', true) === 'Cost $850', 'a show that is not happening only says a cost it has');
       ok(!/<img|onerror/.test(costTag({ cost: '<img onerror=x>' })), 'what was typed is never put on the page as it is');
       ok(costNum({ cost: '$7,070' }) === 7070 && costNum({ cost: '' }) === null, 'the number is the one the rest of the page uses');
     }
     const head = (html.match(/function showHead\(e,ps\)\{[\s\S]*?\n\}/) || [''])[0], facts = (html.match(/function coordFacts\(e,short\)\{[\s\S]*?\n\}/) || [''])[0];
-    ok(/<\/button>\$\{costTag\(e,ps\.key==='closed',costForDate\(e\)\)\}<span class="sg-sub">/.test(head), 'Grid: the cost has its own line right under the name, for a rep and in Coordinator mode alike');
+    ok(/<\/button>\$\{costTag\(e,ps\.key==='closed',costForDate\(e\),wkPast\(e\.weekend\)\)\}<span class="sg-sub">/.test(head), 'Grid: the cost has its own line right under the name, for a rep and in Coordinator mode alike');
+    // the two saves, run from the page with a stand-in for its database
+    const fns = ['saveCost', 'markCost'].map(f => (html.match(new RegExp(`async function ${f}\\([\\s\\S]*?\\n\\}`)) || [''])[0]);
+    ok(fns.every(Boolean), 'index.html: saveCost and markCost found');
+    if (m && fns.every(Boolean)) {
+      const run = async (what, rows, e, arg, { fail = [] } = {}) => { const wrote = {}, said = [];
+        const f = new Function('db', 'toast', 'toastErr', 'seriesOf', 'forwardTargets', 'setOne', 'editorName', 'iso', 'TODAY', m[1] + '\n' + fns.join('\n') + `\nreturn ${what};`)(
+          {}, t => said.push(t), t => said.push('ERR ' + t), () => rows.filter(x => x.year === e.year), () => rows.filter(x => x.year > e.year),
+          async (x, k, v, extra) => { if (fail.includes(x.id)) return false; wrote[x.id] = { [k]: v, ...extra }; return true; }, 'JP', () => '2027-01-13', 0);
+        await f(e, arg); return { wrote, said }; };
+      const R = [{ id: 'a', year: 2027, cost: '$620', lastYear: { cost: '$620' } }, { id: 'b', year: 2027, cost: '$620' }, { id: 'c', year: 2027, cost: '$500' }, { id: 'd', year: 2027, cost: '$620', costSource: 'VC', vcStatus: 'Booked' }, { id: 'z', year: 2028, cost: '$620' }];
+      let x = await run('markCost', R, R[0], 'confirmed');
+      ok(Object.keys(x.wrote).join() === 'a,b' && JSON.stringify(x.wrote.a) === JSON.stringify({ costMark: { kind: 'confirmed', cost: 620, by: 'JP', at: '2027-01-13' } }) && /Confirmed cost: \$620, on 2 dates/.test(x.said[0]),
+        'Confirmed goes on this year\'s dates at the same price, with who and when; never a date at another price, or next year: ' + JSON.stringify(x));
+      x = await run('markCost', R, R[0], 'confirmed', { fail: ['b'] }); ok(/^ERR Marked 1 of 2/.test(x.said[0]), 'a mark that half saved says so');
+      x = await run('markCost', [{ id: 'n', year: 2027, cost: '$0' }], { id: 'n', year: 2027, cost: '$0' }, 'confirmed'); ok(!Object.keys(x.wrote).length, 'a price not announced yet cannot be confirmed');
+      x = await run('saveCost', R, R[0], '$700');
+      ok(Object.keys(x.wrote).sort().join() === 'a,b,c,z' && x.wrote.a.costNum === 700 && x.wrote.a.costMark === null && x.wrote.z.lastYear.cost === '$700' && /unconfirmed/.test(x.said[0]), 'a typed price is saved as unconfirmed, and the coordinator is told: ' + JSON.stringify(x.said));
+      x = await run('saveCost', R, R[0], '$700', { fail: ['a', 'b', 'c', 'z'] }); ok(/^ERR Couldn't save/.test(x.said[0]), 'a save that fails says so');
+    }
+    ok(/costState\(e\)/.test((html.match(/function resultsLine\(e\)\{[\s\S]*?\n\}/) || [''])[0]), 'Cards labels the price the same way');
+    ok(/if\(k==='cost'\)\{ await saveCost\(e,v\); return; \}/.test(html) && /data-cost-mark/.test(html), 'a typed price goes through saveCost, and a coordinator can say how sure it is');
     ok(/costForDate\(e\)/.test((html.match(/function resultsLine\(e\)\{[\s\S]*?\n\}/) || [''])[0]) && /return \{\.\.\.shiftCost\(/.test((html.match(/function costForDate\(e\)\{[\s\S]*?\n\}/) || [''])[0]), 'Cards says the same cost per shift as Grid: one function');
     ok(!!facts && !/costForDate|cost/i.test(facts), 'and not a second time in Coordinator mode\'s facts line');
   });
