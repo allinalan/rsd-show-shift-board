@@ -1194,6 +1194,13 @@ table.sg .sg-show{position:sticky;left:0;z-index:2;padding:8px 10px 8px 14px;bac
 .t-Elite>.sg-show::before{background:var(--elite)} .t-Key>.sg-show::before{background:var(--key)}
 .t-Elite .sg-show .gn{color:var(--elite)} .t-Key .sg-show .gn{color:var(--key)}
 .sg-show .glink{display:block;color:var(--ink)}
+/* the booth cost and the cost per shift have the line under the name, so prices read straight down the page (2026-12-18) */
+.sg-cost{display:block;font-size:var(--t-cap);line-height:16px;color:var(--ink-2)}
+.sg-cost span{white-space:nowrap} .sg-cost i{font-style:normal;color:var(--ink-3)}
+/* three lines in the height of two shift rows, so the cost pushes as few open shifts off the screen as it can */
+.sg-cost+.sg-sub{margin-top:0;line-height:15px} table.sg tbody .sg-show{padding-top:5px!important;padding-bottom:5px}
+.sg-cost b{font-family:var(--f-num);font-variant-numeric:tabular-nums;font-size:var(--t-sub);font-weight:700;color:var(--ink)}
+.sg-cost.none{color:var(--ink-3)}
 .sg-sub{display:block;margin-top:2px;color:var(--ink-3);font-size:var(--t-cap);line-height:16px}
 /* Coordinator mode (2026-12-17): its two top-bar filters, My level out of the way, and the facts line under each show */
 .coord-tool{display:none} body.plan .coord-tool{display:inline-flex} body.plan .lvlbox{display:none}
@@ -1646,15 +1653,54 @@ function results(e){
   const ly=h[String(yearOf(e)-1)];
   return {best,last:(ly&&ly.cpo!=null&&ly.cpo!=='')?{cpo:+ly.cpo,year:yearOf(e)-1,orders:ly.orders}:null,isNew:!best&&!!sb.new,years:h};
 }
+/* cost-tag:start  tests/run-all.mjs runs this block by itself: it may use nothing else from the page
+   The booth cost on a show's own line in Grid (Alan, 2026-12-18: "Reps do look at cost really closely ... make sure that is
+   visible at first"). The whole booth's cost, the number Cards has; /mo or /yr when one cost covers a month's or a year's
+   dates. A show with no cost says so, since a blank reads as free; one that is not happening only says a cost it has.
+   Beside it, the cost per shift (Alan, the same day: "total cost and cost/shift"), by the rule reps are charged by
+   (rsd-shift-picking lib/shift-cost.js, countSlots): every filled shift is one share of the cost. At Mesa two reps on one
+   row's Friday or Sunday are half a share each; one alone, and anyone on a Saturday, is a whole one. A shift still ahead
+   counts as if it will fill ("if full": each share grows with every shift that stays open); one gone by empty never counts.
+   A slot here is {row, date, rep, ahead}; sharpening, set-up and no-shift days are left out before it gets here. */
 const costNum=e=>{ const m=String(e.cost||'').replace(/[^0-9.]/g,''); return m?parseFloat(m):null; };
+const costUsd=n=>'$'+Math.round(n).toLocaleString('en-US');
+function shiftCost(total,slots,mesa){
+  const pair=d=>{ const w=new Date(d+'T12:00:00Z').getUTCDay(); return w===5||w===0; };
+  const shares=list=>{ if(!mesa) return {n:list.length,halves:false};
+    const g={}; list.forEach((s,i)=>{ (g[s.row+'|'+s.date]=g[s.row+'|'+s.date]||{date:s.date,who:new Set()}).who.add(s.rep||'open '+i); });
+    return Object.values(g).reduce((a,x)=>{ const half=x.who.size===2&&pair(x.date); return {n:a.n+(half?1:x.who.size),halves:a.halves||half}; },{n:0,halves:false}); };
+  const on=slots.filter(s=>s.rep), all=shares(slots.filter(s=>s.rep||s.ahead)), so=shares(on);
+  const per=total&&all.n?total/all.n:null;
+  const left=slots.filter(s=>!s.rep&&s.ahead).length;
+  return {filled:on.length,left,iffy:left>0&&on.length+left>1,per,shared:per!=null&&all.halves?per/2:null,now:total&&so.n?total/so.n:null}; }
+function costTag(e,closed,sc){
+  const n=costNum(e), free=/^\s*free\s*$/i.test(e.cost||'');
+  if(!free&&(n==null||isNaN(n))) return closed?'':'<span class="sg-cost none">Cost not listed</span>';
+  const bits=[`Cost <b>${free?'Free':costUsd(n)}</b>${free?'':e.costBasis==='month'?'/mo':e.costBasis==='season'?'/yr':''}`];
+  if(!free&&sc&&sc.per!=null){ bits.push(`<b>${costUsd(sc.per)}</b>/shift${sc.iffy?' if full':''}`); if(sc.shared!=null) bits.push(`${costUsd(sc.shared)} shared Fri/Sun`); }
+  return `<span class="sg-cost">${bits.map(b=>`<span>${b}</span>`).join('<i> · </i>')}</span>`; }
+/* cost-tag:end */
 const monthKey=e=>{const d=wkDate(e.weekend); return d?d.getFullYear()+'-'+d.getMonth():'';};
+/* Every shift of a show for the cost per shift. Today's shifts can still fill; a show that isn't happening has none. */
+function costSlots(e){
+  const out=[], today=iso(TODAY), w=e.weekend; if(e.dead||e.status==='Cancelled'||e.status==='Show Full') return out;
+  boothsOf(e).forEach((b,bi)=>{ const ds=slotDates(b,w);
+    b.shifts.forEach((s,si)=>s.slots.forEach((sl,di)=>{ if(notShift(b.days[di])) return; const rep=val(e,bi,si,di,sl.rep)||''; if(rep==='__X__') return;
+      const date=ds[di]||''; out.push({row:e.id+'|'+bi,date,rep,ahead:date?date>=today:!wkPast(w)}); })); });
+  return out; }
+/* One cost can cover a month's dates (Mesa: each shift counts in the month of its own date, as VectorConnect has it) or a year's. */
+let costRun=null;   // a series' shifts, worked out once per redraw (50 Mesa weekends share them), and forgotten as soon as it is drawn
+function costSeries(e){
+  if(!costRun){ costRun=new Map(); queueMicrotask(()=>{ costRun=null; }); }
+  const k=yearOf(e)+'|'+(seriesKey(e)||e.id); if(!costRun.has(k)){ const of=seriesOf(e); costRun.set(k,{of,slots:of.flatMap(costSlots)}); }
+  return costRun.get(k); }
 function costForDate(e){
-  const c=costNum(e); const basis=e.costBasis||'date';
-  if(c==null) return {total:null,basis,n:1,filled:0,per:null};
-  if(basis==='date'){ const f=filledSlots(e); return {total:c,basis,n:1,filled:f,per:f?c/f:null}; }
-  const members=basis==='month'?seriesOf(e).filter(m=>monthKey(m)===monthKey(e)):seriesOf(e);
-  const filled=members.reduce((s,m)=>s+filledSlots(m),0);
-  return {total:c,basis,n:members.length||1,filled,per:filled?c/filled:null};
+  const c=costNum(e), basis=e.costBasis||'date', total=c==null||isNaN(c)?null:c;
+  let n=1, slots=[];
+  if(total!=null&&basis==='date') slots=costSlots(e);
+  else if(total!=null){ const all=costSeries(e), d=wkDate(e.weekend), mo=d?iso(d).slice(0,7):'';
+    slots=basis==='month'?all.slots.filter(s=>s.date.slice(0,7)===mo):all.slots; n=(basis==='month'?all.of.filter(m=>monthKey(m)===monthKey(e)):all.of).length||1; }
+  return {...shiftCost(total,slots,MESA_RE.test(e.name||'')),total,basis,n};
 }
 const monthName=e=>{const d=wkDate(e.weekend); return d?d.toLocaleString('en-US',{month:'short'}):'';};
 function sellableSlots(e){ let n=0; boothsOf(e).forEach((b,bi)=>b.shifts.forEach((s,si)=>s.slots.forEach((sl,di)=>{ if(notShift(b.days[di]))return; if(val(e,bi,si,di,sl.rep)==='__X__')return; n++; }))); return n; }
@@ -2668,17 +2714,17 @@ function gridCells(cols,byDate,e,b,bi,s,si,ps,P){
    is cut into rows of days. One or the other is drawn, never both (the name picker finds its slot by what is on the page). */
 const OWN=matchMedia('(max-width:860px)'), OWN_DAYS=6;
 /* Coordinator mode's line under a show (Alan, 2026-12-17, all his defaults): the booking status, the application deadline
-   (amber inside 30 days, red inside 7, red once passed on a show not booked), the record (best ever and last year), the cost,
-   and the VC number or "No VC #". Cards keeps its own record and cost line, so there it is the deadline and VC number only. */
+   (amber inside 30 days, red inside 7, red once passed on a show not booked), the record (best ever and last year), and the
+   VC number or "No VC #". The booth cost is on the show's own line, for reps too (costTag, 2026-12-18). Cards keeps its own
+   record and cost line, so there it is the deadline and VC number only. */
 function coordFacts(e,short){
   const s=dueOf(e), dt=dueText(s,e.applyBy), out=[];
   if(!short) out.push(bookWord(e,pickState(e)));
   if(dt) out.push(`<span class="due due-${s.level}">${esc(dt)}</span>`);
-  if(!short){ const r=results(e), cd=costForDate(e);
+  if(!short){ const r=results(e);
     if(r.best) out.push(`<span class="cf"><b>Best</b> ${fk(r.best.cpo)}${r.best.year?` '${String(r.best.year).slice(2)}`:''}</span>`);
     else if(r.isNew) out.push('<span class="cf">New show</span>');
-    if(r.last) out.push(`<span class="cf"><b>Last yr</b> ${fk(r.last.cpo)}</span>`);
-    if(cd.total!=null) out.push(`<span class="cf">$${Math.round(cd.total).toLocaleString('en-US')}${cd.basis==='month'?'/mo':cd.basis==='season'?'/yr':''}</span>`); }
+    if(r.last) out.push(`<span class="cf"><b>Last yr</b> ${fk(r.last.cpo)}</span>`); }
   out.push(e.vcNumber?`<span class="cf">VC ${esc(e.vcNumber)}</span>`:'<span class="cf cf-none">No VC #</span>');
   return `<span class="cfacts">${out.filter(Boolean).join('')}</span>`;
 }
@@ -2687,7 +2733,7 @@ function showHead(e,ps){
   /* the one date label a rep needs while picking: these days may move (64 of 155 shows on 2026-12-17). Cards has all three. */
   const dl=dateLabel(e), est=dl&&dl.cls==='est'?`<span class="sg-est"${dl.title?` title="${esc(dl.title)}"`:''}>${dl.text}</span>`:'';
   const C=plan(), bits=[levelWord(e),esc(String(e.cityState||'').replace(/,\s*AZ$/i,'')),C?'':best,C?'':bookWord(e,ps),est].filter(Boolean);
-  return `<button class="glink" data-gopen="1" aria-expanded="${open.has(e.id)}"><span class="gn">${esc(e.name)}</span></button><span class="sg-sub">${bits.join('<i> · </i>')}</span>${plan()?coordFacts(e):''}`;
+  return `<button class="glink" data-gopen="1" aria-expanded="${open.has(e.id)}"><span class="gn">${esc(e.name)}</span></button>${costTag(e,ps.key==='closed',costForDate(e))}<span class="sg-sub">${bits.join('<i> · </i>')}</span>${plan()?coordFacts(e):''}`;
 }
 function boothHead(e,b,bi){
   const n=e.booths.length>1||b.label?boothTitle(b,bi):'';
@@ -2784,10 +2830,12 @@ function resultsLine(e){
   parts.push(`<span class="res"><b>Last yr</b> ${r.last?fk(r.last.cpo):'<em>—</em>'}</span>`);
   const cd=costForDate(e);
   if(cd.total!=null){
-    const money=v=>'$'+Math.round(v).toLocaleString('en-US');
-    if(cd.basis==='date') parts.push(`<span class="res"><b>Cost</b> ${money(cd.total)} <i>${cd.per!=null?`${money(cd.per)}/shift · ${cd.filled} filled`:'no shifts filled yet'}</i></span>`);
-    else { const win=cd.basis==='month'?monthName(e):String(yearOf(e));
-      parts.push(`<span class="res"><b>Cost</b> ${money(cd.total)}/${cd.basis==='month'?'mo':'yr'} <i>${cd.per!=null?`${money(cd.per)}/shift · ${cd.filled} filled in ${win}`:`no shifts filled in ${win} yet`} · ${cd.n} date${cd.n===1?'':'s'}</i></span>`); }
+    /* the same cost per shift Grid has (costForDate), then what it comes to on the shifts filled so far */
+    const one=cd.basis==='date', win=one?'':' in '+(cd.basis==='month'?monthName(e):yearOf(e)), more=[];
+    if(cd.per!=null){ more.push(`${costUsd(cd.per)}/shift${cd.iffy?' if full':''}`); if(cd.shared!=null) more.push(`${costUsd(cd.shared)} shared Fri/Sun`);
+      more.push(!cd.filled?`no shifts filled${win} yet`:cd.left?`${costUsd(cd.now)} with ${cd.filled} filled${win}`:`${cd.filled} filled${win}`); }
+    if(!one) more.push(`${cd.n} date${cd.n===1?'':'s'}`);
+    parts.push(`<span class="res"><b>Cost</b> ${costUsd(cd.total)}${one?'':cd.basis==='month'?'/mo':'/yr'} <i>${more.join(' · ')}</i></span>`);
   }
   const seN=seSlots(e);
   if(seN) parts.push(`<span class="res se" title="${SETIP}"><b>SE</b> ${seN} sharpening</span>`);
@@ -2872,7 +2920,7 @@ function bodyHtml(e,inGrid){
     `${d('Website',e.website?e.website.replace(/^https?:\/\//,'').slice(0,34):'',false,e.website?(e.website.startsWith('http')?e.website:'https://'+e.website):null)}`+
     `${d('Street address',e.address)}${d('Indoor or outdoor',settingLabel)}`+
     `${d('Vendor application',e.applyUrl?e.applyUrl.replace(/^https?:\/\//,'').slice(0,34):'',false,e.applyUrl?(e.applyUrl.startsWith('http')?e.applyUrl:'https://'+e.applyUrl):null)}${appDl('Application opens','applyOpens')}${appDl('Application deadline','applyBy')}`+
-    `${d('VC event #',e.vcNumber,true)}${d('VC status',e.vcStatus)}${d('Booth cost',(()=>{const cd=costForDate(e); if(cd.total==null)return e.cost; if(cd.basis==='date')return e.cost; return '$'+Math.round(cd.total).toLocaleString('en-US')+' for the whole '+(cd.basis==='month'?'month':'year')+' · '+cd.n+' dates · '+cd.filled+' filled shifts'+(cd.per!=null?' → $'+Math.round(cd.per)+'/shift':'');})(),true)}`+(B?'':`${d('Sheet row',String(e.row),true,rowLink)}`)+(e.submissionNotes?`<div class="dl wide"><dt>Submission notes for Cutco</dt><dd class="notes">${esc(e.submissionNotes)}</dd></div>`:'')+
+    `${d('VC event #',e.vcNumber,true)}${d('VC status',e.vcStatus)}${d('Booth cost',(()=>{const cd=costForDate(e); if(cd.total==null)return e.cost; if(cd.basis==='date')return e.cost; return '$'+Math.round(cd.total).toLocaleString('en-US')+' for the whole '+(cd.basis==='month'?'month':'year')+' · '+cd.n+' dates · '+cd.filled+' filled shifts'+(cd.per!=null?' → '+costUsd(cd.per)+'/shift'+(cd.iffy?' if full':''):'');})(),true)}`+(B?'':`${d('Sheet row',String(e.row),true,rowLink)}`)+(e.submissionNotes?`<div class="dl wide"><dt>Submission notes for Cutco</dt><dd class="notes">${esc(e.submissionNotes)}</dd></div>`:'')+
     (e.notes?`<div class="dl wide"><dt>Team notes (never sent to Cutco)</dt><dd class="notes">${esc(e.notes)}</dd></div>`:'');
   const grids=boothsOf(e).map((b,bi)=>grid(e,b,bi,ps,P)).join('')+
     (P&&B?`<button class="addshift addbooth" data-add-booth="1">+ Add a booth${e.booths.length>1?'':' (splits this show into named booths, like Maricopa)'}</button>`:'');
