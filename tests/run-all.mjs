@@ -3336,6 +3336,36 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(/data-coord-off/.test(html), 'the end of the board says how many shows the two filters hide, with a way to show them');
   });
 
+  await section('index.html: a link that opens the coordinator sign-in (Alan, 2026-12-18)', async () => {
+    // Matt was on the editors list and had never signed in: the only way in is "Coordinator sign in" at the foot of a long
+    // page. The board's address with #signin on the end does what a tap on that link does, then leaves the address without it.
+    const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
+    const m = html.match(/\/\* signin-link:start[\s\S]*?\*\/([\s\S]*?)\/\* signin-link:end \*\//);
+    ok(!!m, 'index.html: the signin-link block is marked');
+    if (m) {
+      const { signinAsked, takeSigninLink } = new Function(m[1] + '\nreturn { signinAsked, takeSigninLink };')();
+      ok(['#signin', '#SignIn', '#sign-in', '#SIGNIN'].every(signinAsked), '#signin, any case, with or without the hyphen');
+      ok(!['', null, undefined, '#', '#signinx', '#signin2', '#access_token=abc&type=magiclink', '#error=x', '#plan'].some(signinAsked),
+        'nothing else: no hash, another word, or a sign-in link\'s own #access_token (the Supabase client reads that one)');
+      const calls = [], hist = { replaceState: (...a) => calls.push(a) };
+      ok(takeSigninLink({ hash: '#signin', pathname: '/rsd-show-shift-board/', search: '' }, hist) === true
+        && calls.length === 1 && calls[0][2] === '/rsd-show-shift-board/', 'taken: the address loses #signin, so a reload or a saved link does not open it again');
+      ok(takeSigninLink({ hash: '#sign-in', pathname: '/b/', search: '?x=1' }, hist) === true && calls[1][2] === '/b/?x=1', 'a query string stays');
+      ok(takeSigninLink({ hash: '#access_token=abc', pathname: '/b/', search: '' }, hist) === false && calls.length === 2,
+        'any other hash is left alone, address and all');
+      ok(takeSigninLink({ hash: '#signin', pathname: '/b/', search: '' }, { replaceState() { throw new Error('blocked'); } }) === true,
+        'an address that cannot be rewritten still opens the sign-in');
+    }
+    const start = (html.match(/\(async\(\)=>\{\n  const cfg=window\.BOARD_CONFIG[\s\S]*?\n  db\.collection\('never_work'\)/) || [''])[0];
+    ok(/if\(!db\)\{[^\n]*return; \}\n  const signinLink=takeSigninLink\(location,history\);/.test(start),
+      'taken once the board has its database (a page still waiting for the Supabase library keeps it for its next load)');
+    const gs = start.indexOf('await db.auth.getSession()'), press = start.indexOf("if(signinLink) document.getElementById('coordIn').click();");
+    ok(gs > 0 && press > gs, 'pressed after the sign-in already on this device is known (an editor signed in gets Coordinator mode, not the box)');
+    ok(/if\(!signinLink&&store\.plan&&!authUser&&!offline&&navigator\.onLine!==false\) openSignin\(\);/.test(start), 'and the box opens once, not twice');
+    ok(/addEventListener\('hashchange',\(\)=>\{ if\(db&&takeSigninLink\(location,history\)\) document\.getElementById\('coordIn'\)\.click\(\); \}\);/.test(html),
+      'the link opened on a board already open in that tab works too');
+  });
+
   await section('index.html: an opened card\'s links are big enough to tap on a phone (2026-12-17)', async () => {
     // the website, phone, email, vendor application and Sheet row links were 17px tall on a phone (phone-check found it)
     const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
