@@ -189,7 +189,9 @@ function rollDoc(e, Y, spot = () => ({}), rollAppDates = () => ({})) {
     email: e.email || '', website: e.website || '', address: e.address || '', setting: e.setting || '', applyUrl: e.applyUrl || '', notes: e.notes || '',
     // last year's application dates come along as an estimate, tagged "Taken from last year" (Alan, 2026-10-26)
     ...rollAppDates(e, Y, yearOf(e)), submissionNotes: e.submissionNotes || '',
-    cost: e.cost || '', costBasis: e.costBasis || 'date', bestCPO: e.bestCPO || '', bestEver: e.bestEver || null, tier: e.tier || 'Traditional', access: e.access || 'Unassigned',
+    cost: e.cost || '', costBasis: e.costBasis || 'date', bestCPO: e.bestCPO || '', bestEver: e.bestEver || null, tier: e.tier || 'Traditional',
+    // a level someone picked, never one worked out: a JV with no accessBy was an older roll's (index.html, the show-level block)
+    access: e.access && (e.access !== 'JV' || e.accessBy) ? e.access : 'Unassigned', accessBy: e.accessBy || null,
     level: e.level || '', flag: e.flag || '', status: 'Prospective', vcNumber: '', dead: false, skipNext: false, neverWork: false, booths,
     lastYear: { status: e.status, vcNumber: e.vcNumber || '', cost: e.cost || '', row: e.row || null, sheetStatus: e.sheetStatus || '', year: yearOf(e) },
     rolledFrom: String(yearOf(e)), rolledFromId: e.id, createdAt: new Date().toISOString() };
@@ -226,6 +228,8 @@ const commands = {
     const id = pos[0] || die('set <id> field=value …'); if (!Object.keys(kv).length) die('nothing to set');
     const { APP_DATES, SUBMISSION_MAX, manualSource, srcKey } = await import('./lib/app-dates.mjs');   // loaded here: the tick's path stays dependency-free
     // a date typed in by hand is tagged as a person's (lib/app-dates.mjs): research never changes it
+    // a level set by hand says who and when, so it counts as picked (index.html, the show-level block)
+    if ('access' in kv && !('accessBy' in kv)) kv.accessBy = kv.access && kv.access !== 'Unassigned' ? { by: flags.by || process.env.BOARD_BY || '', at: iso(today()) } : null;
     for (const [f] of APP_DATES) if (f in kv) {
       const v = String(kv[f] ?? '').trim();
       if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) die(`${f} must be YYYY-MM-DD (or empty to clear it)`);
@@ -253,6 +257,7 @@ const commands = {
       booths: [{ label: '', status: '', days, dates, shifts: [{ label: 'Shift 1', slots: days.map(() => ({ rep: '', ft: [] })) }] }], createdAt: new Date().toISOString(), createdBy: ACTOR, ...kv };
     const { APP_DATES, manualSource, srcKey } = await import('./lib/app-dates.mjs');
     for (const [f] of APP_DATES) if (doc[f] && !doc[srcKey(f)]) doc[srcKey(f)] = manualSource(flags.by || process.env.BOARD_BY || '', iso(today()));
+    if (doc.access !== 'Unassigned' && !doc.accessBy) doc.accessBy = { by: flags.by || process.env.BOARD_BY || '', at: iso(today()) };
     const { pub, priv } = splitPriv(doc);
     await setDoc('events', id, pub); if (hasValue(priv)) await setDoc(CONTACTS, id, priv);
     out(json ? { id } : `added ${name} as ${id}`);

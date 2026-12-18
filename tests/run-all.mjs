@@ -678,12 +678,35 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(!!m, 'index.html: MESA_RE is there');
     const cfgPat = JSON.parse(fs.readFileSync(path.join(REPO, 'config/event-check.json'), 'utf8')).mesaPattern;
     ok(m && new RegExp(m[1]).source === new RegExp(cfgPat).source, `index.html MESA_RE is config mesaPattern (${m && m[1]} vs ${cfgPat})`);
-    const a = html.match(/const TIER_ACCESS=[^\n]*\n[\s\S]*?const accOf=e=>\{[\s\S]*?\n\};/);
-    ok(!!a, 'index.html: accOf found');
-    const accOf = new Function('tierOf', a[0] + '\nreturn accOf;')(e => e.tier || 'Traditional');
+    const a = html.match(/\/\* show-level:start[\s\S]*?\*\/([\s\S]*?)\/\* show-level:end \*\//);
+    ok(!!a, 'index.html: the show-level block is marked');
+    const { levelOf, pickedLevel } = new Function(a[1] + '\nreturn { levelOf, pickedLevel };')();
+    const accOf = (e, per = null) => levelOf(e, per);
     ok(accOf({ name: 'Mesa Market Place Swapmeet', source: 'board', tier: 'Traditional', access: 'Unassigned' }) === 'Freshmen'
       && accOf({ name: 'Mesa Market Place Swapmeet', source: 'board', tier: 'Traditional' }) === 'Freshmen', 'accOf: a Mesa show with no access set is Freshmen');
-    ok(accOf({ name: 'Mesa Market Place Swapmeet', source: 'board', access: 'JV' }) === 'JV', 'accOf: an access someone picked still wins');
+    const by = { accessBy: { by: 'JP', at: '2027-01-13' } };
+    ok(accOf({ name: 'Mesa Market Place Swapmeet', source: 'board', access: 'JV', ...by }) === 'JV', 'accOf: an access someone picked still wins');
+    ok(accOf({ name: 'Mesa Market Place Swapmeet', tier: 'Traditional' }, 400) === 'Freshmen', 'and Mesa stays Freshmen whatever it costs');
+    // the $150 a shift rule (Alan, 2026-12-18: "Yes, use $150 rule"; the team policy: "JV Level Events (under $150/shift, non-Key)")
+    const T = (per, x = {}) => accOf({ name: 'Copper Lantern Fest', tier: 'Traditional', ...x }, per);
+    ok(T(149) === 'JV' && T(35) === 'JV' && T(150) === 'Varsity' && T(250) === 'Varsity', 'a Traditional show is JV under $150 a shift, Varsity from $150');
+    ok(T(149.4) === 'JV' && T(149.6) === 'Varsity', 'by the whole dollars the show says: $150/shift on the page is Varsity');
+    ok(T(null) === 'JV' && T(0) === 'JV', 'no price yet, or a free show: JV until a price says otherwise');
+    ok(T(35, { tier: 'Key' }) === 'Varsity' && T(35, { tier: 'Elite' }) === 'Elite' && T(900, { tier: 'Elite' }) === 'Elite', 'Key is Varsity and Elite is Elite at any price');
+    ok(T(250, { access: 'JV' }) === 'Varsity', 'a JV nobody picked (every one a roll wrote) does not hold a show at JV');
+    ok(T(250, { access: 'JV', ...by }) === 'JV' && T(35, { access: 'Varsity' }) === 'Varsity' && T(35, { access: 'Elite' }) === 'Elite', 'a level someone picked wins, either way');
+    ok(pickedLevel({ access: 'Unassigned', ...by }) === '' && pickedLevel({}) === '' && pickedLevel({ access: 'JV' }) === '' && pickedLevel({ access: 'JV', ...by }) === 'JV', 'what counts as picked');
+    const lp = (html.match(/function levelPer\(e\)\{[\s\S]*?\n\}/) || [''])[0];
+    ok(!!lp, 'index.html: levelPer found');
+    if (lp) {
+      const per = (e, n) => new Function('costKey', 'sellableSlots', lp + '\nreturn levelPer;')(x => x.k, () => n)(e);
+      ok(per({ k: 1000 }, 4) === 250 && per({ k: 1000, costBasis: 'date' }, 8) === 125, 'the whole cost over every shift the show has');
+      ok(per({ k: null }, 4) === null && per({ k: 1000 }, 0) === null && per({ k: 2089, costBasis: 'month' }, 12) === null, 'no price, no shifts, or a cost that covers a month: no price a shift to go by');
+    }
+    ok(/const accOf=e=>levelOf\(e,levelPer\(e\)\);/.test(html), 'every level on the page comes from the one rule');
+    const rd = (html.match(/function rollDoc\(e,Y\)\{[\s\S]*?\n\}/) || [''])[0];
+    ok(/access:pickedLevel\(e\)\|\|\(MESA_RE\.test\(e\.name\|\|''\)\?'Freshmen':'Unassigned'\),accessBy:e\.accessBy\|\|null/.test(rd) && !/accOf\(e\)/.test(rd), 'a roll carries a level someone picked, never one worked out');
+    ok(/setField\(e,k,tg\.value,k==='access'\?\{accessBy:tg\.value==='Unassigned'\?null:\{by:editorName,at:iso\(TODAY\)\}\}:null\)/.test(html), 'picking a level on the board says who and when');
     ok(accOf({ name: 'Mesa Fall Fest', source: 'board', tier: 'Traditional' }) === 'JV' && accOf({ name: 'Crossroads of the West - Mesa', source: 'board', tier: 'Traditional' }) === 'JV',
       'accOf: other shows in Mesa keep their tier\'s level');
     ok(/lvlKeeps\(lvlNow\(\),accOf\(e\)\)/.test(html) && /tierKeeps\(F\.tier,tierOf\(e\)\)/.test(html), 'matches() filters by the level and tier rules');
@@ -971,6 +994,12 @@ def post(route, text, mention=None, fallback=True, **k):
     r = await board(['set', '2026-ad1', 'applyBy=']);
     ok(r.code === 0 && T('events').get('2026-ad1').applyBy === '' && T('events').get('2026-ad1').applyBySource === null, 'board set: clearing a date clears its tag');
     r = await board(['set', '2026-ad1', 'applyOpens=Jan 5']);
+    // a level set from the command line is a pick: who and when go with it, and clearing it takes them away (2026-12-18)
+    await board(['set', '2026-ad1', 'access=JV', '--by', 'JP', '--date', '2026-12-18']);
+    const lvA = T('events').get('2026-ad1');
+    ok(lvA.access === 'JV' && JSON.stringify(lvA.accessBy) === JSON.stringify({ by: 'JP', at: '2026-12-18' }), 'board set access: the level and who picked it: ' + JSON.stringify(lvA.accessBy));
+    await board(['set', '2026-ad1', 'access=Unassigned']);
+    ok(T('events').get('2026-ad1').accessBy === null, 'board set access=Unassigned: automatic again');
     const r2b = await board(['set', '2026-ad1', 'submissionNotes=' + 'x'.repeat(351)]);
     ok(r.code !== 0 && r2b.code !== 0 && T('events').get('2026-ad1').submissionNotes === 'Ask for booth 12, returning vendor', 'board set: a date that is not YYYY-MM-DD, or Submission Notes over 350 characters, is refused');
     // the roll carries the dates as last year's estimate, and the Submission Notes as they are
