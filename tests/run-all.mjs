@@ -1212,6 +1212,23 @@ def post(route, text, mention=None, fallback=True, **k):
       booths: [{ label: '', days: ['Saturday', 'Sunday'], dates: ['2027-03-13', '2027-03-14'], shifts: [{ label: 'Shift 1', slots: [{ rep: '', ft: [] }, { rep: '', ft: [] }] }] }], ...extra });
     let p = S.planEvent({ base: ev(), sheet: ev({ startDate: '', endDate: '' }), board: ev(), resolve, vcRow: null, today: '2026-10-24' });
     ok(!('startDate' in p.patch) && !p.conflicts.length && p.keepBase.fields.has('startDate'), 'sync: a Start Date cell emptied on the Sheet does not empty the board\'s, and the baseline keeps the date (the next one typed is a move, not a conflict)');
+    // Bluegrass on the Beach 2027 (2026-12-18): no Start Date on the Sheet, moved a week on the board. When the parser
+    // learned to read its "3/1/2024" cell as Friday, the days it works out changed, the team's row had not, and every
+    // hourly sync from 2026-10-28 on listed "the Sheet moved them to .. but the board was edited"
+    const bg = (startDate, endDate, days, dates, extra = {}) => ev({ startDate, endDate, days, dates, booths: [{ label: '', days, dates, shifts: [{ label: 'Shift 1', slots: days.map(() => ({ rep: 'Zach', ft: [] })) }] }], ...extra });
+    const bgDays = ['Friday', 'Saturday', 'Sunday'], bgRead = ['2027-02-26', '2027-02-27', '2027-02-28'];
+    const bgSheet = bg('', '', bgDays, bgRead, { weekend: '2027-02-26' });
+    const bgBase = { ...bgSheet, dates: [null, '2027-02-27', '2027-02-28'] };
+    const bgBoard = bg('2027-03-05', '2027-03-07', bgDays, ['2027-03-05', '2027-03-06', '2027-03-07'], { weekend: '2027-03-05', datesEstimated: false });
+    p = S.planEvent({ base: bgBase, sheet: bgSheet, board: bgBoard, resolve, vcRow: null, today: '2026-12-18' });
+    ok(!p.conflicts.length && !p.held.length && !Object.keys(p.patch).length, 'sync: a row with no Start Date that nobody touched is not a date conflict with a show moved on the board: ' + JSON.stringify([p.conflicts, p.held, p.patch]));
+    const bgTwo = JSON.parse(JSON.stringify(bgSheet)); bgTwo.booths[0].shifts.push({ label: 'Shift 2', slots: bgDays.map(() => ({ rep: '', ft: [] })) });
+    p = S.planEvent({ base: bgBase, sheet: bgTwo, board: bgBoard, resolve, vcRow: null, today: '2026-12-18' });
+    ok(!('booths' in p.patch) && !('dates' in p.patch) && p.held.length === 1, 'sync: that show\'s moved dates stay protected: a shift row added on the Sheet is held and said, never written over them: ' + JSON.stringify([p.held, p.patch]));
+    p = S.planEvent({ base: bgBase, sheet: bg('', '', ['Saturday', 'Sunday', 'Monday'], ['2027-02-27', '2027-02-28', '2027-03-01'], { weekend: '2027-02-26' }), board: bgBoard, resolve, vcRow: null, today: '2026-12-18' });
+    ok(p.conflicts.length === 1 && /2027-02-27\.\.2027-03-01/.test(p.conflicts[0]) && /no start date/i.test(p.conflicts[0]) && !/moved them to \.\./.test(p.conflicts[0]), 'sync: when the team does change that row\'s days it is still a conflict, and it says which days: ' + JSON.stringify(p.conflicts));
+    p = S.planEvent({ base: ev(), sheet: ev({ startDate: '2027-03-14', endDate: '2027-03-15' }), board: ev({ startDate: '2027-03-12' }), resolve, vcRow: null, today: '2026-12-18' });
+    ok(p.conflicts.length === 1 && /moved them to 2027-03-14\.\.2027-03-15 but the board was edited to 2027-03-12/.test(p.conflicts[0]), 'sync: a real date typed on the Sheet against an edited board is a conflict as before: ' + JSON.stringify(p.conflicts));
     // the first sync after the Sept-Feb book reads its date cells as weekdays (2026-10-27): the baseline still has the
     // date text, so a show the board still has that way gets the weekdays, and one already fixed on the board is left alone
     const dl = (days, dates) => ev({ days, dates, booths: [{ label: '', days, dates, shifts: [{ label: 'Shift 1', slots: [{ rep: '', ft: [] }, { rep: 'Zach', ft: [] }] }] }] });
