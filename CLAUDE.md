@@ -276,12 +276,19 @@ routines in `.claude/skills/` keep it true.
     only, a run past six days split in two (`ownTable`). One is drawn, never both. An open shift is a filled green box that says
     Open; a taken one is the plain name; a day the show doesn't run is blank. An opened show in Grid lists its details without
     the shifts again (`bodyHtml(e,true)`), except in Plan mode. "Date not confirmed" is on the show's line in Grid as on its card.
-  - **The booth cost is in sight on every show** (Alan, 2026-12-18: "Reps do look at cost really closely"; Grid had said nothing
-    about cost to a rep). First thing on the line under the name, in bold, for reps and in Coordinator mode alike: the whole
-    booth's cost, `/mo` or `/yr` when one cost covers a month's or a year's dates, "Cost not listed" when there is none (a blank
-    reads as free). The rules are the `cost-tag` block (`costNum`, `costTag`; tests/run-all.mjs runs it alone); phone-check looks
-    for it at every size. Cost per shift stays on Cards (over the shifts filled so far). A 2027 cost is mostly last year's: 27 of
-    the 340 were VectorConnect's that day, and the board does not say which.
+  - **The booth cost and the cost per shift are in sight on every show** (Alan, 2026-12-18: "Reps do look at cost really closely",
+    then "total cost and cost/shift"; Grid had said nothing about cost to a rep). Their own line right under the name, for reps and
+    in Coordinator mode alike: "Cost $620 · $103/shift if full". The cost is the whole booth's, `/mo` or `/yr` when one cost covers a
+    month's or a year's dates, "Cost not listed" when there is none (a blank reads as free).
+    **The cost per shift follows the charges** (rsd-shift-picking `lib/shift-cost.js` `countSlots`; change one, change the other):
+    every filled shift is one share; at Mesa two different reps on one row's Friday or Sunday are half a share each ("$33 shared
+    Fri/Sun"), one alone or anyone on a Saturday a whole one, each shift in the month of its own date. A shift still ahead counts as
+    if it will fill, hence "if full" (a share grows with every shift left open); an empty one gone by never counts, so a show that
+    has run is split over who worked it. Sharpening, set-up and no-shift days never count. Not in it: the overage, which is charged on its own.
+    Cards says the same number, then what it comes to on the shifts filled so far. The rules are the `cost-tag` block (`costNum`,
+    `shiftCost`, `costTag`; tests/run-all.mjs runs it alone), fed by `costForDate` / `costSlots`; phone-check looks for the line at
+    every size. Checked read-only that day: equal to `countSlots` on all 84 shows of 2026 that had run with a cost and a rep. A 2027
+    cost is mostly last year's: 27 of the 340 were VectorConnect's that day, and the board does not say which.
   - **The top bar**: the weekend drop-down, **Open only**, **Key**, **Traditional**, **My level**, Search & filters. All start
     off but the drop-down. They add up: My level Varsity + Key = the Key shows a Varsity rep can pick. The `levels` block holds the
     rules (tests/run-all.mjs runs it alone): **Key means Key and Elite** (Alan: "Elite events are considered key shows"; Elite

@@ -3343,8 +3343,30 @@ def post(route, text, mention=None, fallback=True, **k):
     const m = html.match(/\/\* cost-tag:start[\s\S]*?\*\/([\s\S]*?)\/\* cost-tag:end \*\//);
     ok(!!m, 'index.html: the cost-tag block is marked');
     if (m) {
-      const { costNum, costTag } = new Function(m[1] + '\nreturn { costNum, costTag };')();
-      const say = (cost, costBasis, closed) => costTag({ cost, costBasis }, closed).replace(/<[^>]*>/g, '');
+      const { costNum, costTag, shiftCost } = new Function(m[1] + '\nreturn { costNum, costTag, shiftCost };')();
+      const say = (cost, costBasis, closed, sc) => costTag({ cost, costBasis }, closed, sc).replace(/<[^>]*>/g, '');
+      // cost per shift (Alan, the same day: "total cost and cost/shift"), by the rule the charges use (rsd-shift-picking
+      // lib/shift-cost.js countSlots): a filled shift is one share; at Mesa two reps on one row's Friday or Sunday are half each
+      const day = (date, reps, { ahead = true, row = 'A' } = {}) => reps.map(rep => ({ row, date, rep, ahead }));
+      const six = [...day('2027-03-05', ['', '']), ...day('2027-03-06', ['', '']), ...day('2027-03-07', ['', ''])];
+      ok(shiftCost(620, six, false).per === 620 / 6 && shiftCost(620, six, false).left === 6, 'an open show: its cost over every shift it has');
+      ok(say('$620', 'date', false, shiftCost(620, six, false)) === 'Cost $620 · $103/shift if full', 'and it says that is when every shift fills');
+      const two = six.map((s, i) => i < 2 ? { ...s, rep: ['Ann', 'Bo'][i] } : s), full = six.map(s => ({ ...s, rep: 'Ann' }));
+      ok(shiftCost(620, two, false).per === 620 / 6 && shiftCost(620, two, false).now === 310 && shiftCost(620, two, false).filled === 2, 'partly filled: the same number, and what it is on the shifts filled now');
+      ok(say('$620', 'date', false, shiftCost(620, full, false)) === 'Cost $620 · $103/shift', 'every shift filled: no "if full"');
+      ok(say('$206', 'date', false, shiftCost(206, day('2027-03-06', ['']), false)) === 'Cost $206 · $206/shift', 'a show with one shift: whoever takes it has the whole cost, so no "if full"');
+      const ran = two.map(s => ({ ...s, ahead: false }));
+      ok(shiftCost(620, ran, false).per === 310 && shiftCost(620, ran, false).left === 0, 'a show that has run: over the shifts people worked, never the empty ones');
+      const mid = two.map((s, i) => ({ ...s, ahead: i > 3 }));
+      ok(shiftCost(620, mid, false).per === 620 / 4, 'a show part way through: the shifts worked and the ones still ahead');
+      ok(shiftCost(620, [], false).per === null && shiftCost(0, six, false).per === null && shiftCost(null, six, false).per === null && say('$620', 'date', false, shiftCost(620, [], false)) === 'Cost $620', 'no shifts, or no cost: no cost per shift');
+      const month = []; for (const w of [1, 8, 15, 22]) for (const row of ['A', 'B']) for (const d of [0, 1, 2]) month.push(...day(`2027-10-${String(w + d).padStart(2, '0')}`, ['', ''], { row: row + w }));
+      const mesa = shiftCost(2089, month, true);
+      ok(mesa.per === 2089 / 32 && mesa.shared === 2089 / 64, 'Mesa, four weekends full: 32 shares, a shared Friday or Sunday half of one');
+      ok(say('$2,089', 'month', false, mesa) === 'Cost $2,089/mo · $65/shift if full · $33 shared Fri/Sun', 'and it says both');
+      const solo = shiftCost(100, [...day('2027-10-01', ['Ann'], { ahead: false }), ...day('2027-10-01', ['Bo', 'Cy'], { ahead: false, row: 'B' }), ...day('2027-10-02', ['Ann', 'Bo'], { ahead: false })], true);
+      ok(solo.per === 25 && solo.shared === 12.5, 'Mesa: one rep alone on a Friday is a whole share, and a Saturday is one each');
+      ok(shiftCost(100, day('2027-10-01', ['Ann', 'Ann'], { ahead: false }), true).per === 100, 'Mesa: the same rep on both shifts of a day is one share');
       ok(say('$850') === 'Cost $850' && say('1200') === 'Cost $1,200' && say('$11,668', 'date') === 'Cost $11,668', 'the booth cost, in dollars');
       ok(say('$437.50') === 'Cost $438', 'in whole dollars, as Cards has it');
       ok(say('$4,800', 'month') === 'Cost $4,800/mo' && say('$9,000', 'season') === 'Cost $9,000/yr', 'a cost for the whole month or year says so');
@@ -3355,7 +3377,8 @@ def post(route, text, mention=None, fallback=True, **k):
       ok(costNum({ cost: '$7,070' }) === 7070 && costNum({ cost: '' }) === null, 'the number is the one the rest of the page uses');
     }
     const head = (html.match(/function showHead\(e,ps\)\{[\s\S]*?\n\}/) || [''])[0], facts = (html.match(/function coordFacts\(e,short\)\{[\s\S]*?\n\}/) || [''])[0];
-    ok(/bits=\[costTag\(e,ps\.key==='closed'\),/.test(head), 'Grid: the cost comes first on the line under the name, for a rep and in Coordinator mode alike');
+    ok(/<\/button>\$\{costTag\(e,ps\.key==='closed',costForDate\(e\)\)\}<span class="sg-sub">/.test(head), 'Grid: the cost has its own line right under the name, for a rep and in Coordinator mode alike');
+    ok(/costForDate\(e\)/.test((html.match(/function resultsLine\(e\)\{[\s\S]*?\n\}/) || [''])[0]) && /return \{\.\.\.shiftCost\(/.test((html.match(/function costForDate\(e\)\{[\s\S]*?\n\}/) || [''])[0]), 'Cards says the same cost per shift as Grid: one function');
     ok(!!facts && !/costForDate|cost/i.test(facts), 'and not a second time in Coordinator mode\'s facts line');
   });
 
