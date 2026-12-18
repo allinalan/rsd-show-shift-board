@@ -324,6 +324,24 @@ try {
     check(cm.actOn < cm.all && cm.actEnd && cm.back === cm.all, `${size.name}: Needs action hides the rest, says so, and comes back`, [JSON.stringify(cm)]);
     check(!cm.offFacts && !cm.offAct && cm.offRep === 'ctlMore' && cm.offBk === 'ctlMore', `${size.name}: switched off, all of it goes back where it was`, [JSON.stringify(cm)]);
 
+    // the #signin link (Alan, 2026-12-18): on a board already open in the tab, and opened fresh, it does what "Coordinator
+    // sign in" does (the preview has no sign-in, so Coordinator mode comes straight on) and the address loses #signin
+    {
+      const st = () => page.evaluate(() => ({ on: document.getElementById('planMode').checked && document.body.classList.contains('plan'), hash: location.hash }));
+      await page.evaluate(() => { const s = document.getElementById('planMode'); if (s.checked) s.click(); });
+      const before = await st();
+      await page.evaluate(() => { location.hash = 'signin'; }); await page.waitForTimeout(250);
+      const open = await st();
+      await page.evaluate(() => document.getElementById('planMode').click());
+      await page.goto('about:blank'); await page.goto(BASE + '#signin', { waitUntil: 'load' });
+      await page.waitForSelector('[role=tab][data-year]', { timeout: 15000 }); await page.waitForTimeout(500);
+      const fresh = await st();
+      check(!before.on && open.on && !open.hash && fresh.on && !fresh.hash, `${size.name}: the #signin link turns Coordinator mode on and leaves the address`,
+        [JSON.stringify({ before, open, fresh })]);
+      if (SHOTS) await page.screenshot({ path: path.join(SHOT_DIR, `${size.w}-signin-link.png`) });
+      await page.evaluate(() => document.getElementById('planMode').click());
+    }
+
     check(!errors.length, `${size.name}: no JavaScript errors`, errors);
     check(!strays.length, `${size.name}: the page asked nothing of any other site`, strays);
     await ctx.close();

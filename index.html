@@ -3476,6 +3476,18 @@ document.getElementById('qAct').addEventListener('click',()=>{ F.act=!F.act; bui
 document.getElementById('qDue').addEventListener('click',()=>{ F.due=!F.due; build(); });
 document.querySelectorAll('#quick [data-qtier]').forEach(b=>b.addEventListener('click',()=>{ const t=b.dataset.qtier; F.tier.has(t)?F.tier.delete(t):F.tier.add(t); build(); }));
 document.getElementById('coordIn').addEventListener('click',()=>{ const p=document.getElementById('planMode'); p.checked=true; p.dispatchEvent(new Event('change')); });
+/* signin-link:start
+   A link straight to the coordinator sign-in (Alan, 2026-12-18: Matt was on the editors list and had never signed in; the
+   only way in is "Coordinator sign in" at the foot of a long page). The board's address with #signin on the end does what a
+   tap on that link does: signed out, the sign-in box; signed in as an editor, Coordinator mode on. The address then loses
+   #signin, so a reload or a saved link does not open it again. Any other hash is left alone (a sign-in email's link comes
+   back with #access_token, which the Supabase client reads). */
+const signinAsked=hash=>/^#sign-?in$/i.test(String(hash||''));
+function takeSigninLink(loc,hist){ if(!signinAsked(loc.hash)) return false;
+  try{ hist.replaceState(null,'',loc.pathname+loc.search); }catch(e){}
+  return true; }
+/* signin-link:end */
+addEventListener('hashchange',()=>{ if(db&&takeSigninLink(location,history)) document.getElementById('coordIn').click(); });
 OWN.addEventListener('change',()=>build());   // a phone turned on its side, a window made narrow
 document.getElementById('bk').addEventListener('change',e=>{F.bk=e.target.value;build();});
 function setThru(v){ if(v) store.thru=v; else delete store.thru; save(); build(); }
@@ -4050,6 +4062,7 @@ async function checkEditor(){
     else setTimeout(()=>{ if(!live.has('events')) useCopy('slow'); },Math.max(1000,COPY_WAIT_MS-performance.now()));   // 5 s from the tap, whatever the page itself took
   }
   if(!db){ if(!wired){ dbState='none'; build(); } return; }
+  const signinLink=takeSigninLink(location,history);
   dbKind=db.kind; dbState=dbKind==='supabase'?'ready':'static';
   if(dbKind==='supabase'){
     db.auth.onAuthStateChange((_ev,session)=>{ authUser=session?session.user:null;
@@ -4058,8 +4071,9 @@ async function checkEditor(){
       setTimeout(async()=>{ await checkEditor(); if(isEditor) closePanels(); db.refresh(); build(); lookupInit(); },0); });
     try{ const {data}=await db.auth.getSession(); authUser=data&&data.session?data.session.user:null; await checkEditor(); }catch(e){}
     lookupInit();
-    if(store.plan&&!authUser&&!offline&&navigator.onLine!==false) openSignin();   // plan mode left on while signed out (or a code on its way): ask again
+    if(!signinLink&&store.plan&&!authUser&&!offline&&navigator.onLine!==false) openSignin();   // plan mode left on while signed out (or a code on its way): ask again
   }
+  if(signinLink) document.getElementById('coordIn').click();   // opened from the #signin link: the same as a tap on "Coordinator sign in"
   db.collection('never_work').onSnapshot(snap=>{ neverList=snap.docs.map(d=>Object.assign({id:d.id},d.data()||{})); gotLive('never'); build(); },()=>{});
   db.doc('settings/division').onSnapshot(s=>{ if(s.exists) settings=Object.assign({},DEFAULT_SETTINGS,s.data()); gotLive('settings'); build(); },()=>{});
   db.collection('overrides').onSnapshot(snap=>{ ovMap={}; snap.docs.forEach(d=>{ovMap[d.id]=d.data()||{};}); gotLive('overrides'); build(); },()=>{});

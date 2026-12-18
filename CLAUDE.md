@@ -287,6 +287,11 @@ routines in `.claude/skills/` keep it true.
   - **Coordinator tools are drawn for coordinators only**: Plan mode, Never, an empty year's tab, booking status, the Open / Full
     chips, the season counts and the names row above a weekend ("Alan ×4", Plan mode only). `coord()` = a signed-in editor (or the seed
     preview); `.coord-only` hides the rest. Not a lock (RLS is). "Coordinator sign in" at the foot of the page is the way in.
+    So is the board's address with `#signin` on the end (Alan, 2026-12-18: Matt was on `editors` and had never signed in on
+    any device, so he saw the rep's board): it does what a tap on that link does (signed out, the sign-in box; an editor
+    already signed in, Coordinator mode on), then drops `#signin` from the address (the `signin-link` block, `takeSigninLink`;
+    any other hash is left alone). A texted link opens Safari, never the Home Screen icon, which keeps its own sign-in. A
+    coordinator who says Coordinator mode is missing: check `auth.users` for their email first (no row = never signed in).
     A rep never reads "Booked" or "MF": only Prospective, "Not booked yet", Cancelled, Show full or Closed, in grey.
   - A tab saved in a year that is over is let go, and a phone with nothing saved opens on this year (it was always 2026).
 - **Coordinator mode** (Alan, 2026-12-17: "Instead of plan mode, let's label it as coordinator mode ... remove the 'Sync from

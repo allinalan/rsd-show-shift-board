@@ -294,6 +294,16 @@ offline copy (`config.js` blank), the editing tools and the rep picker fit a 375
 code was requested: the first real code sign-in is Alan's, on his iPhone. JP and Matt were not told
 (Alan, 2026-09-23: no text or e-mail); they meet the code box the first time they sign in.
 
+**A link straight to the sign-in (2026-12-18).** Matt said Coordinator mode wasn't there for him. He was on
+`editors` (lower case, role coordinator) but had no row in `auth.users`: he had never asked for a code, on any
+device, so the board showed him the rep's view, and since 2026-12-17 the way in is a small "Coordinator sign in" at
+the foot of a long page. A rehearsal as his email (role `authenticated`, rolled back) read his own editors row and
+`is_editor()` said true, so nothing was broken. The fix is a link to send a coordinator:
+`https://allinalan.github.io/rsd-show-shift-board/#signin` opens the board with the sign-in box up (or Coordinator
+mode on, for an editor already signed in on that device), then drops `#signin` from the address. Tried against the
+live project, signed out, both fresh and on a board already open. A texted link opens Safari: someone who uses the
+Home Screen icon signs in inside the icon, by the foot's link, since the icon keeps its own sign-in.
+
 ## 10. Sync from the Sheet: a button on the board, and an hourly sync  (built 2026-09-28; armed 2026-10-06 11:34)
 **Why.** The team re-staffs shows on the Sheet (stage 1: the Sheet is still the truth), and the board caught
 up only on Wednesdays. Alan asked for a refresh button, then for the board to keep itself current, so that Matt
