@@ -165,3 +165,21 @@ grant execute on all functions in schema t to public;
 create function t.open_ask(req text, cov text) returns text language sql security definer set search_path = public as
   $$ select id from public.coverage where data->>'requester' = req and data->>'cover' = cov and data->>'status' = 'asking-cover' order by id desc limit 1 $$;
 grant execute on all functions in schema t to public;
+-- ---------- asking the team in SUNNY (2026-12-17: coverage-open.sql) ----------
+-- SUNNY's calls, as lib/board.js recordRequest sends them: POST /rest/v1/rpc/coverage_open_v1 {p: {requester, slots,
+-- offered, principal}, caller_secret} and POST /rest/v1/rpc/coverage_take_v1 {p: {id, taker, principal}, caller_secret}
+create function t.oreq(requester text, slots jsonb, offered jsonb, principal text default null) returns jsonb language sql immutable as
+  $$ select jsonb_strip_nulls(jsonb_build_object('requester', requester, 'slots', slots, 'offered', offered, 'principal', principal)) $$;
+create function t.ov1(p jsonb, secret text) returns text language sql immutable as
+  $$ select format('select coverage_open_v1(%L::jsonb, %L)', p::text, secret) $$;
+create function t.take(id text, taker text, principal text) returns jsonb language sql immutable as
+  $$ select jsonb_build_object('id', id, 'taker', taker, 'principal', principal) $$;
+create function t.tk1(p jsonb, secret text) returns text language sql immutable as
+  $$ select format('select coverage_take_v1(%L::jsonb, %L)', p::text, secret) $$;
+-- the mini's own switch (settings/division.coverage.open, published from rsd-shift-picking data/coverage-config.json)
+create function t.set_open_on(on_ boolean) returns void language sql security definer set search_path = public as
+  $$ update public.settings set data = jsonb_set(data, '{coverage,open}', to_jsonb(on_)) where id = 'division' $$;
+create function t.n_open_asks(rep text) returns int language sql security definer set search_path = public as
+  $$ select count(*)::int from public.coverage where data->>'requester' = rep and data->>'open' = 'true'
+       and data->>'status' in ('new','waiting-approval','asking-requester','asking-cover') $$;
+grant execute on all functions in schema t to public;

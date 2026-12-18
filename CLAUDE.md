@@ -829,6 +829,34 @@ read back its grants (the file ends with the query), then deploy SUNNY, then mer
 `"answerIn": "sunny"` in rsd-shift-picking `data/coverage-config.json`. Rollback: `"answerIn": "text"` there, or revoke anon's EXECUTE on both, or
 `coverage-rollback-pause.sql`. Tested in `run-db-tests.sh` (ANSWER, DECIDE, ANSWER rollback: 51 checks).
 
+
+## Asking the team in SUNNY: an open ask, first yes wins (2026-12-17)
+Alan, 2026-12-17: a rep sends a shift "to everyone that's available to work the event ... Whoever taps 'Yes' first is the
+one that gets it", only to reps whose tier may work that show (Key = Varsity and up). Then "All defaults". Design: sunny-bot
+`docs/superpowers/specs/2026-12-17-open-coverage-design.md`. Two functions on the A3 footing, in `supabase/coverage-open.sql`
+and `schema.sql`:
+- `coverage_open_v1(p {requester, slots: [one], offered: [board spellings], principal}, caller_secret)` records a coverage
+  row with `open: true`, `cover: ''` and `offered` (SUNNY works out who: the mini's cover list, the show's tier against each
+  rep's, nobody at that show or mall that day). Refused: `settings/division.coverage.open` not on (code off); a requester not
+  in `requesters`; an offered name not in `covers`, twice, or the requester (offered); more than one shift (input); an open
+  request on the slot (slot); 8 open asks by that rep, or 30 rows an hour (limit). The shared `coverage_request` lock.
+- `coverage_take_v1(p {id, taker, principal}, caller_secret)` locks the row (`for update`) and, only while it is an open ask
+  in `new` or `asking-cover` with no cover, before its `answerBy` once the mini set one, from a name in `offered` and never
+  the asker's own link, writes `cover` (the offered spelling), `answer: {kind: 'yes', days: all, by, principal, at}` (the
+  shape `coverage_answer_v2` writes) and `takenAt`. A second yes gets code `taken` and "<first name> already took this one."
+- Neither sets `status`: there is no new status. The mini picks an open row up like any request (`new` -> `asking-cover`),
+  adopts the taker, checks them again and moves the shift with `set_slot`; Elite still waits for Alan's approve.
+- The page's coverage map shows an open row as "Asked the team" (then "Taken by <taker>") instead of hiding a row with no cover.
+Release: after SUNNY's caller row (live), paste `supabase/coverage-open.sql`, read back the grants (the file ends with the
+query), then the mini (`"open": false`), SUNNY, and `"open": true` on Alan's word. Rollback: `"open": false`, or revoke
+anon's EXECUTE on both, or `coverage-rollback-pause.sql`. Tested in `run-db-tests.sh` (OPEN, TAKE, OPEN rollback, and the
+take race in `concurrency.sh` PHASE=open: four yeses at once, free and queued on a held row, exactly one taker each time).
+
+**Save settings merges (2026-12-17).** The settings panel's Save used `.set()` on `settings/division`, which replaced the whole
+document and wiped `coverage` (written only by the mini): Request coverage was off for everyone from 4:28 to 4:34pm that day,
+and a save after 9pm would have left it off until 7am. It is now `.update()` (`merge_doc`, a top-level merge): the panel's
+fields are written, everything else stays. Checked in the coverage-asks section of `tests/run-all.mjs`.
+
 **The shared rep bar (Alan, 2026-12-09).** The board stays its own page (no merge with the Stat Audit / Picking pages). A small bar above
 the masthead, `<nav class="sitebar">` in `index.html`, links the three rep pages: Shifts (this page, lit), My Stats
 (`https://allinalan.github.io/rsd-events/`), Picking (`.../rsd-events/picking.html`). The same bar, order and labels, is injected into

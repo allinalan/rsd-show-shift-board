@@ -3142,6 +3142,19 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(cm.get(sk).text === 'Waiting on Jordan L.', 'two open asks on one slot: the one already asking the cover wins, in either order');
     cm = coverageMap([row('new', [show], { cover: 'Sarah' }), row('asking-cover', [show], { cover: 'Jordan L.' })]);
     ok(cm.get(sk).text === 'Waiting on Jordan L.', 'two open asks on one slot, the other order');
+    // an open ask (2026-12-17, SUNNY's Ask everyone): no cover until the first yes; "Asked the team", then who took it
+    cm = coverageMap([row('new', [show], { cover: '', open: true, offered: ['Jordan L.', 'Sam T.'] })]);
+    ok(cm.size === 1 && cm.get(sk).text === 'Asked the team' && cm.get(sk).open === true && covHolds(cm.get(sk), 'Marcus R.'), 'an open ask with no taker: "Asked the team" under the requester');
+    cm = coverageMap([row('asking-cover', [kiosk], { cover: 'Sam T.', open: true })]);
+    ok(cm.get(kk).text === 'Taken by Sam T.' && cm.get(kk).waiting, 'an open ask someone took: "Taken by <taker>" until the mini moves it');
+    ok(coverageMap([row('new', [show], { cover: '', open: 'true' })]).size === 0 && coverageMap([row('expired', [show], { cover: '', open: true })]).size === 0,
+      'only a real open ask (open === true) shows with no cover, and an ended one shows nothing');
+    ok(coverageMap([row('new', [show], { cover: '', kind: 'drop', open: true })]).get(sk).text === 'Drop asked', 'a drop stays a drop whatever else the row says');
+    {
+      const save = html.match(/P\('stGo'\)\.addEventListener\('click',async\(\)=>\{([\s\S]*?)\n\}\);/);
+      ok(!!save && /db\.doc\('settings\/division'\)\.update\(s\)/.test(save[1]) && !/db\.doc\('settings\/division'\)\.set\(/.test(save[1]),
+        'Save settings merges (merge_doc): settings/division.coverage, written by the mini, survives a save (2026-12-17)');
+    }
     // a drop (2026-12-01, SUNNY's Drop shift): no cover; "Drop asked", then who was texted once the other rep is asked
     const dropRow = (status, extra = {}) => row(status, [show], { kind: 'drop', cover: '', partner: '', ...extra });
     for (const st of ['new', 'waiting-approval', 'asking-requester']) { cm = coverageMap([dropRow(st)]); ok(cm.size === 1 && cm.get(sk).text === 'Drop asked' && cm.get(sk).drop && !cm.get(sk).waiting, `a drop, ${st}: "Drop asked"`); }
@@ -3488,6 +3501,41 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(!/values \('sunny', '[0-9a-f]{64}'\)/.test(step), 'drops A3: no real secret hash is committed');
     const runner = fs.readFileSync(path.join(REPO, 'supabase', 'tests', 'run-db-tests.sh'), 'utf8');
     ok(/drop-principal\.sql/.test(runner) && fs.existsSync(path.join(REPO, 'supabase', 'tests', 'coverage', '50-drop.sql')), 'drops A3: the executed DROP steps are in supabase/tests/run-db-tests.sh');
+  });
+
+  await section('asking the team: open asks, first yes wins (coverage-open.sql, 2026-12-17)', async () => {
+    // static contract checks: the executed ones are the OPEN steps of supabase/tests/run-db-tests.sh (a live-mirror Postgres; not run here)
+    const rd = (f) => fs.readFileSync(path.join(REPO, 'supabase', f), 'utf8');
+    const step = rd('coverage-open.sql'), schema = rd('schema.sql');
+    const fn = (re) => (step.match(re) || [''])[0];
+    const open = fn(/create or replace function coverage_open_v1\(p jsonb, caller_secret text\)[\s\S]*?end \$\$;/);
+    const take = fn(/create or replace function coverage_take_v1\(p jsonb, caller_secret text\)[\s\S]*?end \$\$;/);
+    ok(!!open && !!take, 'open asks: coverage_open_v1 and coverage_take_v1 are defined');
+    for (const [name, src, write] of [['coverage_open_v1', open, 'insert into coverage'], ['coverage_take_v1', take, 'update coverage set']]) {
+      const iCaller = src.indexOf('from coverage_callers c'), iPrin = src.indexOf("principal !~ '^link:[0-9a-f]{64}$'"), iWrite = src.indexOf(write);
+      ok(iCaller > 0 && iPrin > iCaller && iWrite > iPrin, name + ': the caller secret and the link fingerprint are checked before anything is written');
+      ok(/secret_hash = encode\(sha256\(convert_to\(caller_secret, 'UTF8'\)\), 'hex'\)/.test(src) && /length\(coalesce\(caller_secret, ''\)\) >= 32/.test(src) && /c\.active/.test(src),
+        name + ': only an active caller\'s hash is compared, and a secret under 32 characters is never accepted');
+      ok(src.includes("caller || ':" + name + "'"), name + ': the changelog names the function');
+      ok(src.includes("coalesce(st->'coverage'->>'open', '') <> 'true'"), name + ': refused unless settings/division.coverage.open is on');
+      ok(new RegExp('revoke all on function ' + name + '\\(jsonb, text\\) from public, anon, authenticated, service_role;\\ngrant execute on function ' + name + '\\(jsonb, text\\) to anon;').test(step)
+        && !new RegExp(name + '\\(jsonb, text\\) to [^;]*authenticated').test(step + schema), name + ': executable by anon only');
+      ok(!/'status'/.test(src.slice(src.indexOf(write))) || name === 'coverage_open_v1', name + ': never sets a status (the mini does)');
+    }
+    ok(open.includes("pg_advisory_xact_lock(hashtext('coverage_request'))") && open.includes("jsonb_array_length(p->'slots') <> 1") && open.includes('if n >= 8 then') && open.includes('if n >= 30 then'),
+      'coverage_open_v1: the shared request lock, one shift per ask, 8 open asks per rep, 30 an hour');
+    ok(open.includes("not (st->'coverage'->'covers') ? nm") && open.includes('lower(nm) = lower(req)'), 'coverage_open_v1: only names on the published cover list, never the asker');
+    ok(open.includes("'cover', '', 'open', true, 'offered', offered"), 'coverage_open_v1: the row is open, with no cover, and the offered names');
+    ok(take.includes("where id = p->>'id' for update"), 'coverage_take_v1: the row is locked before anything is read from it (first yes wins)');
+    const iOwn = take.indexOf("'code', 'own'"), iTaken = take.indexOf("'code', 'taken'"), iUpdate = take.indexOf('update coverage set');
+    ok(iOwn > 0 && iTaken > iOwn && iUpdate > iTaken && take.includes("'code', 'not_offered'") && take.includes("'code', 'closed'"),
+      'coverage_take_v1: own, taken, closed and not offered are all refused before the write');
+    ok(/to_regclass\('public\.coverage_callers'\) is null/.test(step), 'open asks: run before coverage-principal.sql, it stops with a plain error');
+    ok(schema.includes(open) && schema.includes(take), 'open asks: schema.sql carries the same function text');
+    ok(!/values \('sunny', '[0-9a-f]{64}'\)/.test(step), 'open asks: no real secret hash is committed');
+    const runner = fs.readFileSync(path.join(REPO, 'supabase', 'tests', 'run-db-tests.sh'), 'utf8');
+    ok(/coverage-open\.sql/.test(runner) && fs.existsSync(path.join(REPO, 'supabase', 'tests', 'coverage', '70-open.sql')) && /PHASE=open/.test(runner),
+      'open asks: the executed OPEN steps and the take race are in supabase/tests/run-db-tests.sh');
   });
 
   await section('charge requests: a private table SUNNY files and the mini applies (2026-12-05)', async () => {
