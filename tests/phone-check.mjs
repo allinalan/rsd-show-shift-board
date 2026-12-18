@@ -189,6 +189,16 @@ try {
       check(size.phone ? g.own > 0 && !g.wide : g.wide > 0 && !g.own, `${size.name} · Grid: ${size.phone ? 'a table per show' : 'a table per weekend'}, not both`, [JSON.stringify(g)]);
       check(g.open > 0 && g.box && !g.clipped, `${size.name} · Grid: every open shift is a filled box that says Open`, [JSON.stringify(g)]);
       if (size.phone) check(!g.off, `${size.name} · Grid: no open shift is off the side of the screen`, [JSON.stringify(g)]);
+      // the booth cost under every show's name (Alan, 2026-12-18), seen without a tap, first on its line at the name's left edge
+      const cost = await page.evaluate(() => {
+        const heads = [...document.querySelectorAll('#board .sg-show')].filter(h => !h.closest('.k-closed')), name = h => h.querySelector('.gn').textContent;
+        const tag = h => h.querySelector('.sg-cost'), box = x => x.getBoundingClientRect();
+        return { shows: heads.length, dollars: heads.filter(h => /^Cost (\$[\d,]+(\/mo|\/yr)?|Free)$/.test((tag(h) || {}).textContent || '')).length,
+          none: heads.filter(h => !tag(h) || !tag(h).getClientRects().length).map(name),
+          out: heads.filter(h => tag(h) && box(tag(h)).right > Math.min(innerWidth, box(h).right) + 1).map(name),
+          moved: heads.filter(h => tag(h) && Math.abs(box(tag(h)).left - box(h.querySelector('.gn')).left) > 2).map(name) };
+      });
+      check(cost.shows > 0 && cost.dollars > 0 && !cost.none.length && !cost.out.length && !cost.moved.length, `${size.name} · Grid: every show says its cost first under its name, nothing cut off`, [JSON.stringify(cost)]);
       check(g.stuck <= size.h * .2, `${size.name} · Grid: the pinned bar leaves the board at least 80% of the screen`, [`${g.stuck}px of ${size.h}`]);
       const sw = await page.evaluate(async () => {
         const wait = () => new Promise(r => setTimeout(r, 60)), $ = i => document.getElementById(i), names = () => [...document.querySelectorAll('#board .sg-show')];

@@ -1194,6 +1194,11 @@ table.sg .sg-show{position:sticky;left:0;z-index:2;padding:8px 10px 8px 14px;bac
 .t-Elite>.sg-show::before{background:var(--elite)} .t-Key>.sg-show::before{background:var(--key)}
 .t-Elite .sg-show .gn{color:var(--elite)} .t-Key .sg-show .gn{color:var(--key)}
 .sg-show .glink{display:block;color:var(--ink)}
+/* the booth cost comes first on the line under the name, so prices read straight down the page (2026-12-18). Beside the name
+   it squeezed the names: a 2027 page at 1366px was 9% longer than without a cost, against 4% here */
+.sg-cost{white-space:nowrap;line-height:16px;color:var(--ink-2)}
+.sg-cost b{font-family:var(--f-num);font-variant-numeric:tabular-nums;font-size:var(--t-sub);font-weight:700;color:var(--ink)}
+.sg-cost.none{color:var(--ink-3)}
 .sg-sub{display:block;margin-top:2px;color:var(--ink-3);font-size:var(--t-cap);line-height:16px}
 /* Coordinator mode (2026-12-17): its two top-bar filters, My level out of the way, and the facts line under each show */
 .coord-tool{display:none} body.plan .coord-tool{display:inline-flex} body.plan .lvlbox{display:none}
@@ -1646,7 +1651,16 @@ function results(e){
   const ly=h[String(yearOf(e)-1)];
   return {best,last:(ly&&ly.cpo!=null&&ly.cpo!=='')?{cpo:+ly.cpo,year:yearOf(e)-1,orders:ly.orders}:null,isNew:!best&&!!sb.new,years:h};
 }
+/* cost-tag:start  tests/run-all.mjs runs this block by itself: it may use nothing else from the page
+   The booth cost on a show's own line in Grid (Alan, 2026-12-18: "Reps do look at cost really closely ... make sure that is
+   visible at first"). The whole booth's cost, the number Cards has; /mo or /yr when one cost covers a month's or a year's
+   dates. A show with no cost says so, since a blank reads as free; one that is not happening only says a cost it has. */
 const costNum=e=>{ const m=String(e.cost||'').replace(/[^0-9.]/g,''); return m?parseFloat(m):null; };
+function costTag(e,closed){
+  const n=costNum(e), free=/^\s*free\s*$/i.test(e.cost||'');
+  if(!free&&(n==null||isNaN(n))) return closed?'':'<span class="sg-cost none">Cost not listed</span>';
+  return `<span class="sg-cost">Cost <b>${free?'Free':'$'+Math.round(n).toLocaleString('en-US')}</b>${free?'':e.costBasis==='month'?'/mo':e.costBasis==='season'?'/yr':''}</span>`; }
+/* cost-tag:end */
 const monthKey=e=>{const d=wkDate(e.weekend); return d?d.getFullYear()+'-'+d.getMonth():'';};
 function costForDate(e){
   const c=costNum(e); const basis=e.costBasis||'date';
@@ -2668,17 +2682,17 @@ function gridCells(cols,byDate,e,b,bi,s,si,ps,P){
    is cut into rows of days. One or the other is drawn, never both (the name picker finds its slot by what is on the page). */
 const OWN=matchMedia('(max-width:860px)'), OWN_DAYS=6;
 /* Coordinator mode's line under a show (Alan, 2026-12-17, all his defaults): the booking status, the application deadline
-   (amber inside 30 days, red inside 7, red once passed on a show not booked), the record (best ever and last year), the cost,
-   and the VC number or "No VC #". Cards keeps its own record and cost line, so there it is the deadline and VC number only. */
+   (amber inside 30 days, red inside 7, red once passed on a show not booked), the record (best ever and last year), and the
+   VC number or "No VC #". The booth cost is on the show's own line, for reps too (costTag, 2026-12-18). Cards keeps its own
+   record and cost line, so there it is the deadline and VC number only. */
 function coordFacts(e,short){
   const s=dueOf(e), dt=dueText(s,e.applyBy), out=[];
   if(!short) out.push(bookWord(e,pickState(e)));
   if(dt) out.push(`<span class="due due-${s.level}">${esc(dt)}</span>`);
-  if(!short){ const r=results(e), cd=costForDate(e);
+  if(!short){ const r=results(e);
     if(r.best) out.push(`<span class="cf"><b>Best</b> ${fk(r.best.cpo)}${r.best.year?` '${String(r.best.year).slice(2)}`:''}</span>`);
     else if(r.isNew) out.push('<span class="cf">New show</span>');
-    if(r.last) out.push(`<span class="cf"><b>Last yr</b> ${fk(r.last.cpo)}</span>`);
-    if(cd.total!=null) out.push(`<span class="cf">$${Math.round(cd.total).toLocaleString('en-US')}${cd.basis==='month'?'/mo':cd.basis==='season'?'/yr':''}</span>`); }
+    if(r.last) out.push(`<span class="cf"><b>Last yr</b> ${fk(r.last.cpo)}</span>`); }
   out.push(e.vcNumber?`<span class="cf">VC ${esc(e.vcNumber)}</span>`:'<span class="cf cf-none">No VC #</span>');
   return `<span class="cfacts">${out.filter(Boolean).join('')}</span>`;
 }
@@ -2686,7 +2700,7 @@ function showHead(e,ps){
   const r=results(e), best=r.best?'Best '+fk(r.best.cpo):r.isNew?'New show':'';
   /* the one date label a rep needs while picking: these days may move (64 of 155 shows on 2026-12-17). Cards has all three. */
   const dl=dateLabel(e), est=dl&&dl.cls==='est'?`<span class="sg-est"${dl.title?` title="${esc(dl.title)}"`:''}>${dl.text}</span>`:'';
-  const C=plan(), bits=[levelWord(e),esc(String(e.cityState||'').replace(/,\s*AZ$/i,'')),C?'':best,C?'':bookWord(e,ps),est].filter(Boolean);
+  const C=plan(), bits=[costTag(e,ps.key==='closed'),levelWord(e),esc(String(e.cityState||'').replace(/,\s*AZ$/i,'')),C?'':best,C?'':bookWord(e,ps),est].filter(Boolean);
   return `<button class="glink" data-gopen="1" aria-expanded="${open.has(e.id)}"><span class="gn">${esc(e.name)}</span></button><span class="sg-sub">${bits.join('<i> · </i>')}</span>${plan()?coordFacts(e):''}`;
 }
 function boothHead(e,b,bi){

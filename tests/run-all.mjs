@@ -3336,6 +3336,29 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(/data-coord-off/.test(html), 'the end of the board says how many shows the two filters hide, with a way to show them');
   });
 
+  await section('index.html: the cost is in sight on every show in Grid (Alan, 2026-12-18)', async () => {
+    // Grid opens first since 2026-12-17 and said nothing about cost to a rep: Cards did, and Coordinator mode's facts line.
+    // The rules are a block the test runs by itself.
+    const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
+    const m = html.match(/\/\* cost-tag:start[\s\S]*?\*\/([\s\S]*?)\/\* cost-tag:end \*\//);
+    ok(!!m, 'index.html: the cost-tag block is marked');
+    if (m) {
+      const { costNum, costTag } = new Function(m[1] + '\nreturn { costNum, costTag };')();
+      const say = (cost, costBasis, closed) => costTag({ cost, costBasis }, closed).replace(/<[^>]*>/g, '');
+      ok(say('$850') === 'Cost $850' && say('1200') === 'Cost $1,200' && say('$11,668', 'date') === 'Cost $11,668', 'the booth cost, in dollars');
+      ok(say('$437.50') === 'Cost $438', 'in whole dollars, as Cards has it');
+      ok(say('$4,800', 'month') === 'Cost $4,800/mo' && say('$9,000', 'season') === 'Cost $9,000/yr', 'a cost for the whole month or year says so');
+      ok(say('$0') === 'Cost $0' && say('FREE') === 'Cost Free' && say('free ') === 'Cost Free', 'a show that costs nothing says $0 or Free, as it was written');
+      ok(['', undefined, null, '?', '??', 'TBD', '.'].every(c => say(c) === 'Cost not listed'), 'no cost yet is said, never left blank (a blank reads as free)');
+      ok(say('', 'date', true) === '' && say('$850', 'date', true) === 'Cost $850', 'a show that is not happening only says a cost it has');
+      ok(!/<img|onerror/.test(costTag({ cost: '<img onerror=x>' })), 'what was typed is never put on the page as it is');
+      ok(costNum({ cost: '$7,070' }) === 7070 && costNum({ cost: '' }) === null, 'the number is the one the rest of the page uses');
+    }
+    const head = (html.match(/function showHead\(e,ps\)\{[\s\S]*?\n\}/) || [''])[0], facts = (html.match(/function coordFacts\(e,short\)\{[\s\S]*?\n\}/) || [''])[0];
+    ok(/bits=\[costTag\(e,ps\.key==='closed'\),/.test(head), 'Grid: the cost comes first on the line under the name, for a rep and in Coordinator mode alike');
+    ok(!!facts && !/costForDate|cost/i.test(facts), 'and not a second time in Coordinator mode\'s facts line');
+  });
+
   await section('index.html: a link that opens the coordinator sign-in (Alan, 2026-12-18)', async () => {
     // Matt was on the editors list and had never signed in: the only way in is "Coordinator sign in" at the foot of a long
     // page. The board's address with #signin on the end does what a tap on that link does, then leaves the address without it.
