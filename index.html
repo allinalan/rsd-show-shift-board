@@ -1180,8 +1180,8 @@ body.gridv .wrap{max-width:1320px} .top-in{max-width:1320px}
 /* Grid, wide: show, booth, shift, then the days */
 table.sg{table-layout:fixed;width:100%;min-width:calc(490px + var(--n,3) * 92px);font-size:var(--t-foot)}
 .gridwrap-w:has(>table.sg){margin:0 0 14px;padding:0}
-table.sg .c-show{width:280px} table.sg .c-booth{width:150px} table.sg .c-shift{width:60px}
-@media (max-width:1180px){ table.sg{min-width:calc(390px + var(--n,3) * 80px)} table.sg .c-show{width:220px} table.sg .c-booth{width:116px} table.sg .c-shift{width:54px} }   /* a small laptop: a seven-day week with no scrolling sideways */
+table.sg .c-show{width:310px} table.sg .c-booth{width:120px} table.sg .c-shift{width:60px}
+@media (max-width:1180px){ table.sg{min-width:calc(402px + var(--n,3) * 80px)} table.sg .c-show{width:252px} table.sg .c-booth{width:96px} table.sg .c-shift{width:54px} }   /* a small laptop: a seven-day week with no scrolling sideways */
 /* Coordinator mode's facts line needs the room more than the booth names do (2026-12-17); the same total width */
 body.plan table.sg .c-show{width:340px} body.plan table.sg .c-booth{width:110px}
 @media (max-width:1180px){ body.plan table.sg .c-show{width:252px} body.plan table.sg .c-booth{width:96px} }
@@ -1201,6 +1201,9 @@ table.sg .sg-show{position:sticky;left:0;z-index:2;padding:8px 10px 8px 14px;bac
 .sg-cost+.sg-sub{margin-top:0;line-height:15px} table.sg tbody .sg-show{padding-top:5px!important;padding-bottom:5px}
 .sg-cost b{font-family:var(--f-num);font-variant-numeric:tabular-nums;font-size:var(--t-sub);font-weight:700;color:var(--ink)}
 .sg-cost.none{color:var(--ink-3)}
+.sg-cost em{font-style:normal;font-weight:600}
+@media (min-width:861px) and (max-width:1180px){ .sg-cost .cw{display:none} }   /* a small laptop: "Last year's $620", so both prices fit one line */
+.cs-confirmed,.res b.cs-confirmed{color:var(--ok)} .cs-lastYear,.res b.cs-lastYear{color:var(--due-a)} .cs-unconfirmed,.res b.cs-unconfirmed{color:var(--ink-2)}
 .sg-sub{display:block;margin-top:2px;color:var(--ink-3);font-size:var(--t-cap);line-height:16px}
 /* Coordinator mode (2026-12-17): its two top-bar filters, My level out of the way, and the facts line under each show */
 .coord-tool{display:none} body.plan .coord-tool{display:inline-flex} body.plan .lvlbox{display:none}
@@ -1661,7 +1664,16 @@ function results(e){
    (rsd-shift-picking lib/shift-cost.js, countSlots): every filled shift is one share of the cost. At Mesa two reps on one
    row's Friday or Sunday are half a share each; one alone, and anyone on a Saturday, is a whole one. A shift still ahead
    counts as if it will fill ("if full": each share grows with every shift that stays open); one gone by empty never counts.
-   A slot here is {row, date, rep, ahead}; sharpening, set-up and no-shift days are left out before it gets here. */
+   A slot here is {row, date, rep, ahead}; sharpening, set-up and no-shift days are left out before it gets here.
+   How sure the price is (Alan, the same day: "label them as to whether they're confirmed ... or if they're estimated from last
+   year, or just unconfirmed. Meaning, if it's zero, it just means that there hasn't been any announcement of the cost"):
+     none         no price, "?" or $0: not announced yet (a free show is written Free)
+     confirmed    VectorConnect has the show Booked at it, or a coordinator marked it so. Not Booked there yet is not enough:
+                  our own booking request sends VectorConnect the board's price, and the event check reads it back
+     lastYear     the price the show rolled in with, or marked so (a show loaded from last year's Sheet carries the mark)
+     unconfirmed  a price with nothing behind it
+   costMark is {kind, cost, by, at}. It is for the price it was put on: once the price changes, whoever changed it, the mark no
+   longer counts, so nothing else has to know about it. */
 const costNum=e=>{ const m=String(e.cost||'').replace(/[^0-9.]/g,''); return m?parseFloat(m):null; };
 const costUsd=n=>'$'+Math.round(n).toLocaleString('en-US');
 function shiftCost(total,slots,mesa){
@@ -1673,10 +1685,28 @@ function shiftCost(total,slots,mesa){
   const per=total&&all.n?total/all.n:null;
   const left=slots.filter(s=>!s.rep&&s.ahead).length;
   return {filled:on.length,left,iffy:left>0&&on.length+left>1,per,shared:per!=null&&all.halves?per/2:null,now:total&&so.n?total/so.n:null}; }
-function costTag(e,closed,sc){
-  const n=costNum(e), free=/^\s*free\s*$/i.test(e.cost||'');
-  if(!free&&(n==null||isNaN(n))) return closed?'':'<span class="sg-cost none">Cost not listed</span>';
-  const bits=[`Cost <b>${free?'Free':costUsd(n)}</b>${free?'':e.costBasis==='month'?'/mo':e.costBasis==='season'?'/yr':''}`];
+const COST_SAYS={confirmed:'Confirmed cost',lastYear:"Last year's cost",unconfirmed:'Unconfirmed cost'};
+/* the price as one number to compare: 0 for a free show, null for no price */
+const costKey=e=>{ if(/^\s*free\s*$/i.test(e.cost||'')) return 0; const n=costNum(e); return n>0?n:null; };
+const costByVC=e=>costKey(e)!=null&&e.costSource==='VC'&&/^booked/i.test(e.vcStatus||'');
+const costMarkOf=e=>{ const m=e.costMark; return m&&typeof m==='object'&&COST_SAYS[m.kind]&&costKey(e)!=null&&+m.cost===costKey(e)?m:null; };
+function costState(e){
+  const k=costKey(e); if(k==null) return 'none';
+  if(costByVC(e)) return 'confirmed';
+  const m=costMarkOf(e); if(m) return m.kind;
+  return e.lastYear&&costKey({cost:e.lastYear.cost})===k?'lastYear':'unconfirmed'; }
+/* What a price typed on one date writes: that date, the show's other dates this year and its later years. Never over another
+   date VectorConnect has confirmed, or a later year's confirmed price. costNum (what SUNNY and the event check read) moves with
+   it, what backed the old price goes, and a later year has it as last year's. */
+function costSaves(v,e,same,later){
+  const n=costNum({cost:v}), patch={cost:v,costNum:n==null||isNaN(n)?null:n,costSource:null,costMark:null}, seen=new Set([e.id]);
+  const fresh=m=>!seen.has(m.id)&&!!seen.add(m.id);
+  return [{m:e,id:e.id,patch},...same.filter(m=>!costByVC(m)&&fresh(m)).map(m=>({m,id:m.id,patch})),
+    ...later.filter(m=>costState(m)!=='confirmed'&&fresh(m)).map(m=>({m,id:m.id,patch:{...patch,lastYear:{...(m.lastYear||{}),cost:v}}}))]; }
+function costTag(e,closed,sc,over){
+  const st=costState(e), free=costKey(e)===0;
+  if(st==='none') return closed?'':`<span class="sg-cost none">Cost ${over?'not listed':'not announced yet'}</span>`;
+  const bits=[`${closed||over?'Cost':`<em class="cs-${st}">${COST_SAYS[st].replace(' cost','<span class="cw"> cost</span>')}</em>`} <b>${free?'Free':costUsd(costNum(e))}</b>${free?'':e.costBasis==='month'?'/mo':e.costBasis==='season'?'/yr':''}`];
   if(!free&&sc&&sc.per!=null){ bits.push(`<b>${costUsd(sc.per)}</b>/shift${sc.iffy?' if full':''}`); if(sc.shared!=null) bits.push(`${costUsd(sc.shared)} shared Fri/Sun`); }
   return `<span class="sg-cost">${bits.map(b=>`<span>${b}</span>`).join('<i> · </i>')}</span>`; }
 /* cost-tag:end */
@@ -2733,7 +2763,7 @@ function showHead(e,ps){
   /* the one date label a rep needs while picking: these days may move (64 of 155 shows on 2026-12-17). Cards has all three. */
   const dl=dateLabel(e), est=dl&&dl.cls==='est'?`<span class="sg-est"${dl.title?` title="${esc(dl.title)}"`:''}>${dl.text}</span>`:'';
   const C=plan(), bits=[levelWord(e),esc(String(e.cityState||'').replace(/,\s*AZ$/i,'')),C?'':best,C?'':bookWord(e,ps),est].filter(Boolean);
-  return `<button class="glink" data-gopen="1" aria-expanded="${open.has(e.id)}"><span class="gn">${esc(e.name)}</span></button>${costTag(e,ps.key==='closed',costForDate(e))}<span class="sg-sub">${bits.join('<i> · </i>')}</span>${plan()?coordFacts(e):''}`;
+  return `<button class="glink" data-gopen="1" aria-expanded="${open.has(e.id)}"><span class="gn">${esc(e.name)}</span></button>${costTag(e,ps.key==='closed',costForDate(e),wkPast(e.weekend))}<span class="sg-sub">${bits.join('<i> · </i>')}</span>${plan()?coordFacts(e):''}`;
 }
 function boothHead(e,b,bi){
   const n=e.booths.length>1||b.label?boothTitle(b,bi):'';
@@ -2828,14 +2858,17 @@ function resultsLine(e){
   if(r.isNew) parts.push(`<span class="res new">New show</span>`);
   else parts.push(`<span class="res"><b>Best</b> ${r.best?fk(r.best.cpo)+(r.best.year?` <i>'${String(r.best.year).slice(2)}</i>`:''):'<em>—</em>'}</span>`);
   parts.push(`<span class="res"><b>Last yr</b> ${r.last?fk(r.last.cpo):'<em>—</em>'}</span>`);
-  const cd=costForDate(e);
-  if(cd.total!=null){
+  const cd=costForDate(e), st=costState(e), plain=wkPast(e.weekend)||e.dead||e.status==='Cancelled'||e.status==='Show Full';
+  const costL=plain||st==='none'?'<b>Cost</b>':`<b class="cs-${st}">${COST_SAYS[st]}</b>`;
+  if(st==='none'){ if(!plain) parts.push(`<span class="res">${costL} <em>not announced yet</em></span>`); }
+  else if(costKey(e)===0) parts.push(`<span class="res">${costL} Free</span>`);
+  else if(cd.total!=null){
     /* the same cost per shift Grid has (costForDate), then what it comes to on the shifts filled so far */
     const one=cd.basis==='date', win=one?'':' in '+(cd.basis==='month'?monthName(e):yearOf(e)), more=[];
     if(cd.per!=null){ more.push(`${costUsd(cd.per)}/shift${cd.iffy?' if full':''}`); if(cd.shared!=null) more.push(`${costUsd(cd.shared)} shared Fri/Sun`);
       more.push(!cd.filled?`no shifts filled${win} yet`:cd.left?`${costUsd(cd.now)} with ${cd.filled} filled${win}`:`${cd.filled} filled${win}`); }
     if(!one) more.push(`${cd.n} date${cd.n===1?'':'s'}`);
-    parts.push(`<span class="res"><b>Cost</b> ${costUsd(cd.total)}${one?'':cd.basis==='month'?'/mo':'/yr'} <i>${more.join(' · ')}</i></span>`);
+    parts.push(`<span class="res">${costL} ${costUsd(cd.total)}${one?'':cd.basis==='month'?'/mo':'/yr'} <i>${more.join(' · ')}</i></span>`);
   }
   const seN=seSlots(e);
   if(seN) parts.push(`<span class="res se" title="${SETIP}"><b>SE</b> ${seN} sharpening</span>`);
@@ -2909,18 +2942,23 @@ function bodyHtml(e,inGrid){
   const subLen=String(e.submissionNotes||'').length;
   const subEd=`<div class="dl wide"><dt>Submission notes for Cutco</dt><dd><textarea class="fld" data-f="submissionNotes" rows="3" maxlength="${SUBMISSION_MAX}" placeholder="What Cutco's events team should know: booth number to ask for, returning vendor since 2022, promoter already contacted…">${esc(e.submissionNotes||'')}</textarea>`+
     `<span class="cnt" data-cnt>${subLen}/${SUBMISSION_MAX} · goes in the Booking Request's comments</span></dd></div>`;
+  /* how sure the price is: VectorConnect's word when it has the show Booked, else a coordinator's to set */
+  const cSt=costState(e), cMk=costMarkOf(e);
+  const costEd=`<div class="dl"><dt>This price is</dt><dd>${cSt==='none'?'not announced yet (type the cost first)':costByVC(e)?'Confirmed by VectorConnect'
+    :`<select class="fld" data-cost-mark aria-label="How sure this price is">${[['confirmed','Confirmed'],['lastYear',"Last year's price"],['unconfirmed','Unconfirmed']].map(([v,l])=>`<option value="${v}"${cSt===v?' selected':''}>${l}</option>`).join('')}</select>`+
+      (cMk?`<span class="srctag">Marked${cMk.by?' by '+esc(String(cMk.by).replace(/^service:.*/,'the board')):''}${cMk.at?' · '+esc(fdate(cMk.at)):''}</span>`:'')}</dd></div>`;
   const promoter=P
     ? `${ed('Event name','name')}${ed('Venue','location')}${ed('Street address','address','120 S Cortez St')}${ed('City, state','cityState','Prescott, AZ')}${setSel}${ed('Promoter','promoter')}${ed('Contact','contact')}`+
       `${ed('Phone','phone','(928) 555-0100')}${ed('Email','email','','email')}${ed('Website','website','https://…')}${ed('Vendor application link','applyUrl','https://…/vendors')}${appEd('Application opens','applyOpens')}${appEd('Application deadline','applyBy')}${ed('VC event #','vcNumber','000…')}${ed('VC status','vcStatus','Booked')}${ed('Booth cost','cost','$850')}`+
       `<div class="dl"><dt>Cost is for</dt><dd><select class="fld" data-f="costBasis"><option value="date"${(e.costBasis||'date')==='date'?' selected':''}>this date only</option><option value="month"${e.costBasis==='month'?' selected':''}>the whole month (split across dates)</option><option value="season"${e.costBasis==='season'?' selected':''}>the whole year (split across dates)</option></select></dd></div>`+
-      (B?'':`${d('Sheet row',String(e.row),true,rowLink)}`)+subEd+ta('Team notes (never sent to Cutco)','notes','For the team only')
+      costEd+(B?'':`${d('Sheet row',String(e.row),true,rowLink)}`)+subEd+ta('Team notes (never sent to Cutco)','notes','For the team only')
     : `${d('Promoter',e.promoter)}${d('Contact',e.contact)}`+
     `${d('Phone',e.phone,true,e.phone?'tel:'+e.phone.replace(/[^0-9+]/g,''):null)}`+
     `${d('Email',e.email,false,e.email?'mailto:'+e.email:null)}`+
     `${d('Website',e.website?e.website.replace(/^https?:\/\//,'').slice(0,34):'',false,e.website?(e.website.startsWith('http')?e.website:'https://'+e.website):null)}`+
     `${d('Street address',e.address)}${d('Indoor or outdoor',settingLabel)}`+
     `${d('Vendor application',e.applyUrl?e.applyUrl.replace(/^https?:\/\//,'').slice(0,34):'',false,e.applyUrl?(e.applyUrl.startsWith('http')?e.applyUrl:'https://'+e.applyUrl):null)}${appDl('Application opens','applyOpens')}${appDl('Application deadline','applyBy')}`+
-    `${d('VC event #',e.vcNumber,true)}${d('VC status',e.vcStatus)}${d('Booth cost',(()=>{const cd=costForDate(e); if(cd.total==null)return e.cost; if(cd.basis==='date')return e.cost; return '$'+Math.round(cd.total).toLocaleString('en-US')+' for the whole '+(cd.basis==='month'?'month':'year')+' · '+cd.n+' dates · '+cd.filled+' filled shifts'+(cd.per!=null?' → '+costUsd(cd.per)+'/shift'+(cd.iffy?' if full':''):'');})(),true)}`+(B?'':`${d('Sheet row',String(e.row),true,rowLink)}`)+(e.submissionNotes?`<div class="dl wide"><dt>Submission notes for Cutco</dt><dd class="notes">${esc(e.submissionNotes)}</dd></div>`:'')+
+    `${d('VC event #',e.vcNumber,true)}${d('VC status',e.vcStatus)}${d('Booth cost',(()=>{const cd=costForDate(e), st=costState(e), how=wkPast(e.weekend)||ps.key==='closed'?'':' · '+{confirmed:'confirmed',lastYear:"last year's price",unconfirmed:'unconfirmed'}[st]; if(st==='none')return wkPast(e.weekend)?'':'not announced yet'; if(cd.total==null||cd.basis==='date')return e.cost+how; return '$'+Math.round(cd.total).toLocaleString('en-US')+' for the whole '+(cd.basis==='month'?'month':'year')+' · '+cd.n+' dates · '+cd.filled+' filled shifts'+(cd.per!=null?' → '+costUsd(cd.per)+'/shift'+(cd.iffy?' if full':''):'')+how;})(),true)}`+(B?'':`${d('Sheet row',String(e.row),true,rowLink)}`)+(e.submissionNotes?`<div class="dl wide"><dt>Submission notes for Cutco</dt><dd class="notes">${esc(e.submissionNotes)}</dd></div>`:'')+
     (e.notes?`<div class="dl wide"><dt>Team notes (never sent to Cutco)</dt><dd class="notes">${esc(e.notes)}</dd></div>`:'');
   const grids=boothsOf(e).map((b,bi)=>grid(e,b,bi,ps,P)).join('')+
     (P&&B?`<button class="addshift addbooth" data-add-booth="1">+ Add a booth${e.booths.length>1?'':' (splits this show into named booths, like Maricopa)'}</button>`:'');
@@ -2994,6 +3032,21 @@ async function setField(e,k,v,extra){
   if(!ok){ toastErr('Couldn\'t save — check your edit access'); return false; }
   if(members.length>1){ const yrs=[...new Set(members.map(yearOf))].sort(); toast(`Updated ${ok} date${ok===1?'':'s'}${yrs.length>1?' across '+yrs[0]+'–'+yrs[yrs.length-1]:' of this show'}`); }
   return true;
+}
+/* A typed price, and how sure a price is (the rules are costSaves and costState, in the cost-tag block). */
+async function saveCost(e,v){
+  if(!db){toastErr('Shared storage not available');return;}
+  const list=costSaves(v,e,seriesOf(e),forwardTargets(e)), done=(await Promise.all(list.map(x=>setOne(x.m,'cost',v,x.patch)))).filter(Boolean).length;
+  if(done<list.length) toastErr(done?`Saved ${done} of ${list.length} dates. Type it again to finish.`:'Couldn\'t save — check your edit access');
+  else if(v&&costKey({cost:v})!=null) toast(`Saved${list.length>1?' on '+list.length+' dates':''} as unconfirmed. Set "This price is" once it's confirmed.`);
+}
+async function markCost(e,kind){
+  if(!db){toastErr('Shared storage not available');return;}
+  const k=costKey(e); if(k==null||!COST_SAYS[kind]) return;
+  const list=seriesOf(e).filter(m=>m.id===e.id||(costKey(m)===k&&!costByVC(m))), val={kind,cost:k,by:editorName,at:iso(TODAY)};
+  const done=(await Promise.all(list.map(m=>setOne(m,'costMark',val)))).filter(Boolean).length;
+  if(done<list.length) toastErr(done?`Marked ${done} of ${list.length} dates. Pick it again to finish.`:'Couldn\'t save — check your edit access');
+  else toast(`${COST_SAYS[kind]}: ${k?costUsd(k):'Free'}${list.length>1?', on '+list.length+' dates':''}`);
 }
 function withBooths(e,fn){ const booths=JSON.parse(JSON.stringify(e.booths)); fn(booths); return booths; }
 /* safe-saves:start — a shift, or a show's booths, saved without undoing what another screen saved a moment before
@@ -3257,8 +3310,11 @@ board.addEventListener('change',async ev=>{
   if(mf){ const ok=await patchEvent(id,{flag:mf.checked?'MF':''}); if(ok) toast(mf.checked?'Marked MF':'MF taken off'); else mf.checked=!mf.checked; return; }
   const sk=ev.target.closest('input[data-skipnext]');
   if(sk){ const ok=await patchEvent(id,{skipNext:sk.checked}); if(ok) toast(sk.checked?'Won\'t roll into '+(yearOf(e)+1):'Will roll forward again'); return; }
+  const cm=ev.target.closest('select[data-cost-mark]');
+  if(cm){ await markCost(e,cm.value); return; }
   const fi=ev.target.closest('.fld[data-f]');
   if(fi){ let v=fi.value.trim(); const k=fi.dataset.f; if(k==='cost'&&v&&/^\d+(\.\d+)?$/.test(v)) v='$'+Number(v).toLocaleString('en-US',{maximumFractionDigits:0});
+    if(k==='cost'){ await saveCost(e,v); return; }
     if(k==='submissionNotes') v=v.slice(0,SUBMISSION_MAX);
     // a date typed in here is a person's: tagged Manual with who and when, and research never changes it
     const extra=APP_DATES.some(([f])=>f===k)?{[k+'Source']:v?manualSrc():null}:null;

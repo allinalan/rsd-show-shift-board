@@ -280,8 +280,8 @@ routines in `.claude/skills/` keep it true.
     the shifts again (`bodyHtml(e,true)`), except in Plan mode. "Date not confirmed" is on the show's line in Grid as on its card.
   - **The booth cost and the cost per shift are in sight on every show** (Alan, 2026-12-18: "Reps do look at cost really closely",
     then "total cost and cost/shift"; Grid had said nothing about cost to a rep). Their own line right under the name, for reps and
-    in Coordinator mode alike: "Cost $620 · $103/shift if full". The cost is the whole booth's, `/mo` or `/yr` when one cost covers a
-    month's or a year's dates, "Cost not listed" when there is none (a blank reads as free).
+    in Coordinator mode alike: "Last year's cost $620 · $103/shift if full". The cost is the whole booth's, `/mo` or `/yr` when one cost covers a
+    month's or a year's dates.
     **The cost per shift follows the charges** (rsd-shift-picking `lib/shift-cost.js` `countSlots`; change one, change the other):
     every filled shift is one share; at Mesa two different reps on one row's Friday or Sunday are half a share each ("$33 shared
     Fri/Sun"), one alone or anyone on a Saturday a whole one, each shift in the month of its own date. A shift still ahead counts as
@@ -289,8 +289,24 @@ routines in `.claude/skills/` keep it true.
     has run is split over who worked it. Sharpening, set-up and no-shift days never count. Not in it: the overage, which is charged on its own.
     Cards says the same number, then what it comes to on the shifts filled so far. The rules are the `cost-tag` block (`costNum`,
     `shiftCost`, `costTag`; tests/run-all.mjs runs it alone), fed by `costForDate` / `costSlots`; phone-check looks for the line at
-    every size. Checked read-only that day: equal to `countSlots` on all 84 shows of 2026 that had run with a cost and a rep. A 2027
-    cost is mostly last year's: 27 of the 340 were VectorConnect's that day, and the board does not say which.
+    every size. Checked read-only that day: equal to `countSlots` on all 84 shows of 2026 that had run with a cost and a rep. 
+  - **Every price says how sure it is** (Alan, 2026-12-18: "label them as to whether they're confirmed ... or if they're estimated
+    from last year, or just unconfirmed. Meaning, if it's zero, it just means that there hasn't been any announcement").
+    `costState` in the `cost-tag` block, in Grid, Cards and the opened show; a show that has run or isn't happening has no label.
+    - **Cost not announced yet**: blank, "?" or **$0**. A show that really is free is written Free.
+    - **Confirmed cost**: VectorConnect has the show **Booked** at that price (`costSource: VC` and a Booked `vcStatus`), or a
+      coordinator marked it. `costSource: VC` alone is not enough: our own Booking Request sends VC the board's price, and the
+      event check reads it back.
+    - **Last year's cost**: the price equals `lastYear.cost` (what it rolled in with), or is marked so.
+    - **Unconfirmed cost**: a price with nothing behind it, one research or Look it up found included.
+    `costMark` `{kind: confirmed | lastYear | unconfirmed, cost, by, at}` holds a mark. It counts only while the price is still
+    `cost`, so a new price from anywhere (the board, the Sheet sync, research) starts over as unconfirmed with nothing else to
+    update. Set in Coordinator mode, **This price is** beside Booth cost (`markCost`: this year's dates at the same price); by the
+    event check on a Mesa weekend whose month VC has Booked at the board's price (the price itself is still never touched); and once
+    on the 2027 shows loaded from last year's Sheets (`supabase/cost-labels.sql`, actor `service:cost-labels`, 129 counted).
+    A price typed on the board goes through `saveCost` / `costSaves`: it is saved as unconfirmed, `costNum` moves with it (until
+    that day it did not, so SUNNY and the event check kept the old number), `costSource` is cleared, later years get it as last
+    year's, and it never lands on another date VC confirmed or a later year's confirmed price.
   - **The top bar**: the weekend drop-down, **Open only**, **Key**, **Traditional**, **My level**, Search & filters. All start
     off but the drop-down. They add up: My level Varsity + Key = the Key shows a Varsity rep can pick. The `levels` block holds the
     rules (tests/run-all.mjs runs it alone): **Key means Key and Elite** (Alan: "Elite events are considered key shows"; Elite
@@ -470,7 +486,7 @@ routines in `.claude/skills/` keep it true.
   one measured 0,0, and the next letter typed threw the box into the top-left corner; `pickRelink()` in index.html). Blank
   config.js (the seed preview), every other site blocked but Google Fonts, so it never reads or writes the real board. Needs
   Playwright (found at ~/.local/share/playwright on the mini); exit 2 = couldn't run. `--shots` saves every view to
-  out/phone-check/. Run it after any change to the page's look. Not in run-all.mjs (that suite needs no browser). Added
+  out/phone-check/; `--only=1366` runs one size, so the four can run side by side. Run it after any change to the page's look. Not in run-all.mjs (that suite needs no browser). Added
   2026-11-21; its first run found the Grid's show names were 20px tap targets on a phone (now 36px, nothing moved).
 - `docs/ROADMAP.md` — the staged plan to replace the Sheet by Fall 2027. `docs/stage-3-january.md` — stage 3 moved to the
   January 13, 2027 meeting (Alan, 2026-10-27): what the board still needs, the board → Sheet mirror, the parallel run, the
