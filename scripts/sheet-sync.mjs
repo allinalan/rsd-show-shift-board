@@ -285,7 +285,15 @@ export function planEvent({ base, sheet, board, resolve, vcRow, today, noVcPull 
     const boardUntouched = estimated || DATE_FIELDS.every(f => t(board[f]) === t(base[f]));
     const alreadySame = DATE_FIELDS.every(f => t(board[f]) === t(sheet[f]));
     if (alreadySame) { if (estimated && !staleStart) { patch.datesEstimated = false; changes.push('dates: the Sheet confirms them (no longer estimated)'); } }
-    else if (!boardUntouched) { conflicts.push(`dates: the Sheet moved them to ${sheet.startDate}..${sheet.endDate} but the board was edited to ${board.startDate}..${board.endDate}`); datesHeld = true; }
+    else if (!boardUntouched) {
+      datesHeld = true;                                                // either way the board's dates stay, and a rebuilt row is held
+      // No Start Date on the Sheet, its weekend and day columns as they were: only the days worked out from them differ
+      // (the parser learned to read a cell), so the Sheet moved nothing and there is nothing to settle. Bluegrass on the
+      // Beach 2027 was listed every hour from 2026-10-28 to 2026-12-18 as "moved them to .."
+      const typed = !!t(sheet.startDate), days = (sheet.dates || []).filter(Boolean).sort();
+      if (typed || sheet.weekend !== base.weekend || JSON.stringify(sheet.days || []) !== JSON.stringify(base.days || []))
+        conflicts.push(`dates: the Sheet moved them to ${typed ? `${sheet.startDate}..${sheet.endDate}` : `${days.length ? `${days[0]}..${days[days.length - 1]}` : 'days it cannot place'} (its day columns; it has no start date)`} but the board was edited to ${board.startDate}..${board.endDate}`);
+    }
     else {
       const eff = effectiveDate({ weekend: sheet.weekend, startDate: sheet.startDate, dates: sheet.dates });
       if (vcRow && !deadByVc && statusCategory(vcRow.status) !== 'no-vc' && !inRun(eff, vcRow, CFG.dateSlackDays ?? 4)) {

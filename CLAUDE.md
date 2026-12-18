@@ -175,7 +175,9 @@ routines in `.claude/skills/` keep it true.
   named in the report; both changed to the same thing, shift rows included, = settled). Two identical rows for one market on one day are one event (the extra row is reported,
   never added); a start date weeks away from the event's own banner-resolved days is a stale cell and is never
   copied, and a blank Start Date cell never blanks the board's; board dates marked `datesEstimated` are a placeholder
-  the Sheet's real date replaces (and clears "est."); column C (`sheetStatus`) always carries, the board never edits
+  the Sheet's real date replaces (and clears "est."); a row with no Start Date whose weekend and day columns the team left
+  alone is never a date conflict with a show moved on the board (2026-12-18: Bluegrass on the Beach 2027 was listed every
+  hour as "moved them to .." once the parser could read its old date cell), and its board dates stay protected; column C (`sheetStatus`) always carries, the board never edits
   it. Stops on parser drift (exit 2) or an oversized change set (exit 3). Dry unless `--apply`. `--apply`
   takes `state/sheet-sync.lock` first (a second run waits up to 3 minutes, then exits 4) and records its outcome
   in `sheet_syncs` for the page (best effort). With no VC pull (the button's and the hourly runs) a date moved on a
