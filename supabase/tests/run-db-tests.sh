@@ -146,7 +146,7 @@ echo "drop steps : $DSTEPS"; echo "drop schema: $DFIN"
 "${SU[@]}" -c "select t.check('final', 'schema.sql ends in the same drop_request_v2 and drop_request text and grants as the DROP steps', \$\$$DFIN\$\$ = \$\$$DSTEPS\$\$)" >/dev/null
 AFIN=$("${P[@]}" -U postgres -d "${DB}_final" -At -c "$ASTATE")
 echo "answer steps : $ASTEPS"; echo "answer schema: $AFIN"
-"${SU[@]}" -c "select t.check('final', 'schema.sql ends in the same coverage_answer_v2 and coverage_decide_v2 text and grants as the ANSWER step', \$\$AFIN\$\$ = \$\$ASTEPS\$\$)" >/dev/null
+"${SU[@]}" -c "select t.check('final', 'schema.sql ends in the same coverage_answer_v2 and coverage_decide_v2 text and grants as the ANSWER step', \$\$$AFIN\$\$ = \$\$$ASTEPS\$\$)" >/dev/null
 OFIN=$("${P[@]}" -U postgres -d "${DB}_final" -At -c "$OSTATE")
 echo "open steps : $OSTEPS"; echo "open schema: $OFIN"
 "${SU[@]}" -c "select t.check('final', 'schema.sql ends in the same coverage_open_v1 and coverage_take_v1 text and grants as the OPEN step', \$\$$OFIN\$\$ = \$\$$OSTEPS\$\$)" >/dev/null
