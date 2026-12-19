@@ -193,16 +193,20 @@ try {
       check(g.open > 0 && g.box && !g.clipped, `${size.name} · Grid: every open shift is a filled box that says Open`, [JSON.stringify(g)]);
       if (size.phone) check(!g.off, `${size.name} · Grid: no open shift is off the side of the screen`, [JSON.stringify(g)]);
       // the booth cost under every show's name (Alan, 2026-12-18), seen without a tap, first on its line at the name's left edge
+      // with air between the two (2026-12-19)
       const cost = await page.evaluate(() => {
         const heads = [...document.querySelectorAll('#board .sg-show')].filter(h => !h.closest('.k-closed')), name = h => h.querySelector('.gn').textContent;
         const tag = h => h.querySelector('.sg-cost'), box = x => x.getBoundingClientRect();
-        const words = /^((Confirmed cost|Last year's cost|Unconfirmed cost|Cost) (\$[\d,]+(\/mo|\/yr)?( · \$[\d,]+\/shift( if full)?( · \$[\d,]+ shared Fri\/Sun)?)?|Free)|Cost not (announced yet|listed))$/;
+        const price = "(\\$[\\d,]+(/mo|/yr)?|Free)", per = "( \\$[\\d,]+/shift( if full)?)?", shared = "( \\$[\\d,]+ shared Fri/Sun)?";
+        const words = new RegExp(`^(${price}${per} (Confirmed cost|Last year's cost|Unconfirmed cost)${shared}|Cost ${price}${per}${shared}|Cost not (announced yet|listed))$`);
+        const line = h => { const t = tag(h), b = t && t.querySelector('b'); return t && !/^Cost/.test(t.textContent) && b; };
         return { shows: heads.length, labelled: heads.filter(h => tag(h) && tag(h).querySelector('[class^=cs-]')).length, perShift: heads.filter(h => tag(h) && /\/shift/.test(tag(h).textContent)).length,
           none: heads.filter(h => !tag(h) || !tag(h).getClientRects().length).map(name), odd: heads.filter(h => tag(h) && !words.test(tag(h).textContent)).map(h => tag(h).textContent),
           out: heads.filter(h => tag(h) && [...tag(h).children].some(x => box(x).right > Math.min(innerWidth, box(h).right) + 1)).map(name),
-          moved: heads.filter(h => tag(h) && Math.abs(box(tag(h)).left - box(h.querySelector('.gn')).left) > 2).map(name) };
+          moved: heads.filter(h => tag(h) && Math.abs(box(line(h) || tag(h)).left - box(h.querySelector('.gn')).left) > 2).map(name),
+          tight: heads.filter(h => tag(h) && box(tag(h)).top - box(h.querySelector('.gn')).bottom < 3).map(name) };
       });
-      check(cost.shows > 0 && cost.perShift > 0 && cost.labelled > 0 && !cost.none.length && !cost.odd.length && !cost.out.length && !cost.moved.length, `${size.name} · Grid: every show says its cost, how sure it is and the cost per shift right under its name, nothing cut off`, [JSON.stringify(cost)]);
+      check(cost.shows > 0 && cost.perShift > 0 && cost.labelled > 0 && !cost.none.length && !cost.odd.length && !cost.out.length && !cost.moved.length && !cost.tight.length, `${size.name} · Grid: every show says its cost, the cost per shift and how sure it is right under its name, the price at the name's left edge, not touching it, nothing cut off`, [JSON.stringify(cost)]);
       check(g.stuck <= size.h * .2, `${size.name} · Grid: the pinned bar leaves the board at least 80% of the screen`, [`${g.stuck}px of ${size.h}`]);
       const sw = await page.evaluate(async () => {
         const wait = () => new Promise(r => setTimeout(r, 60)), $ = i => document.getElementById(i), names = () => [...document.querySelectorAll('#board .sg-show')];

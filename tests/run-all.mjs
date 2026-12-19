@@ -3405,11 +3405,11 @@ def post(route, text, mention=None, fallback=True, **k):
       const day = (date, reps, { ahead = true, row = 'A' } = {}) => reps.map(rep => ({ row, date, rep, ahead }));
       const six = [...day('2027-03-05', ['', '']), ...day('2027-03-06', ['', '']), ...day('2027-03-07', ['', ''])];
       ok(shiftCost(620, six, false).per === 620 / 6 && shiftCost(620, six, false).left === 6, 'an open show: its cost over every shift it has');
-      ok(say('$620', 'date', false, shiftCost(620, six, false)) === 'Cost $620 · $103/shift if full', 'and it says that is when every shift fills');
+      ok(say('$620', 'date', false, shiftCost(620, six, false)) === 'Cost $620 $103/shift if full', 'and it says that is when every shift fills');
       const two = six.map((s, i) => i < 2 ? { ...s, rep: ['Ann', 'Bo'][i] } : s), full = six.map(s => ({ ...s, rep: 'Ann' }));
       ok(shiftCost(620, two, false).per === 620 / 6 && shiftCost(620, two, false).now === 310 && shiftCost(620, two, false).filled === 2, 'partly filled: the same number, and what it is on the shifts filled now');
-      ok(say('$620', 'date', false, shiftCost(620, full, false)) === 'Cost $620 · $103/shift', 'every shift filled: no "if full"');
-      ok(say('$206', 'date', false, shiftCost(206, day('2027-03-06', ['']), false)) === 'Cost $206 · $206/shift', 'a show with one shift: whoever takes it has the whole cost, so no "if full"');
+      ok(say('$620', 'date', false, shiftCost(620, full, false)) === 'Cost $620 $103/shift', 'every shift filled: no "if full"');
+      ok(say('$206', 'date', false, shiftCost(206, day('2027-03-06', ['']), false)) === 'Cost $206 $206/shift', 'a show with one shift: whoever takes it has the whole cost, so no "if full"');
       const ran = two.map(s => ({ ...s, ahead: false }));
       ok(shiftCost(620, ran, false).per === 310 && shiftCost(620, ran, false).left === 0, 'a show that has run: over the shifts people worked, never the empty ones');
       const mid = two.map((s, i) => ({ ...s, ahead: i > 3 }));
@@ -3418,7 +3418,11 @@ def post(route, text, mention=None, fallback=True, **k):
       const month = []; for (const w of [1, 8, 15, 22]) for (const row of ['A', 'B']) for (const d of [0, 1, 2]) month.push(...day(`2027-10-${String(w + d).padStart(2, '0')}`, ['', ''], { row: row + w }));
       const mesa = shiftCost(2089, month, true);
       ok(mesa.per === 2089 / 32 && mesa.shared === 2089 / 64, 'Mesa, four weekends full: 32 shares, a shared Friday or Sunday half of one');
-      ok(say('$2,089', 'month', false, mesa) === 'Cost $2,089/mo · $65/shift if full · $33 shared Fri/Sun', 'and it says both');
+      ok(say('$2,089', 'month', false, mesa) === 'Cost $2,089/mo $65/shift if full $33 shared Fri/Sun', 'and it says both');
+      // prices first, then how sure they are, Mesa's shared price last; each part its own span, so the styles space them and no
+      // line starts with a dot (Alan, 2026-12-19: "looks very cramped here")
+      const mesaTag = costTag({ cost: '$2,089', costBasis: 'month' }, false, mesa);
+      ok(mesaTag.replace(/<[^>]*>/g, '') === '$2,089/mo $65/shift if full Unconfirmed cost $33 shared Fri/Sun' && mesaTag.startsWith('<span class="sg-cost"><span><b>$2,089</b>/mo</span> <span><b>'), 'the price is the first thing on the line: ' + mesaTag.replace(/<[^>]*>/g, ''));
       const solo = shiftCost(100, [...day('2027-10-01', ['Ann'], { ahead: false }), ...day('2027-10-01', ['Bo', 'Cy'], { ahead: false, row: 'B' }), ...day('2027-10-02', ['Ann', 'Bo'], { ahead: false })], true);
       ok(solo.per === 25 && solo.shared === 12.5, 'Mesa: one rep alone on a Friday is a whole share, and a Saturday is one each');
       ok(shiftCost(100, day('2027-10-01', ['Ann', 'Ann'], { ahead: false }), true).per === 100, 'Mesa: the same rep on both shifts of a day is one share');
@@ -3432,15 +3436,15 @@ def post(route, text, mention=None, fallback=True, **k):
       const tag = (e, sc) => costTag(e, false, sc).replace(/<[^>]*>/g, ''), vc = { cost: '$300', costNum: 300, costSource: 'VC' };
       ok(['$0', '0', '', '?', '??', undefined].every(c => costState({ cost: c }) === 'none' && tag({ cost: c }) === 'Cost not announced yet'), '$0, blank or "?": not announced yet');
       ok(costState({ cost: '$0', costSource: 'VC', vcStatus: 'Booked', lastYear: { cost: '$0' }, costMark: { kind: 'confirmed', cost: 0 } }) === 'none', 'and nothing turns a $0 into a price');
-      ok(costState({ ...vc, vcStatus: 'Booked' }) === 'confirmed' && costState({ ...vc, vcStatus: 'Booked - Needs Insurance' }) === 'confirmed' && tag({ ...vc, vcStatus: 'Booked' }) === 'Confirmed cost $300', 'VectorConnect has it Booked at that price: confirmed');
+      ok(costState({ ...vc, vcStatus: 'Booked' }) === 'confirmed' && costState({ ...vc, vcStatus: 'Booked - Needs Insurance' }) === 'confirmed' && tag({ ...vc, vcStatus: 'Booked' }) === '$300 Confirmed cost', 'VectorConnect has it Booked at that price: confirmed');
       ok(costState({ ...vc, vcStatus: 'Prospective' }) === 'unconfirmed' && costState({ ...vc, vcStatus: 'OK to Book - Need Contract', lastYear: { cost: '$300' } }) === 'lastYear', 'not Booked there yet: the price may be the one our own request sent, so it is not confirmed');
-      ok(costState({ cost: '$620', lastYear: { cost: '$620' } }) === 'lastYear' && costState({ cost: '$1,200', lastYear: { cost: '1200' } }) === 'lastYear' && tag({ cost: '$620', lastYear: { cost: '$620' } }, shiftCost(620, six, false)) === "Last year's cost $620 · $103/shift if full", 'the price the show rolled in with: last year\'s');
-      ok(costState({ cost: '$700', lastYear: { cost: '$620' } }) === 'unconfirmed' && tag({ cost: '$700' }) === 'Unconfirmed cost $700', 'a price with nothing behind it: unconfirmed');
+      ok(costState({ cost: '$620', lastYear: { cost: '$620' } }) === 'lastYear' && costState({ cost: '$1,200', lastYear: { cost: '1200' } }) === 'lastYear' && tag({ cost: '$620', lastYear: { cost: '$620' } }, shiftCost(620, six, false)) === "$620 $103/shift if full Last year's cost", 'the price the show rolled in with: last year\'s');
+      ok(costState({ cost: '$700', lastYear: { cost: '$620' } }) === 'unconfirmed' && tag({ cost: '$700' }) === '$700 Unconfirmed cost', 'a price with nothing behind it: unconfirmed');
       const mark = (kind, cost) => ({ costMark: { kind, cost, by: 'JP', at: '2027-01-13' } });
       ok(costState({ cost: '$700', ...mark('confirmed', 700) }) === 'confirmed' && costState({ cost: '$700', ...mark('lastYear', 700) }) === 'lastYear' && costState({ cost: '$620', lastYear: { cost: '$620' }, ...mark('confirmed', 620) }) === 'confirmed', 'a coordinator\'s mark says which it is');
       ok(costState({ cost: '$750', ...mark('confirmed', 700) }) === 'unconfirmed' && costState({ cost: '$700', ...mark('sure', 700) }) === 'unconfirmed', 'a mark is for the price it was put on: a new price starts over, whoever wrote it');
       ok(costState({ ...vc, vcStatus: 'Booked', ...mark('lastYear', 300) }) === 'confirmed', 'Booked in VectorConnect outranks a mark');
-      ok(costState({ cost: 'FREE', lastYear: { cost: 'Free' } }) === 'lastYear' && costState({ cost: 'Free', ...mark('confirmed', 0) }) === 'confirmed' && tag({ cost: 'FREE' }) === 'Unconfirmed cost Free', 'a free show is labelled the same way');
+      ok(costState({ cost: 'FREE', lastYear: { cost: 'Free' } }) === 'lastYear' && costState({ cost: 'Free', ...mark('confirmed', 0) }) === 'confirmed' && tag({ cost: 'FREE' }) === 'Free Unconfirmed cost', 'a free show is labelled the same way');
       ok(costTag({ cost: '$850', lastYear: { cost: '$850' } }, true).replace(/<[^>]*>/g, '') === 'Cost $850', 'a show that is not happening, or has run, has no label');
       // a price typed on the board: the number everything else reads moves with it, its old backing goes, later years get it as last year's
       const ev = (id, year, x = {}) => ({ id, year, cost: '$620', ...x });

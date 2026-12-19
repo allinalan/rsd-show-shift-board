@@ -1180,43 +1180,42 @@ body.gridv .wrap{max-width:1320px} .top-in{max-width:1320px}
 .bstat{font-size:var(--t-cap2);font-weight:700;color:var(--ok);background:var(--ok-bg);border-radius:3px;padding:1px 5px;margin-left:4px}
 .pastsum .caret{position:static}   /* on a phone it was placed against the page, over the tabs at the top */
 /* the level and where the booking stands, said in words on every show */
-.lw{font-weight:700;color:var(--ink-2)} .lw-Elite{color:var(--elite)} .lw-Varsity,.lw-Key{color:var(--key)} .lw-Freshmen{color:var(--warn)}
+.lw{font-weight:600;color:var(--ink-2)} .lw-Elite{color:var(--elite)} .lw-Varsity,.lw-Key{color:var(--key)} .lw-Freshmen{color:var(--warn)}
 .bw{font-size:var(--t-foot);color:var(--ink-3);font-weight:400}
 .band-h{justify-content:flex-start;gap:12px} .band-h .cov{margin-left:0}
 .band-h .cov-open{font-size:var(--t-sub);font-weight:700;color:var(--ok)}
 
 /* Grid, wide: show, booth, shift, then the days */
-table.sg{table-layout:fixed;width:100%;min-width:calc(490px + var(--n,3) * 92px);font-size:var(--t-foot)}
+table.sg{table-layout:fixed;width:100%;min-width:calc(510px + var(--n,3) * 92px);font-size:var(--t-foot)}
 .gridwrap-w:has(>table.sg){margin:0 0 14px;padding:0}
-table.sg .c-show{width:310px} table.sg .c-booth{width:120px} table.sg .c-shift{width:60px}
+table.sg .c-show{width:340px} table.sg .c-booth{width:110px} table.sg .c-shift{width:60px}   /* the show needs the room more than the booth names do */
 @media (max-width:1180px){ table.sg{min-width:calc(402px + var(--n,3) * 80px)} table.sg .c-show{width:252px} table.sg .c-booth{width:96px} table.sg .c-shift{width:54px} }   /* a small laptop: a seven-day week with no scrolling sideways */
-/* Coordinator mode's facts line needs the room more than the booth names do (2026-12-17); the same total width */
-body.plan table.sg .c-show{width:340px} body.plan table.sg .c-booth{width:110px}
-@media (max-width:1180px){ body.plan table.sg .c-show{width:252px} body.plan table.sg .c-booth{width:96px} }
 table.wgrid.sg thead th{padding:8px 10px;font-size:var(--t-foot);color:var(--ink);border-left:0}
 @media (max-width:1180px){ table.wgrid.sg:not(.own) thead th{padding-left:8px;padding-right:2px} }
+table.wgrid.sg:not(.own) thead th:first-child{padding-left:14px}   /* "Show" sits over the names */
 table.sg thead th.sg-d span{font-weight:400;color:var(--ink-2)}
 table.sg tbody th{font-weight:400;text-transform:none;letter-spacing:0;white-space:normal}
-table.sg .sg-show{position:sticky;left:0;z-index:2;padding:8px 10px 8px 14px;background:color-mix(in srgb,var(--surface-2) 70%,var(--surface));font-size:var(--t-cap);line-height:16px}
+table.sg .sg-show{position:sticky;left:0;z-index:2;padding:8px 10px 9px 14px;background:color-mix(in srgb,var(--surface-2) 70%,var(--surface));font-size:var(--t-cap);line-height:16px}
 .sg-show::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:transparent}
 .t-Elite>.sg-show::before{background:var(--elite)} .t-Key>.sg-show::before{background:var(--key)}
 .t-Elite .sg-show .gn{color:var(--elite)} .t-Key .sg-show .gn{color:var(--key)}
 .sg-show .glink{display:block;color:var(--ink)}
-/* the booth cost and the cost per shift have the line under the name, so prices read straight down the page (2026-12-18) */
-.sg-cost{display:block;font-size:var(--t-cap);line-height:16px;color:var(--ink-2)}
-.sg-cost span{white-space:nowrap} .sg-cost i{font-style:normal;color:var(--ink-3)}
-/* three lines in the height of two shift rows, so the cost pushes as few open shifts off the screen as it can */
-.sg-cost+.sg-sub{margin-top:0;line-height:15px} table.sg tbody .sg-show{padding-top:5px!important;padding-bottom:5px}
-.sg-cost b{font-family:var(--f-num);font-variant-numeric:tabular-nums;font-size:var(--t-sub);font-weight:700;color:var(--ink)}
+/* One loud thing a line (Alan, 2026-12-19: "looks very cramped here"): the name is 15px, everything under it is 12 or 13px. On
+   the cost line only the prices are dark and heavy; the words beside them are quiet, and how sure the price is comes after. The
+   parts are spaced, with no dots, so a line that wraps never starts with one. Name, 4px, prices, 2px, level and city. */
+.sg-show .gn{text-wrap:balance}   /* a long name breaks in the middle, not with one word left over */
+.sg-cost{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:12px;margin-top:4px;font-size:var(--t-cap);line-height:17px;color:var(--ink-3)}
+.sg-cost>span{white-space:nowrap}
+.sg-cost b{font-family:var(--f-num);font-variant-numeric:tabular-nums;font-size:var(--t-foot);font-weight:600;color:var(--ink)}
 .sg-cost.none{color:var(--ink-3)}
-.sg-cost em{font-style:normal;font-weight:600}
-@media (min-width:861px) and (max-width:1180px){ .sg-cost .cw{display:none} }   /* a small laptop: "Last year's $620", so both prices fit one line */
-.cs-confirmed,.res b.cs-confirmed{color:var(--ok)} .cs-lastYear,.res b.cs-lastYear{color:var(--due-a)} .cs-unconfirmed,.res b.cs-unconfirmed{color:var(--ink-2)}
+.sg-cost em{font-style:normal;font-weight:500}
+@media (min-width:861px) and (max-width:1180px){ .sg-cost{column-gap:9px} .sg-cost .cw{display:none} }   /* a small laptop: "$620 $103/shift if full Last year's" */
+.cs-confirmed,.res b.cs-confirmed{color:var(--ok)} .cs-lastYear,.res b.cs-lastYear{color:var(--due-a)} .cs-unconfirmed{color:var(--ink-3)} .res b.cs-unconfirmed{color:var(--ink-2)}
 .sg-sub{display:block;margin-top:2px;color:var(--ink-3);font-size:var(--t-cap);line-height:16px}
 /* Coordinator mode (2026-12-17): its two top-bar filters, My level out of the way, and the facts line under each show */
 .coord-tool{display:none} body.plan .coord-tool{display:inline-flex} body.plan .lvlbox{display:none}
 .qb .qn{font-family:var(--f-num);font-weight:600;font-variant-numeric:tabular-nums}
-.cfacts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:5px;font-size:var(--t-cap);line-height:18px;color:var(--ink-2)}
+.cfacts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:6px;font-size:var(--t-cap);line-height:18px;color:var(--ink-2)}
 .cfacts .cf{white-space:nowrap;font-family:var(--f-num);font-variant-numeric:tabular-nums}
 .cfacts .cf b{font-family:var(--f-body);font-weight:600;color:var(--ink-3);margin-right:2px}
 .cfacts .cf-none{color:var(--ink-3)} .cfacts .bk,.cfacts .bw{font-size:var(--t-cap)}
@@ -1228,10 +1227,10 @@ table.sg .sg-show{position:sticky;left:0;z-index:2;padding:8px 10px 8px 14px;bac
 @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){--due-a:var(--warn)} }
 :root[data-theme="dark"]{--due-a:var(--warn)}
 .ev-meta+.resline+.cfacts,.resline+.cfacts{margin-top:4px}
-.sg-est{color:var(--warn);font-weight:600;white-space:nowrap} .sg-sub i{font-style:normal} .sg-sub .bw{font-size:inherit}
-table.sg tbody .sg-booth{padding:9px 8px;font-size:var(--t-cap);line-height:16px;overflow-wrap:anywhere}
+.sg-est{color:var(--warn);font-weight:500;white-space:nowrap} .sg-sub i{font-style:normal} .sg-sub .bw{font-size:inherit}
+table.sg tbody .sg-booth{padding:10px 8px 9px 10px;font-size:var(--t-cap);line-height:16px;overflow-wrap:anywhere}
 table.sg .sg-booth b{font-size:var(--t-foot);font-weight:600;color:var(--ink);display:block}
-table.sg tbody .sg-shift{padding:0 4px !important;font-size:var(--t-cap);color:var(--ink-2);vertical-align:middle;white-space:nowrap}
+table.sg tbody .sg-shift{padding:0 4px 0 8px !important;font-size:var(--t-cap);color:var(--ink-2);vertical-align:middle;white-space:nowrap}
 table.wgrid.sg td.gcell{padding:2px;min-width:0;border-bottom:0;vertical-align:middle}
 table.wgrid.sg td.gcell.na{background:none}
 table.sg tr.grow>*{border-top:1px solid var(--line-soft)}
@@ -1246,7 +1245,7 @@ table.sg tr.k-closed>*,.ownshow.k-closed{opacity:.62}   /* the one thing that re
 
 /* Grid, narrow: each show its own small table with only its own days */
 .ownshow{position:relative;background:var(--surface);border-radius:12px;margin-bottom:10px;overflow:hidden}
-.ownshow>.sg-show{position:relative;padding:10px 12px 8px 14px}
+.ownshow>.sg-show{position:relative;padding:10px 12px 9px 14px}
 .ownshow .glink{padding:8px 0;margin:-8px 0}
 table.sg.own{min-width:0}
 table.wgrid.sg.own thead th{padding:5px 4px 5px 6px;font-size:var(--t-cap);white-space:normal;position:static}
@@ -1694,6 +1693,9 @@ function results(e){
                   our own booking request sends VectorConnect the board's price, and the event check reads it back
      lastYear     the price the show rolled in with, or marked so (a show loaded from last year's Sheet carries the mark)
      unconfirmed  a price with nothing behind it
+   The prices come first and how sure they are comes after (Alan, 2026-12-19: "looks very cramped"), so every price starts at
+   the same left edge and they read straight down the page; Mesa's shared price is last, the part that may wrap. Each part is
+   its own <span>: the styles space them, no dots between.
    costMark is {kind, cost, by, at}. It is for the price it was put on: once the price changes, whoever changed it, the mark no
    longer counts, so nothing else has to know about it. */
 const costNum=e=>{ const m=String(e.cost||'').replace(/[^0-9.]/g,''); return m?parseFloat(m):null; };
@@ -1728,9 +1730,12 @@ function costSaves(v,e,same,later){
 function costTag(e,closed,sc,over){
   const st=costState(e), free=costKey(e)===0;
   if(st==='none') return closed?'':`<span class="sg-cost none">Cost ${over?'not listed':'not announced yet'}</span>`;
-  const bits=[`${closed||over?'Cost':`<em class="cs-${st}">${COST_SAYS[st].replace(' cost','<span class="cw"> cost</span>')}</em>`} <b>${free?'Free':costUsd(costNum(e))}</b>${free?'':e.costBasis==='month'?'/mo':e.costBasis==='season'?'/yr':''}`];
-  if(!free&&sc&&sc.per!=null){ bits.push(`<b>${costUsd(sc.per)}</b>/shift${sc.iffy?' if full':''}`); if(sc.shared!=null) bits.push(`${costUsd(sc.shared)} shared Fri/Sun`); }
-  return `<span class="sg-cost">${bits.map(b=>`<span>${b}</span>`).join('<i> · </i>')}</span>`; }
+  const plain=closed||over, bits=[`${plain?'Cost ':''}<b>${free?'Free':costUsd(costNum(e))}</b>${free?'':e.costBasis==='month'?'/mo':e.costBasis==='season'?'/yr':''}`];
+  const per=!free&&sc&&sc.per!=null;
+  if(per) bits.push(`<b>${costUsd(sc.per)}</b>/shift${sc.iffy?' if full':''}`);
+  if(!plain) bits.push(`<em class="cs-${st}">${COST_SAYS[st].replace(' cost','<span class="cw"> cost</span>')}</em>`);
+  if(per&&sc.shared!=null) bits.push(`${costUsd(sc.shared)} shared Fri/Sun`);
+  return `<span class="sg-cost">${bits.map(b=>`<span>${b}</span>`).join(' ')}</span>`; }
 /* cost-tag:end */
 const monthKey=e=>{const d=wkDate(e.weekend); return d?d.getFullYear()+'-'+d.getMonth():'';};
 /* Every shift of a show for the cost per shift. Today's shifts can still fill; a show that isn't happening has none. */
@@ -2785,7 +2790,7 @@ function showHead(e,ps){
   /* the one date label a rep needs while picking: these days may move (64 of 155 shows on 2026-12-17). Cards has all three. */
   const dl=dateLabel(e), est=dl&&dl.cls==='est'?`<span class="sg-est"${dl.title?` title="${esc(dl.title)}"`:''}>${dl.text}</span>`:'';
   const C=plan(), bits=[levelWord(e),esc(String(e.cityState||'').replace(/,\s*AZ$/i,'')),C?'':best,C?'':bookWord(e,ps),est].filter(Boolean);
-  return `<button class="glink" data-gopen="1" aria-expanded="${open.has(e.id)}"><span class="gn">${esc(e.name)}</span></button>${costTag(e,ps.key==='closed',costForDate(e),wkPast(e.weekend))}<span class="sg-sub">${bits.join('<i> · </i>')}</span>${plan()?coordFacts(e):''}`;
+  return `<button class="glink" data-gopen="1" aria-expanded="${open.has(e.id)}"><span class="gn">${esc(e.name)}</span></button>${costTag(e,ps.key==='closed',costForDate(e),wkPast(e.weekend))}<span class="sg-sub">${bits.join('<i>&nbsp;· </i>')}</span>${plan()?coordFacts(e):''}`;
 }
 function boothHead(e,b,bi){
   const n=e.booths.length>1||b.label?boothTitle(b,bi):'';
