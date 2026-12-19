@@ -199,7 +199,7 @@ body.plan .btn.plan-only{display:inline-block !important}
 .pick{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);height:38px;
   padding:0 30px 0 10px;font-size:var(--t-sub);flex:0 1 auto;appearance:none;cursor:pointer;
   background-image:linear-gradient(45deg,transparent 50%,var(--ink-3) 50%),linear-gradient(135deg,var(--ink-3) 50%,transparent 50%);
-  background-position:calc(100% - 15px) 17px,calc(100% - 10px) 17px;
+  background-position:calc(100% - 15px) 50%,calc(100% - 10px) 50%;
   background-size:5px 5px,5px 5px;background-repeat:no-repeat}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{border:1px solid var(--line);background:var(--surface);border-radius:99px;
@@ -285,7 +285,6 @@ table.wgrid td.gcell.na{background:color-mix(in srgb,var(--ink-3) 17%,transparen
 table.wgrid .namecell{min-width:0;padding:5px 7px;font-size:var(--t-cap)}
 table.wgrid .slotbox{min-width:0;max-width:none}
 table.wgrid .slotbox select,table.wgrid .slotbox .slotpick{font-size:var(--t-cap);padding:5px 20px 5px 7px}
-table.wgrid .slotbox .slotpick{background-position:calc(100% - 12px) 12px,calc(100% - 8px) 12px}
 table.wgrid tr.gdetail td{padding:0;border-bottom:1px solid var(--line)}
 table.wgrid tr.gdetail .ev-b{border-top:0;padding-left:16px}
 @media (max-width:520px){ table.wgrid th.gname{min-width:112px;max-width:132px} table.wgrid td.gcell{min-width:86px}
@@ -315,7 +314,6 @@ table.wgrid tr.gdetail .ev-b{border-top:0;padding-left:16px}
 .ev-meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:5px;
   font-size:var(--t-cap);color:var(--ink-3)}
 .ev-meta .mono{font-family:var(--f-num);font-size:var(--t-cap)}
-.ev-meta .sep{color:var(--line)}
 .tierbadge{font-size:var(--t-cap2);font-weight:600;text-transform:uppercase;letter-spacing:.04em;
   color:var(--tier);border:1px solid currentColor;border-radius:3px;padding:1px 5px}
 .pill{font-size:var(--t-cap2);font-weight:600;padding:3px 8px;border-radius:99px;white-space:nowrap;
@@ -383,13 +381,14 @@ details.more .detail{margin-top:10px;padding-top:0;border-top:0}
 .gridwrap{overflow-x:auto;overflow-y:clip;margin:0 calc(-12px / var(--bz,1)) 0 calc(-15px / var(--bz,1));padding:0 calc(12px / var(--bz,1)) 4px calc(15px / var(--bz,1))}   /* to the edge at any board zoom */
 table.shift{border-collapse:separate;border-spacing:0;width:100%;min-width:min-content}
 table.shift th,table.shift td{padding:0;text-align:left}
+table.shift td.slot{padding:0 6px 6px 0}   /* stated here too: the line above is stronger than td.slot alone, and the boxes touched (2026-12-19) */
+table.shift td.slot:last-child{padding-right:0}
 table.shift thead th{font-family:var(--f-disp);font-size:var(--t-cap2);font-weight:600;text-transform:uppercase;
   letter-spacing:.04em;color:var(--ink-3);padding:0 0 6px;white-space:nowrap}
 table.shift thead th .d{display:block;font-family:var(--f-num);font-size:var(--t-cap2);
   color:var(--ink-3);font-weight:400;letter-spacing:0;text-transform:none;opacity:.75}
 th.rowlbl{width:1%;padding-right:10px !important}
-td.slot{padding:0 6px 6px 0;vertical-align:top}
-td.slot:last-child{padding-right:0}
+td.slot{vertical-align:top}
 tbody th{font-family:var(--f-disp);font-size:var(--t-cap2);font-weight:600;color:var(--ink-2);
   padding-right:10px !important;white-space:nowrap;vertical-align:top;padding-top:8px !important}
 .slotbox{border:1px solid var(--line);border-radius:7px;background:var(--surface);min-width:118px}
@@ -404,7 +403,7 @@ tbody th{font-family:var(--f-disp);font-size:var(--t-cap2);font-weight:600;color
   font-weight:500;cursor:pointer;appearance:none;border-radius:7px;text-align:left;color:var(--ink);
   font-family:inherit;line-height:1.3;
   background-image:linear-gradient(45deg,transparent 50%,var(--ink-3) 50%),linear-gradient(135deg,var(--ink-3) 50%,transparent 50%);
-  background-position:calc(100% - 12px) 14px,calc(100% - 8px) 14px;
+  background-position:calc(100% - 12px) 50%,calc(100% - 8px) 50%;
   background-size:4px 4px,4px 4px;background-repeat:no-repeat}
 .slotbox .slotpick{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .slotbox:focus-within,.slotbox:has(.slotpick.picking){border-color:var(--navy);box-shadow:0 0 0 2px color-mix(in srgb,var(--navy) 18%,transparent)}
@@ -532,7 +531,7 @@ body.ksheet .top{position:static}   /* the board's header (220px on a phone) let
 .tagfield select{border:0;background:none;padding:0 26px 0 9px;font-size:var(--t-foot);font-weight:600;
   cursor:pointer;appearance:none;color:var(--ink);
   background-image:linear-gradient(45deg,transparent 50%,var(--ink-3) 50%),linear-gradient(135deg,var(--ink-3) 50%,transparent 50%);
-  background-position:calc(100% - 14px) 15px,calc(100% - 10px) 15px;
+  background-position:calc(100% - 14px) 50%,calc(100% - 10px) 50%;
   background-size:4px 4px,4px 4px;background-repeat:no-repeat}
 .tagfield.v-Elite{border-color:var(--elite)} .tagfield.v-Elite select{color:var(--elite)}
 .tagfield.v-Key{border-color:var(--key)} .tagfield.v-Key select{color:var(--key)}
@@ -790,7 +789,7 @@ table.ktbl th.kday{min-width:78px;max-width:90px;padding:6px 8px;font-family:var
 table.ktbl th.kday span{font-family:var(--f-num);font-weight:400;font-size:var(--t-cap2);color:var(--ink-3);margin-left:2px}
 table.ktbl th.kday i{display:block;font-style:normal;font-size:var(--t-cap2);font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--navy)}
 table.ktbl thead th.kdh{vertical-align:bottom}
-table.ktbl thead th.kmh{text-transform:none;letter-spacing:0;white-space:normal;vertical-align:bottom;min-width:112px;max-width:190px;padding:8px 8px 7px;color:var(--ink)}
+table.ktbl thead th.kmh{text-transform:none;letter-spacing:0;white-space:normal;vertical-align:top;min-width:112px;max-width:190px;padding:10px 8px 12px;color:var(--ink);font-weight:400}   /* top: the malls' names share a line */
 .kmh .gsub{margin-top:4px}
 .kmh .kcap{display:block;font-family:var(--f-body);font-size:var(--t-cap2);font-weight:500;color:var(--ink-2);margin-top:3px}
 .kmh.k-CX .gn{text-decoration:line-through;opacity:.6}
@@ -821,7 +820,6 @@ body.kioskv .ev-only.ev-only{display:none !important}
 .kcost .kcost-r{display:flex;flex-direction:column;gap:0;min-width:0}
 .kmv-h .kcost .kcost-r{flex-direction:row;flex-wrap:wrap;column-gap:12px;row-gap:1px}
 .kmv-h .kcost .kcost-r>span{white-space:nowrap}
-.kcard .resline .krates{flex-basis:100%;min-width:0}
 .krate-line{display:flex;flex-wrap:wrap;gap:2px 10px;word-break:normal}
 .krate-line .krate{white-space:nowrap}
 .kmh .kedit{font-size:var(--t-cap2);color:var(--ink-3);margin-left:5px;font-weight:400}
@@ -1038,9 +1036,9 @@ body:not(.gridv):not(.kioskv) .band:not(.past)>.band-h{position:sticky;top:calc(
 .st.mini{font-size:var(--t-cap);padding:0}
 .bk{display:inline-block;font-size:var(--t-cap);font-weight:500;padding:2px 8px}
 .bk::first-letter{text-transform:uppercase}
-.openchips{display:block;margin-top:8px;font-size:var(--t-foot);line-height:18px;font-weight:600;color:var(--ok)}
-.openchips span,.k-tent .openchips span{display:inline-block;background:none;border:0;padding:0;margin-right:.4em;border-radius:0;font:inherit;color:inherit;letter-spacing:0}
-.openchips span:has(+span)::after{content:","}
+.openchips{display:flex;flex-wrap:wrap;gap:2px 18px;margin-top:8px;font-size:var(--t-foot);line-height:18px;font-weight:400;color:var(--ok)}
+.openchips span,.k-tent .openchips span{background:none;border:0;padding:0;border-radius:0;font:inherit;color:inherit;letter-spacing:0;white-space:nowrap}
+.openchips b{font-weight:600}
 .openchips span.more{color:var(--ink-3);font-weight:400;padding:0}
 
 /* ---- motion: a press lands at once, the release springs back ---- */
@@ -1180,45 +1178,44 @@ body.gridv .wrap{max-width:1320px} .top-in{max-width:1320px}
 .bstat{font-size:var(--t-cap2);font-weight:700;color:var(--ok);background:var(--ok-bg);border-radius:3px;padding:1px 5px;margin-left:4px}
 .pastsum .caret{position:static}   /* on a phone it was placed against the page, over the tabs at the top */
 /* the level and where the booking stands, said in words on every show */
-.lw{font-weight:700;color:var(--ink-2)} .lw-Elite{color:var(--elite)} .lw-Varsity,.lw-Key{color:var(--key)} .lw-Freshmen{color:var(--warn)}
+.lw{font-weight:600;color:var(--ink-2)} .lw-Elite{color:var(--elite)} .lw-Varsity,.lw-Key{color:var(--key)} .lw-Freshmen{color:var(--warn)}
 .bw{font-size:var(--t-foot);color:var(--ink-3);font-weight:400}
 .band-h{justify-content:flex-start;gap:12px} .band-h .cov{margin-left:0}
 .band-h .cov-open{font-size:var(--t-sub);font-weight:700;color:var(--ok)}
 
 /* Grid, wide: show, booth, shift, then the days */
-table.sg{table-layout:fixed;width:100%;min-width:calc(490px + var(--n,3) * 92px);font-size:var(--t-foot)}
+table.sg{table-layout:fixed;width:100%;min-width:calc(510px + var(--n,3) * 92px);font-size:var(--t-foot)}
 .gridwrap-w:has(>table.sg){margin:0 0 14px;padding:0}
-table.sg .c-show{width:310px} table.sg .c-booth{width:120px} table.sg .c-shift{width:60px}
+table.sg .c-show{width:340px} table.sg .c-booth{width:110px} table.sg .c-shift{width:60px}   /* the show needs the room more than the booth names do */
 @media (max-width:1180px){ table.sg{min-width:calc(402px + var(--n,3) * 80px)} table.sg .c-show{width:252px} table.sg .c-booth{width:96px} table.sg .c-shift{width:54px} }   /* a small laptop: a seven-day week with no scrolling sideways */
-/* Coordinator mode's facts line needs the room more than the booth names do (2026-12-17); the same total width */
-body.plan table.sg .c-show{width:340px} body.plan table.sg .c-booth{width:110px}
-@media (max-width:1180px){ body.plan table.sg .c-show{width:252px} body.plan table.sg .c-booth{width:96px} }
 table.wgrid.sg thead th{padding:8px 10px;font-size:var(--t-foot);color:var(--ink);border-left:0}
 @media (max-width:1180px){ table.wgrid.sg:not(.own) thead th{padding-left:8px;padding-right:2px} }
+table.wgrid.sg:not(.own) thead th:first-child{padding-left:14px}   /* "Show" sits over the names */
 table.sg thead th.sg-d span{font-weight:400;color:var(--ink-2)}
 table.sg tbody th{font-weight:400;text-transform:none;letter-spacing:0;white-space:normal}
-table.sg .sg-show{position:sticky;left:0;z-index:2;padding:8px 10px 8px 14px;background:color-mix(in srgb,var(--surface-2) 70%,var(--surface));font-size:var(--t-cap);line-height:16px}
+table.sg .sg-show{position:sticky;left:0;z-index:2;padding:8px 10px 9px 14px;background:color-mix(in srgb,var(--surface-2) 70%,var(--surface));font-size:var(--t-cap);line-height:16px}
 .sg-show::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:transparent}
 .t-Elite>.sg-show::before{background:var(--elite)} .t-Key>.sg-show::before{background:var(--key)}
 .t-Elite .sg-show .gn{color:var(--elite)} .t-Key .sg-show .gn{color:var(--key)}
 .sg-show .glink{display:block;color:var(--ink)}
-/* the booth cost and the cost per shift have the line under the name, so prices read straight down the page (2026-12-18) */
-.sg-cost{display:block;font-size:var(--t-cap);line-height:16px;color:var(--ink-2)}
-.sg-cost span{white-space:nowrap} .sg-cost i{font-style:normal;color:var(--ink-3)}
-/* three lines in the height of two shift rows, so the cost pushes as few open shifts off the screen as it can */
-.sg-cost+.sg-sub{margin-top:0;line-height:15px} table.sg tbody .sg-show{padding-top:5px!important;padding-bottom:5px}
-.sg-cost b{font-family:var(--f-num);font-variant-numeric:tabular-nums;font-size:var(--t-sub);font-weight:700;color:var(--ink)}
+/* One loud thing a line (Alan, 2026-12-19: "looks very cramped here"): the name is 15px, everything under it is 12 or 13px. On
+   the cost line only the prices are dark and heavy; the words beside them are quiet, and how sure the price is comes after. The
+   parts are spaced, with no dots, so a line that wraps never starts with one. Name, 4px, prices, 2px, level and city. */
+.sg-show .gn{text-wrap:balance}   /* a long name breaks in the middle, not with one word left over */
+.sg-cost{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:12px;margin-top:4px;font-size:var(--t-cap);line-height:17px;color:var(--ink-3)}
+.sg-cost>span{white-space:nowrap}
+.sg-cost b{font-family:var(--f-num);font-variant-numeric:tabular-nums;font-size:var(--t-foot);font-weight:600;color:var(--ink)}
 .sg-cost.none{color:var(--ink-3)}
-.sg-cost em{font-style:normal;font-weight:600}
-@media (min-width:861px) and (max-width:1180px){ .sg-cost .cw{display:none} }   /* a small laptop: "Last year's $620", so both prices fit one line */
-.cs-confirmed,.res b.cs-confirmed{color:var(--ok)} .cs-lastYear,.res b.cs-lastYear{color:var(--due-a)} .cs-unconfirmed,.res b.cs-unconfirmed{color:var(--ink-2)}
+.sg-cost em{font-style:normal;font-weight:500}
+@media (min-width:861px) and (max-width:1180px){ table.sg .sg-cost{column-gap:9px} table.sg .sg-cost .cw{display:none} }   /* a small laptop: "$620 $103/shift if full Last year's" */
+.cs-confirmed{color:var(--ok)} .cs-lastYear{color:var(--due-a)} .cs-unconfirmed{color:var(--ink-3)}
 .sg-sub{display:block;margin-top:2px;color:var(--ink-3);font-size:var(--t-cap);line-height:16px}
 /* Coordinator mode (2026-12-17): its two top-bar filters, My level out of the way, and the facts line under each show */
 .coord-tool{display:none} body.plan .coord-tool{display:inline-flex} body.plan .lvlbox{display:none}
 .qb .qn{font-family:var(--f-num);font-weight:600;font-variant-numeric:tabular-nums}
-.cfacts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:5px;font-size:var(--t-cap);line-height:18px;color:var(--ink-2)}
+.cfacts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:6px;font-size:var(--t-cap);line-height:18px;color:var(--ink-2)}
 .cfacts .cf{white-space:nowrap;font-family:var(--f-num);font-variant-numeric:tabular-nums}
-.cfacts .cf b{font-family:var(--f-body);font-weight:600;color:var(--ink-3);margin-right:2px}
+.cfacts .cf b{font-family:var(--f-body);font-weight:400;color:var(--ink-3);margin-right:2px}
 .cfacts .cf-none{color:var(--ink-3)} .cfacts .bk,.cfacts .bw{font-size:var(--t-cap)}
 .due{white-space:nowrap;font-weight:600;border-radius:99px;padding:1px 8px}
 .due-plain{font-weight:400;padding:0;color:var(--ink-2)}
@@ -1227,11 +1224,10 @@ table.sg .sg-show{position:sticky;left:0;z-index:2;padding:8px 10px 8px 14px;bac
 :root{--due-a:#9a4a06}   /* the amber's text: 5.1:1 on its background (--warn itself is 3.5:1 there) */
 @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){--due-a:var(--warn)} }
 :root[data-theme="dark"]{--due-a:var(--warn)}
-.ev-meta+.resline+.cfacts,.resline+.cfacts{margin-top:4px}
-.sg-est{color:var(--warn);font-weight:600;white-space:nowrap} .sg-sub i{font-style:normal} .sg-sub .bw{font-size:inherit}
-table.sg tbody .sg-booth{padding:9px 8px;font-size:var(--t-cap);line-height:16px;overflow-wrap:anywhere}
+.sg-est{color:var(--warn);font-weight:500;white-space:nowrap} .sg-sub i{font-style:normal} .sg-sub .bw{font-size:inherit}
+table.sg tbody .sg-booth{padding:10px 8px 9px 10px;font-size:var(--t-cap);line-height:16px;overflow-wrap:anywhere}
 table.sg .sg-booth b{font-size:var(--t-foot);font-weight:600;color:var(--ink);display:block}
-table.sg tbody .sg-shift{padding:0 4px !important;font-size:var(--t-cap);color:var(--ink-2);vertical-align:middle;white-space:nowrap}
+table.sg tbody .sg-shift{padding:0 4px 0 8px !important;font-size:var(--t-cap);color:var(--ink-2);vertical-align:middle;white-space:nowrap}
 table.wgrid.sg td.gcell{padding:2px;min-width:0;border-bottom:0;vertical-align:middle}
 table.wgrid.sg td.gcell.na{background:none}
 table.sg tr.grow>*{border-top:1px solid var(--line-soft)}
@@ -1246,7 +1242,7 @@ table.sg tr.k-closed>*,.ownshow.k-closed{opacity:.62}   /* the one thing that re
 
 /* Grid, narrow: each show its own small table with only its own days */
 .ownshow{position:relative;background:var(--surface);border-radius:12px;margin-bottom:10px;overflow:hidden}
-.ownshow>.sg-show{position:relative;padding:10px 12px 8px 14px}
+.ownshow>.sg-show{position:relative;padding:10px 12px 9px 14px}
 .ownshow .glink{padding:8px 0;margin:-8px 0}
 table.sg.own{min-width:0}
 table.wgrid.sg.own thead th{padding:5px 4px 5px 6px;font-size:var(--t-cap);white-space:normal;position:static}
@@ -1260,6 +1256,37 @@ table.sg.own tbody tr:last-child>*{padding-bottom:6px}
 table.sg.many thead .sg-d span:not(.setag){display:block}
 table.wgrid.sg.many .namecell{padding-left:3px;padding-right:3px;font-size:var(--t-cap)}
 .sg-none{margin:0;padding:0 14px 12px;color:var(--ink-3);font-size:var(--t-foot)}
+
+/* ---- The calm pass (Alan, 2026-12-19: "take a look anywhere else ... where that might happen again") ----
+   What Grid's show cell does, everywhere: the thing you look for is dark, its label is quiet and never the heavier of the two,
+   groups are told apart by space, and no two boxes or lines touch. */
+/* Cards */
+.ev-meta{gap:4px 12px} .ev-meta .acc{text-transform:none;letter-spacing:0}
+.resline{gap:3px 24px;margin-top:6px;color:var(--ink-2)}
+.resline .sg-cost,.resline .cfacts{margin-top:0;font-size:var(--t-foot);line-height:18px}
+.rl-note,.rl-rec{display:flex;flex-wrap:wrap;gap:0 14px} .rl-note{color:var(--ink-3)}
+.res b{font-weight:400}
+.kcard .resline>.rl-rec{flex:1 0 100%} @media (max-width:640px){ .kcard .krates>:first-child{flex:1 0 100%} }
+@media (max-width:520px){ table.shift .namecell{min-width:82px} }   /* a three-day show's Sunday fits on a phone */
+.ev:not(.k-closed) .caret{margin-top:5px} @media (max-width:520px){ .ev:not(.k-closed) .caret{margin-top:2px} }   /* on the line of "Open 5", not above it */
+/* the kiosk table's mall headings, and the phone's mall card */
+.kmh .kcost,.kmv-h .kcost{margin-top:8px}
+.kcost .kcost-n{font-size:var(--t-foot);line-height:18px;font-weight:600;color:var(--ink)}
+.kcost .kcost-l{font-weight:400;line-height:14px;margin-top:0}
+.kcost .kcost-r{margin-top:4px;color:var(--ink-3)} .kcost .kcost-r b{font-weight:500;color:var(--ink-2)}
+.kmh .kcost .kcost-r{gap:2px;max-width:128px} .kmh .kcost .kcost-r>span{display:flex;justify-content:space-between;gap:8px}
+table.ktbl .namecell{padding:8px 8px}
+/* Grid's day headings: "SE" drops under the date when the column is narrow, it ran into the next day's */
+table.sg thead th.se-col{white-space:normal}
+/* Coordinator mode's header: Grid, Cards and the switch sit beside the weekend, not on a pinned row of their own */
+@media (min-width:641px){ body.plan .modes{order:3} body.plan .quick{order:4;flex:1 0 100%} }
+@media (max-width:640px){ body.plan .modes{flex:1 0 100%;justify-content:space-between;margin-left:0;padding-top:8px} }
+.never{margin-top:20px}
+@media (max-width:640px){   /* a phone reads the Never list down the page: "Why" was cut off at the side */
+  table.nwtbl{min-width:0} table.nwtbl,table.nwtbl tbody,table.nwtbl tr,table.nwtbl td{display:block} table.nwtbl thead{display:none}
+  table.nwtbl tr{padding:12px 14px} table.nwtbl tr+tr{border-top:1px solid var(--line-soft)} table.nwtbl td{padding:0 0 4px;border:0}
+  table.nwtbl td:nth-child(2)::before{content:"Last worked "} table.nwtbl td:nth-child(4)::before{content:"Added by "}
+}
 </style>
 
 <!-- Only the row that starts at .segrow stays pinned (on a wide screen .quick, .modes and the open filters panel share it;
@@ -1338,7 +1365,7 @@ table.wgrid.sg.many .namecell{padding-left:3px;padding-right:3px;font-size:var(-
   <div class="panel" id="rollPanel" hidden>
    <div class="panel-h">Roll <b id="rollFrom">2026</b> forward into <b id="rollTarget">2027</b></div>
    <p>Every event moves ahead one year to the same weekend. Status resets to <b>Prospective</b>, shifts are cleared, VC numbers are blanked. Promoter info, tier, access, cost, best CPO and booth structure carry over. Dates are marked <b>Date not confirmed</b> until you set them. Events already rolled are skipped, so this is safe to run again.</p>
-   <label class="ck"><input type="checkbox" id="rollDead"> Include cancelled and no-date shows (<span id="rollDeadN">0</span>)</label>
+   <label class="ck"><input type="checkbox" id="rollDead"><span>Include cancelled and no-date shows (<span id="rollDeadN">0</span>)</span></label>
    <p class="hint" id="rollSkip"></p><p class="hint" id="rollHeld"></p>
    <div class="panel-actions">
     <button class="btn" id="rollGo">Roll forward <span id="rollN">0</span> events</button>
@@ -1694,6 +1721,9 @@ function results(e){
                   our own booking request sends VectorConnect the board's price, and the event check reads it back
      lastYear     the price the show rolled in with, or marked so (a show loaded from last year's Sheet carries the mark)
      unconfirmed  a price with nothing behind it
+   The prices come first and how sure they are comes after (Alan, 2026-12-19: "looks very cramped"), so every price starts at
+   the same left edge and they read straight down the page; Mesa's shared price is last, the part that may wrap. Each part is
+   its own <span>: the styles space them, no dots between.
    costMark is {kind, cost, by, at}. It is for the price it was put on: once the price changes, whoever changed it, the mark no
    longer counts, so nothing else has to know about it. */
 const costNum=e=>{ const m=String(e.cost||'').replace(/[^0-9.]/g,''); return m?parseFloat(m):null; };
@@ -1728,9 +1758,12 @@ function costSaves(v,e,same,later){
 function costTag(e,closed,sc,over){
   const st=costState(e), free=costKey(e)===0;
   if(st==='none') return closed?'':`<span class="sg-cost none">Cost ${over?'not listed':'not announced yet'}</span>`;
-  const bits=[`${closed||over?'Cost':`<em class="cs-${st}">${COST_SAYS[st].replace(' cost','<span class="cw"> cost</span>')}</em>`} <b>${free?'Free':costUsd(costNum(e))}</b>${free?'':e.costBasis==='month'?'/mo':e.costBasis==='season'?'/yr':''}`];
-  if(!free&&sc&&sc.per!=null){ bits.push(`<b>${costUsd(sc.per)}</b>/shift${sc.iffy?' if full':''}`); if(sc.shared!=null) bits.push(`${costUsd(sc.shared)} shared Fri/Sun`); }
-  return `<span class="sg-cost">${bits.map(b=>`<span>${b}</span>`).join('<i> · </i>')}</span>`; }
+  const plain=closed||over, bits=[`${plain?'Cost ':''}<b>${free?'Free':costUsd(costNum(e))}</b>${free?'':e.costBasis==='month'?'/mo':e.costBasis==='season'?'/yr':''}`];
+  const per=!free&&sc&&sc.per!=null;
+  if(per) bits.push(`<b>${costUsd(sc.per)}</b>/shift${sc.iffy?' if full':''}`);
+  if(!plain) bits.push(`<em class="cs-${st}">${COST_SAYS[st].replace(' cost','<span class="cw"> cost</span>')}</em>`);
+  if(per&&sc.shared!=null) bits.push(`${costUsd(sc.shared)} shared Fri/Sun`);
+  return `<span class="sg-cost">${bits.map(b=>`<span>${b}</span>`).join(' ')}</span>`; }
 /* cost-tag:end */
 const monthKey=e=>{const d=wkDate(e.weekend); return d?d.getFullYear()+'-'+d.getMonth():'';};
 /* Every shift of a show for the cost per shift. Today's shifts can still fill; a show that isn't happening has none. */
@@ -2319,7 +2352,7 @@ function kRatesHtml(k){
   const v=kRateView(k), label='<span class="kcost-l">List rates, before freshman caps</span>';
   if(v.kind==='none') return `<span class="kcost">${label}<span class="kcost-r"><span>cost not set</span></span></span>`;
   if(v.kind==='problem') return `<span class="kcost"><span class="kcost-n">${esc(v.season)}</span>${label}<span class="kcost-r"><span>${esc(v.problem)}</span></span></span>`;
-  return `<span class="kcost"><span class="kcost-n">${esc(v.season)}</span>${label}<span class="kcost-r">${v.parts.map(([n,c])=>`<span>${esc(n+' '+kRateMoney(c))}</span>`).join('')}</span></span>`;
+  return `<span class="kcost"><span class="kcost-n">${esc(v.season)}</span>${label}<span class="kcost-r">${v.parts.map(([n,c])=>`<span>${esc(n)} <b>${kRateMoney(c)}</b></span>`).join('')}</span></span>`;
 }
 function kRateDd(k){
   const v=kRateView(k);
@@ -2397,11 +2430,11 @@ function kCell(k,d,P){
   const cls=v==='__X__'?'xd':(v?'filled':'open-slot'+(st==='Booked'?'':' kprosp'));
   return `<div class="slotbox ${cls}${hit?' khit':''}"><button class="slotpick" data-kid="${esc(k.id)}" data-kday="${d}" aria-haspopup="listbox" aria-label="${esc(k.name)} ${kDow(d)} ${fdate(d)} — ${esc(txt)}${nwt?', didn\'t work':''}">${esc(txt)}</button>${nwt}${note}${cv}</div>`;
 }
-function kRateChips(k){
-  const v=kRateView(k);
-  if(v.kind==='none') return `<span class="res krates"><b>List rates, before freshman caps</b> cost not set</span>`;
-  const what=v.kind==='rates'?v.parts.map(([n,c])=>`<span class="res">${esc(n+' '+kRateMoney(c))}</span>`).join(''):`<span class="res">${esc(v.problem)}</span>`;
-  return `<span class="res"><b>Cost</b> ${esc(v.season)}</span><span class="res krates"><b>List rates, before freshman caps</b></span>${what}`;
+/* a mall card's three lines: what it costs and how full it is, its list rates, and last year */
+function kRateChips(k,filled){
+  const v=kRateView(k), res=(l,t)=>`<span class="res"><b>${l}</b> ${t}</span>`;
+  const rates=v.kind==='rates'?v.parts.map(([n,c])=>res(esc(n),kRateMoney(c))).join(''):v.kind==='problem'?`<span>${esc(v.problem)}</span>`:'<span>cost not set</span>';
+  return `<span class="rl-rec">${v.kind==='none'?'':res('Cost',esc(v.season))}${filled}</span><span class="rl-rec krates"><span class="res"><b>List rates, before freshman caps</b></span>${rates}</span>`;
 }
 function kCard(k,P){
   const s=kStats(k), st=kStatus(k), sk=KSKEY[st], isOpen=kOpen.has(k.id), ly=k.lastYear;
@@ -2412,8 +2445,8 @@ function kCard(k,P){
    <button class="ev-h" aria-expanded="${isOpen}">
     <span class="ev-main">
      <span class="ev-name">${esc(k.name)}</span>
-     <span class="ev-meta"><span class="mono">${range}</span>${k.cityState?`<span class="sep">&bull;</span><span>${esc(k.cityState)}</span>`:''}${k.captain?`<span class="sep">&bull;</span><span>Captain ${esc(k.captain)}</span>`:''}</span>
-     <span class="resline">${kRateChips(k)}<span class="res"><b>Filled</b> ${s.filled} day${s.filled===1?'':'s'}</span>${lyTxt?`<span class="res"><b>${esc(ly.year||'Last yr')}</b> <i>${lyTxt}</i></span>`:''}</span>
+     <span class="ev-meta"><span class="mono">${range}</span>${k.cityState?`<span>${esc(k.cityState)}</span>`:''}${k.captain?`<span>Captain ${esc(k.captain)}</span>`:''}</span>
+     <span class="resline">${kRateChips(k,`<span class="res"><b>Filled</b> ${s.filled} day${s.filled===1?'':'s'}</span>`)}${lyTxt?`<span class="rl-rec"><span class="res"><b>${esc(ly.year||'Last yr')}</b> <i>${lyTxt}</i></span></span>`:''}</span>
     </span>
     <span class="ev-right"><span class="bk p-${sk}">${esc(st)}</span>${st==='Booked'&&s.open?`<span class="st st-open">Open <b>${s.open}</b></span>`:''}</span>
     <svg class="caret" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6l4 4 4-4"/></svg>
@@ -2660,7 +2693,7 @@ function boothTitle(b,bi){
   const rest=(m[2]||'').trim(), inner=[]; let mm; const re=/\(([^)]*)\)/g;
   while((mm=re.exec(rest))) inner.push(mm[1].trim());
   const plain=inner.length?rest.replace(/\([^)]*\)/g,'').trim():rest;
-  const tail=[plain,...inner].filter(Boolean).join(' · ');
+  const tail=[plain,...inner].filter(Boolean).join('\u00a0· ');   // the dot stays with the words before it
   return `<b>Booth #${m[1]}</b>${tail?` <span class="bdesc">${esc(tail)}</span>`:''}`;
 }
 /* booth-spots:start (Alan, 2026-10-24) A Maricopa booth name is a spot on that show's floor plan, so a roll carries it
@@ -2785,14 +2818,14 @@ function showHead(e,ps){
   /* the one date label a rep needs while picking: these days may move (64 of 155 shows on 2026-12-17). Cards has all three. */
   const dl=dateLabel(e), est=dl&&dl.cls==='est'?`<span class="sg-est"${dl.title?` title="${esc(dl.title)}"`:''}>${dl.text}</span>`:'';
   const C=plan(), bits=[levelWord(e),esc(String(e.cityState||'').replace(/,\s*AZ$/i,'')),C?'':best,C?'':bookWord(e,ps),est].filter(Boolean);
-  return `<button class="glink" data-gopen="1" aria-expanded="${open.has(e.id)}"><span class="gn">${esc(e.name)}</span></button>${costTag(e,ps.key==='closed',costForDate(e),wkPast(e.weekend))}<span class="sg-sub">${bits.join('<i> · </i>')}</span>${plan()?coordFacts(e):''}`;
+  return `<button class="glink" data-gopen="1" aria-expanded="${open.has(e.id)}"><span class="gn">${esc(e.name)}</span></button>${costTag(e,ps.key==='closed',costForDate(e),wkPast(e.weekend))}<span class="sg-sub">${bits.join('<i>&nbsp;· </i>')}</span>${plan()?coordFacts(e):''}`;
 }
 function boothHead(e,b,bi){
   const n=e.booths.length>1||b.label?boothTitle(b,bi):'';
   return n?n+spotTag(b)+(plan()&&b.status?`<span class="bstat">${esc(b.status)}</span>`:''):'';
 }
 const shiftHead=s=>esc(s.label)+(plan()&&s.labelInferred?'<span class="inflbl" title="This shift row has no label on the Sheet — the board numbered it. Worth adding &quot;Shift 2&quot; in column E.">*</span>':'');
-const dayHeads=cols=>cols.map(([,l,se])=>{ const [d,...n]=l.split(' '); return `<th scope="col" class="sg-d${se?' se-col':''}"${se?` title="${SETIP}"`:''}>${esc(d)} <span>${esc(n.join(' '))}</span>${se?'<span class="setag">SE</span>':''}</th>`; }).join('');
+const dayHeads=cols=>cols.map(([,l,se])=>{ const [d,...n]=l.split(' '); return `<th scope="col" class="sg-d${se?' se-col':''}"${se?` title="${SETIP}"`:''}>${esc(d)}&nbsp;<span>${esc(n.join(' '))}</span>${se?' <span class="setag">SE</span>':''}</th>`; }).join('');
 const byDateOf=(b,w)=>{ const ds=slotDates(b,w), m={}; b.days.forEach((d,i)=>{ if(ds[i]&&m[ds[i]]==null) m[ds[i]]=i; }); return m; };
 function gridTable(w,evs){ return OWN.matches?evs.map(e=>ownTable(w,e)).join(''):wideTable(w,evs); }
 function wideTable(w,evs){
@@ -2843,23 +2876,22 @@ function card(e){
   const pill=`<span class="st st-${ps.key}">${ps.key==='open'?`Open <b>${ps.n}</b>`:KLABEL[ps.key]}</span>`+
     (ps.key!=='closed'?bookWord(e,ps):'');
   const chips=(ps.key==='open')?
-    `<span class="openchips">${ps.open.slice(0,4).map(o=>`<span>${esc(dshort(o.day))}${o.date?' '+fdate(o.date):''}${o.booth?' · '+esc(o.booth.split(' ').slice(0,2).join(' ')):''} · ${esc(o.shift)}</span>`).join('')}${ps.n>4?`<span class="more">+${ps.n-4} more</span>`:''}</span>`:'';
+    `<span class="openchips">${ps.open.slice(0,4).map(o=>`<span><b>${esc(dshort(o.day))}${o.date?' '+fdate(o.date):''}</b> ${o.booth?esc(o.booth.split(' ').slice(0,2).join(' '))+' · ':''}${esc(o.shift)}</span>`).join('')}${ps.n>4?`<span class="more">+${ps.n-4} more</span>`:''}</span>`:'';
   const vcflag=plan()&&e.source==='sheet'&&e.sheetOnly&&e.status==='Booked'?`<span class="acc acc-none" title="Marked Booked on the sheet but no VectorConnect record">no VC #</span>`:'';
   return `<article class="ev t-${t} k-${ps.key}${isOpen?' open':''}" data-id="${e.id}">
    <button class="ev-h" aria-expanded="${isOpen}">
     <span class="ev-main">
      <span class="ev-name">${esc(e.name)}</span>
      <span class="ev-meta">
-      ${levelWord(e)}
+      <span>${levelWord(e)}</span>
       ${e.booths.length>1?`<span class="acc acc-JV">${e.booths.length} booths</span>`:''}
       ${(()=>{const n=seriesOf(e).length; return n>1?`<span class="acc acc-series" title="Repeats ${n} times this year — details are shared">&#8635; ${n} dates</span>`:'';})()}
       ${mixed()&&e.source==='sheet'?'<span class="src">sheet</span>':''}
       ${vcflag}
       <span class="mono">${span(e)}</span>${(l=>l?` <span class="${l.cls}"${l.title?` title="${esc(l.title)}"`:''}>${l.text}</span>`:'')(dateLabel(e))}${e.datesStale&&!e.datesEstimated?' <span class="est" title="The Sheet row still carries a previous year\'s date; days were placed from the weekend header">est.</span>':''}
-      ${e.cityState?`<span class="sep">&bull;</span><span>${esc(e.cityState)}</span>`:''}
+      ${e.cityState?`<span>${esc(e.cityState)}</span>`:''}
      </span>
      ${resultsLine(e)}
-     ${plan()?coordFacts(e,true):''}
      ${chips}
     </span>
     <span class="ev-right">${pill}</span>
@@ -2874,27 +2906,22 @@ function resultsEditor(e){
   return `<div class="hist"><div class="sec-l">Results by year <span class="hint-inline">what this show actually produced — feeds Best ever and Last yr</span></div>${rows||'<p class="hint">No results recorded yet. Add a year, or use Import results to load them from the VC export.</p>'}
     <div class="hrow add"><input type="text" inputmode="numeric" data-hist-newyear placeholder="year" maxlength="4"><input type="text" inputmode="decimal" data-hist-newcpo placeholder="CPO e.g. 17k or 17000"><input type="text" inputmode="numeric" data-hist-neworders placeholder="orders"><button class="addshift" data-hist-add="1">+ Add</button></div></div>`;
 }
+/* Cards: the price the way Grid has it (costTag), then what it comes to on the shifts filled so far, then the record, then a
+   coordinator's deadline and VC number. Each group wraps whole, so a phone reads them one under the other (2026-12-19: the
+   price, the cost per shift and its notes used to break into three narrow columns there). */
 function resultsLine(e){
-  const r=results(e), c=costNum(e), n=filledSlots(e);
-  const parts=[];
-  if(r.isNew) parts.push(`<span class="res new">New show</span>`);
-  else parts.push(`<span class="res"><b>Best</b> ${r.best?fk(r.best.cpo)+(r.best.year?` <i>'${String(r.best.year).slice(2)}</i>`:''):'<em>—</em>'}</span>`);
-  parts.push(`<span class="res"><b>Last yr</b> ${r.last?fk(r.last.cpo):'<em>—</em>'}</span>`);
-  const cd=costForDate(e), st=costState(e), plain=wkPast(e.weekend)||e.dead||e.status==='Cancelled'||e.status==='Show Full';
-  const costL=plain||st==='none'?'<b>Cost</b>':`<b class="cs-${st}">${COST_SAYS[st]}</b>`;
-  if(st==='none'){ if(!plain) parts.push(`<span class="res">${costL} <em>not announced yet</em></span>`); }
-  else if(costKey(e)===0) parts.push(`<span class="res">${costL} Free</span>`);
-  else if(cd.total!=null){
-    /* the same cost per shift Grid has (costForDate), then what it comes to on the shifts filled so far */
-    const one=cd.basis==='date', win=one?'':' in '+(cd.basis==='month'?monthName(e):yearOf(e)), more=[];
-    if(cd.per!=null){ more.push(`${costUsd(cd.per)}/shift${cd.iffy?' if full':''}`); if(cd.shared!=null) more.push(`${costUsd(cd.shared)} shared Fri/Sun`);
-      more.push(!cd.filled?`no shifts filled${win} yet`:cd.left?`${costUsd(cd.now)} with ${cd.filled} filled${win}`:`${cd.filled} filled${win}`); }
-    if(!one) more.push(`${cd.n} date${cd.n===1?'':'s'}`);
-    parts.push(`<span class="res">${costL} ${costUsd(cd.total)}${one?'':cd.basis==='month'?'/mo':'/yr'} <i>${more.join(' · ')}</i></span>`);
+  const r=results(e), cd=costForDate(e), shut=e.dead||e.status==='Cancelled'||e.status==='Show Full', note=[], rec=[];
+  if(costKey(e)&&cd.total!=null){
+    const one=cd.basis==='date', win=one?'':' in '+(cd.basis==='month'?monthName(e):yearOf(e));
+    if(cd.per!=null) note.push(!cd.filled?`no shifts filled${win} yet`:cd.left?`${costUsd(cd.now)} with ${cd.filled} filled${win}`:`${cd.filled} filled${win}`);
+    if(!one) note.push(`${cd.n} date${cd.n===1?'':'s'}`);
   }
+  const res=(l,v)=>`<span class="res"><b>${l}</b> ${v}</span>`, none='<em>—</em>';
+  rec.push(r.isNew?'<span class="res new">New show</span>':res('Best',r.best?fk(r.best.cpo)+(r.best.year?` <i>'${String(r.best.year).slice(2)}</i>`:''):none), res('Last yr',r.last?fk(r.last.cpo):none));
   const seN=seSlots(e);
-  if(seN) parts.push(`<span class="res se" title="${SETIP}"><b>SE</b> ${seN} sharpening</span>`);
-  return `<span class="resline">${parts.join('')}</span>`;
+  if(seN) rec.push(`<span class="res se" title="${SETIP}"><b>SE</b> ${seN} sharpening</span>`);
+  const group=(cls,l)=>l.length?`<span class="${cls}">${l.map(x=>`<span>${x}</span>`).join(' ')}</span>`:'';
+  return `<span class="resline">${costTag(e,shut,cd,wkPast(e.weekend))}${group('rl-note',note)}${group('rl-rec',rec)}${plan()?coordFacts(e,true):''}</span>`;
 }
 /* An armed show-board remove names its booth or row by what is in it as well as where it is, so a row someone else
    removes meanwhile can't pass the "tap again" to the row that slides into its place. The button is redrawn in place,

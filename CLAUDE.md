@@ -280,8 +280,22 @@ routines in `.claude/skills/` keep it true.
     the shifts again (`bodyHtml(e,true)`), except in Plan mode. "Date not confirmed" is on the show's line in Grid as on its card.
   - **The booth cost and the cost per shift are in sight on every show** (Alan, 2026-12-18: "Reps do look at cost really closely",
     then "total cost and cost/shift"; Grid had said nothing about cost to a rep). Their own line right under the name, for reps and
-    in Coordinator mode alike: "Last year's cost $620 · $103/shift if full". The cost is the whole booth's, `/mo` or `/yr` when one cost covers a
+    in Coordinator mode alike: "$620  $103/shift if full  Last year's cost". The cost is the whole booth's, `/mo` or `/yr` when one cost covers a
     month's or a year's dates.
+    **How the show's cell is set** (Alan, 2026-12-19: "looks very cramped here.. lets apply a cleaner visual"): one loud thing a line.
+    The name is 15px; on the cost line only the prices are dark and heavy (13px), first and at the name's left edge so they read
+    straight down the page; how sure the price is comes after them, quiet, and Mesa's shared price last (the part that may wrap). The
+    parts are spaced, never joined with dots, so a wrapped line can't start with one. 4px under the name, 2px under the cost. The show
+    column is 340px and the booth column 110px for reps too (they were Coordinator mode's). It cost 9% more page on a laptop and 4% on a
+    phone (2027, live data); tighten the padding before the gaps if that has to come back. phone-check holds the order, the edge and the air.
+    **The same calm everywhere else** (Alan, the same day: "take a look anywhere else ... where that might happen again"; every screen
+    looked at as a rep and as a coordinator, 390 and 1366px). The block of CSS called "The calm pass" at the end of the styles:
+    a label is never heavier than its value, groups are told apart by space, no two boxes or lines touch. Cards starts its line
+    with Grid's own price line (`costTag`), then the fill so far, the record, and a coordinator's deadline and VC number, each group
+    wrapping whole (a phone used to break the price into three narrow columns); open shifts there are spaced, day in bold. An opened
+    show's shift boxes have their 6px gaps back (`td.slot`'s padding had been beaten by `table.shift td`), and a three-day show fits a
+    phone. The kiosk table's mall names share a line, with the money lined up. Coordinator mode's pinned header is two rows on a
+    laptop, not three. "SE" drops under its date when the column is narrow. The Never list reads down the page on a phone.
     **The cost per shift follows the charges** (rsd-shift-picking `lib/shift-cost.js` `countSlots`; change one, change the other):
     every filled shift is one share; at Mesa two different reps on one row's Friday or Sunday are half a share each ("$33 shared
     Fri/Sun"), one alone or anyone on a Saturday a whole one, each shift in the month of its own date. A shift still ahead counts as
@@ -340,7 +354,7 @@ routines in `.claude/skills/` keep it true.
     deadline and VC number. A deadline is amber inside 30 days, red inside 7 and on the day, and red "Deadline passed" while a
     show isn't booked; a booked, full, cancelled or dead show says nothing about its deadline. The `coord-facts` block holds the
     rules (`needsAction`, `dueState`, `dueWarns`, `dueText`; tests/run-all.mjs runs it alone). The amber text is `--due-a`
-    (5.1:1 on `--warn-bg`; `--warn` itself is 3.5:1 there). In Grid the show column is wider and the booth column narrower.
+    (5.1:1 on `--warn-bg`; `--warn` itself is 3.5:1 there). In Grid the show column is wider and the booth column narrower (for reps too since 2026-12-19).
   - **The top bar** in Coordinator mode adds **Needs action** (the five statuses waiting on a booking step, the tally's "Need
     action") and **Deadlines** (every show the line warns about), each with its count, and moves **All reps** and the booking
     status drop-down up from Search & filters (back again when it is switched off). My level is hidden and does not filter.

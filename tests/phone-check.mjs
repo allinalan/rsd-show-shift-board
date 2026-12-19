@@ -193,16 +193,20 @@ try {
       check(g.open > 0 && g.box && !g.clipped, `${size.name} · Grid: every open shift is a filled box that says Open`, [JSON.stringify(g)]);
       if (size.phone) check(!g.off, `${size.name} · Grid: no open shift is off the side of the screen`, [JSON.stringify(g)]);
       // the booth cost under every show's name (Alan, 2026-12-18), seen without a tap, first on its line at the name's left edge
+      // with air between the two (2026-12-19)
       const cost = await page.evaluate(() => {
         const heads = [...document.querySelectorAll('#board .sg-show')].filter(h => !h.closest('.k-closed')), name = h => h.querySelector('.gn').textContent;
         const tag = h => h.querySelector('.sg-cost'), box = x => x.getBoundingClientRect();
-        const words = /^((Confirmed cost|Last year's cost|Unconfirmed cost|Cost) (\$[\d,]+(\/mo|\/yr)?( · \$[\d,]+\/shift( if full)?( · \$[\d,]+ shared Fri\/Sun)?)?|Free)|Cost not (announced yet|listed))$/;
+        const price = "(\\$[\\d,]+(/mo|/yr)?|Free)", per = "( \\$[\\d,]+/shift( if full)?)?", shared = "( \\$[\\d,]+ shared Fri/Sun)?";
+        const words = new RegExp(`^(${price}${per} (Confirmed cost|Last year's cost|Unconfirmed cost)${shared}|Cost ${price}${per}${shared}|Cost not (announced yet|listed))$`);
+        const line = h => { const t = tag(h), b = t && t.querySelector('b'); return t && !/^Cost/.test(t.textContent) && b; };
         return { shows: heads.length, labelled: heads.filter(h => tag(h) && tag(h).querySelector('[class^=cs-]')).length, perShift: heads.filter(h => tag(h) && /\/shift/.test(tag(h).textContent)).length,
           none: heads.filter(h => !tag(h) || !tag(h).getClientRects().length).map(name), odd: heads.filter(h => tag(h) && !words.test(tag(h).textContent)).map(h => tag(h).textContent),
           out: heads.filter(h => tag(h) && [...tag(h).children].some(x => box(x).right > Math.min(innerWidth, box(h).right) + 1)).map(name),
-          moved: heads.filter(h => tag(h) && Math.abs(box(tag(h)).left - box(h.querySelector('.gn')).left) > 2).map(name) };
+          moved: heads.filter(h => tag(h) && Math.abs(box(line(h) || tag(h)).left - box(h.querySelector('.gn')).left) > 2).map(name),
+          tight: heads.filter(h => tag(h) && box(tag(h)).top - box(h.querySelector('.gn')).bottom < 3).map(name) };
       });
-      check(cost.shows > 0 && cost.perShift > 0 && cost.labelled > 0 && !cost.none.length && !cost.odd.length && !cost.out.length && !cost.moved.length, `${size.name} · Grid: every show says its cost, how sure it is and the cost per shift right under its name, nothing cut off`, [JSON.stringify(cost)]);
+      check(cost.shows > 0 && cost.perShift > 0 && cost.labelled > 0 && !cost.none.length && !cost.odd.length && !cost.out.length && !cost.moved.length && !cost.tight.length, `${size.name} · Grid: every show says its cost, the cost per shift and how sure it is right under its name, the price at the name's left edge, not touching it, nothing cut off`, [JSON.stringify(cost)]);
       check(g.stuck <= size.h * .2, `${size.name} · Grid: the pinned bar leaves the board at least 80% of the screen`, [`${g.stuck}px of ${size.h}`]);
       const sw = await page.evaluate(async () => {
         const wait = () => new Promise(r => setTimeout(r, 60)), $ = i => document.getElementById(i), names = () => [...document.querySelectorAll('#board .sg-show')];
@@ -272,6 +276,23 @@ try {
       check(r.open && r.pageW <= size.w + 1 && !m.cut.length, `${size.name}: an opened show card fits the screen`, [JSON.stringify(r), ...m.cut]);
       if (size.phone) check(!m.small.length, `${size.name}: an opened show card's buttons are big enough to tap`, m.small);
       if (SHOTS) await page.screenshot({ path: path.join(SHOT_DIR, `${size.w}-card-open.png`) });
+      // nothing is jammed together (Alan, 2026-12-19): a card's line starts with its price, at the name's left edge; nothing in it
+      // is squeezed into a narrow column; and an opened show's shift boxes never touch
+      const calm = await page.evaluate(async () => {
+        const wait = () => new Promise(r => setTimeout(r, 400)), two = [...document.querySelectorAll('#board .ev[data-id]:not(.open)')].find(c => /\d booths/i.test(c.textContent));
+        if (two) { two.querySelector('.ev-h').click(); await wait(); }   // a show with two booths has rows to compare
+        const box = x => x.getBoundingClientRect(), cards = [...document.querySelectorAll('#board .ev[data-id]')], nm = c => c.querySelector('.ev-name').textContent;
+        const slots = [...document.querySelectorAll('.ev.open table.shift td.slot > *')].map(box), near = [];
+        for (const a of slots) for (const b of slots) if (a !== b) {
+          const x = b.left - a.right, y = b.top - a.bottom;
+          if ((x >= -1 && x < 4 && Math.abs(a.top - b.top) < 2) || (y >= -1 && y < 4 && Math.abs(a.left - b.left) < 2)) near.push([Math.round(x), Math.round(y)].join()); }
+        const out = { cards: cards.length, priced: cards.filter(c => c.querySelector('.sg-cost b')).length, slots: slots.length, near: near.length,
+          edge: cards.filter(c => c.querySelector('.sg-cost') && Math.abs(box(c.querySelector('.sg-cost > *') || c.querySelector('.sg-cost')).left - box(c.querySelector('.ev-name')).left) > 2).map(nm),
+          squeezed: [...document.querySelectorAll('#board .resline > * > *, #board .openchips > *')].filter(x => box(x).height > 26).map(x => x.textContent.trim()) };
+        if (two) { document.querySelector(`#board .ev[data-id="${CSS.escape(two.dataset.id)}"] .ev-h`).click(); await wait(); }
+        return out;
+      });
+      check(calm.priced > 0 && calm.slots > 1 && !calm.near && !calm.edge.length && !calm.squeezed.length, `${size.name} · Cards: the price starts each card's line, nothing is squeezed, and an opened show's shift boxes don't touch`, [JSON.stringify(calm)]);
     } else check(false, `${size.name}: there is a show card to open`);
 
     // the name picker stays under its slot while you type, even when the board redraws meanwhile (2026-12-06: a redraw,
@@ -356,6 +377,10 @@ try {
       if (size.phone) {
         check(!m.small.length, `${at}: everything tappable is at least ${MIN_TAP_W}x${MIN_TAP_H}px`, m.small);
         check(!m.tiny.length, `${at}: no text under ${MIN_TEXT_PX}px`, m.tiny);
+      }
+      if (size.w > 1180) { // its header is two pinned rows on a laptop: the years and the switch, then the filters
+        const rows = await page.evaluate(() => new Set(['segrow', 'modes', 'quick'].map(c => Math.round(document.querySelector('.' + c).getBoundingClientRect().top))).size);
+        check(rows === 2, `${at}: the pinned header is two rows`, [`${rows} rows`]);
       }
       if (SHOTS) await page.screenshot({ path: path.join(SHOT_DIR, `${size.w}-coordinator-${view}.png`) });
     }
