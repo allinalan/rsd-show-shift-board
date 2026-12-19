@@ -2925,6 +2925,11 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(/x \?\| array\['booths', 'contact', 'phone', 'email'\]/.test(sql), 'set_booths never takes a promoter contact or a second booths into events');
   });
 
+  await section('fill the days: one name on every open day of a row (Alan, 2026-12-18)', async () => {
+    const { fillDaysTests } = await import(path.join(REPO, 'tests/fill-days.mjs'));
+    await fillDaysTests({ ok, REPO });
+  });
+
   await section('kiosk days: didn\'t work on the Kiosk tab (ALMA Stats marks it, 2026-12-06)', async () => {
     const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
     const line = re => (html.match(re) || [''])[0];

@@ -3078,12 +3078,14 @@ async function saveSlotSafe(rpc,e,bi,si,di,val){
 }
 /* make(fresh) builds the patch ({booths, ...dates}) from the row as it is now, read a moment before the write. Names someone
    else just put in are on that copy, so they are kept; a booth or row added or removed elsewhere stops it (the index may
-   point at another one now). The write itself is refused if the row moved between the read and the write: read again. */
+   point at another one now). The write itself is refused if the row moved between the read and the write: read again.
+   make may answer null: on the fresh copy there is nothing left to write, so nothing is. */
 async function saveBoothsSafe(rpc,read,e,make,tries=3){
   for(let i=0;i<tries;i++){
     const fresh=await read(e.id); if(!fresh) return {ok:false,why:'gone'};
     if(boothShape(fresh.booths)!==boothShape(e.booths)) return {ok:false,why:'changed',fresh};
-    const {booths,...extra}=make(fresh);
+    const made=make(fresh); if(!made) return {ok:true,none:true,fresh};   // null: nothing to write after all
+    const {booths,...extra}=made;
     const r=(await rpc('set_booths',{p_event:e.id,p_seen:fresh.booths||[],p_booths:booths,p_extra:extra}))||{ok:false,why:'bad'};
     if(r.ok) return {ok:true,patch:{booths,...extra}};
     if(r.why!=='changed') return r;
@@ -3099,6 +3101,45 @@ const showChanged={changed:'This show just changed on another screen, so nothing
   busy:'This show kept changing on other screens, so nothing was saved. Try again in a moment.',
   bad:'Couldn\'t save that. Try again.'};
 /* safe-saves:end */
+/* fill-days:start  tests/fill-days.mjs runs this block by itself: it may use nothing else from the page
+   One name on every open day of a shift row (Alan, 2026-12-18: at a picking meeting a rep takes "Mesa, the weekend of April
+   whatever", and the name had to go in one cell at a time). A row, not the whole show: a Mesa weekend is four rows and nobody
+   works two of them on one day. Days are indexes into the booth's days. */
+/* The days the name box offers. Only from an open shift: a cell with a name in it is a one-day change, as before. Never a
+   sharpening or set-up day (off), a day somebody has or a no-shift day; a day already gone only when the one tapped is. */
+function fillDays(days,slots,dates,di,today,off){
+  const open=i=>!((slots||[])[i]||{}).rep&&!off(days[i]), gone=i=>!!(dates||[])[i]&&dates[i]<today;
+  if(!open(di)) return [];
+  return days.map((_,i)=>i).filter(i=>open(i)&&(gone(di)||!gone(i)));
+}
+/* The name put on those days of a fresh copy of the show. A day someone has by now is skipped, never overwritten. */
+function fillRow(booths,bi,si,dis,value){
+  const out=JSON.parse(JSON.stringify(booths)), sl=out[bi].shifts[si].slots||(out[bi].shifts[si].slots=[]), on=[], skip=[], wrote={}, was={};
+  dis.forEach(di=>{ while(sl.length<=di) sl.push({rep:'',ft:[]});
+    const cur=sl[di]||{}; if(cur.rep){ if(cur.rep===value.rep) on.push(di); else skip.push({di,rep:cur.rep}); return; }
+    const next=Object.assign({},cur,{rep:value.rep,ft:value.ft||cur.ft||[]}); delete next.notWorked;
+    was[di]=cur; wrote[di]=next; sl[di]=next; on.push(di); });
+  return {booths:out,on,skip,wrote,was};
+}
+/* Undo: only the days that still hold exactly what the fill put there */
+function unfillRow(booths,bi,si,was,wrote){
+  const out=JSON.parse(JSON.stringify(booths)), sl=out[bi].shifts[si].slots||[], back=[], kept=[];
+  const sig=s=>JSON.stringify([(s||{}).rep||'',(s||{}).ft||[],!!(s||{}).notWorked]);
+  Object.keys(wrote).map(Number).forEach(di=>{ if(sig(sl[di])!==sig(wrote[di])){ kept.push(di); return; } sl[di]=was[di]; back.push(di); });
+  return {booths:out,back,kept};
+}
+/* Where else the rep is on those dates. mine: the shifts just filled. Shown, never a reason not to save. */
+function clashes(shifts,rep,dates,mine){
+  const on=new Set(dates.filter(Boolean));
+  return shifts.filter(s=>s.rep===rep&&on.has(s.date)&&!mine.has(s.key)).map(s=>({date:s.date,where:s.where}));
+}
+function fillSays(r,day,where,also){
+  const skip=r.skip.map(s=>`${day(s.di)} (${s.rep==='__X__'?'marked no shift':s.rep+' has it'})`).join(', ');
+  if(!r.on.length) return `Nothing was saved: ${skip}.`;
+  return `${r.rep} is on ${r.on.map(day).join(', ')} at ${where}.`+(skip?` Skipped ${skip}.`:'')+
+    (also.length?` Heads up: also at ${also.map(c=>`${c.where} on ${c.day}`).join(', and ')}.`:'');
+}
+/* fill-days:end */
 /* a change to a show's booths (and the dates that go with them), through set_booths; the read-only preview has no rpc and
    says so itself through patchEvent */
 async function saveShow(e,make){
