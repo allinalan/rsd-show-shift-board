@@ -82,7 +82,7 @@ export async function fillDaysTests({ ok, REPO }) {
   x = await S.saveBoothsSafe(rpc, read, e, make);
   ok(x.ok && x.none && writes === 0 && same(x.fresh.booths, store.row.booths), 'every day taken: nothing is written, and the page gets the show as it is now');
 
-  // ---- how the page uses them (the saves themselves: the safe-saves section of run-all; the box: tests/phone-check.mjs)
+  // ---- how the page uses them (the saves themselves: tests/picker-check.mjs, in a browser; the box's look: tests/phone-check.mjs)
   const fn = n => (html.match(new RegExp(`(?:async )?function ${n}\\([\\s\\S]*?\\n}`)) || [''])[0];
   ok(/if\(!await saveShow\(e,f=>\{ r=fillRow\(f\.booths,bi,si,dis,value\); return Object\.keys\(r\.wrote\)\.length\?\{booths:r\.booths\}:null; \}\)\) return false;/.test(fn('setRow')) && !/patchEvent|\.update\(/.test(fn('setRow') + fn('undoRow')),
     'the fill and its Undo go through saveShow, built on the fresh copy, never a whole show copied from the page');
@@ -90,10 +90,8 @@ export async function fillDaysTests({ ok, REPO }) {
   ok((html.match(/Object\.assign\((?:e|live),(?:r\.patch\|\|r\.fresh|r\.fresh|after),\{source:'board'\}\)/g) || []).length === 3 && !/Object\.assign\(e,r\.fresh\);/.test(html),
     'a show read back from the database stays a board show on the page (a sheet-sync row would turn read-only until the next load)');
   const ap = fn('applyPick');
-  ok(/if\(named&&!c\.rep\)\{/.test(ap) && /if\(now&&now\.rep&&now\.rep!==val\.rep\)\{ toastErr\(slotTaken\(now\)\); return; \}/.test(ap),
-    'a pick from an open shift never lands on someone who took it while the box was open, one day or many');
-  ok(/boothShape\(e\.booths\)!==c\.shape/.test(ap) && /boothShape\(e\.booths\)!==shape/.test(fn('undoRow')), 'a booth or row added or removed meanwhile stops the fill and its Undo (the row may be another one now)');
-  ok(/const named=B&&!!val\.rep&&val\.rep!=='__X__'&&typeof val\.notWorked!=='boolean'/.test(ap), 'only a name is filled: "no shift", "didn\'t work" and taking someone off stay one day');
+  ok(ap.indexOf("if(boothShape(e.booths)!==c.shape){ toastErr(showChanged.changed); return; }") > 0 && ap.indexOf("boothShape(e.booths)!==c.shape") < ap.indexOf('setRow(') && ap.indexOf('now.rep!==c.rep') < ap.indexOf('let val;')
+    && /boothShape\(e\.booths\)!==shape/.test(fn('undoRow')), 'the rows and the spot are checked against what the box was opened on, before anything is read or saved (tests/picker-check.mjs runs it in a browser)');
 }
 
 if (isMain(import.meta.url)) {

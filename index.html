@@ -3678,21 +3678,25 @@ async function applyPick(v){
     return;
   }
   if(!pickCtx) return; const c=pickCtx, {id,bi,si,di,btn}=c, typed=popQ.value, lit=c.days.length>1?c.days.filter(i=>!c.skip.has(i)):[di];
-  const e=cur().find(x=>x.id===id); closePick(); if(!e)return;
-  const B=e.source==='board';
+  const e=cur().find(x=>x.id===id); closePick(); if(!e){ toastErr(showChanged.gone); return; }
+  const B=e.source==='board', own=v==='__USE__'?splitRep(typed):null; if(own&&!own.rep) return;
+  const named=own?own.rep!=='__X__':!!v&&!/^__(X|WORKED|NOTWORKED)__$/.test(v);
+  if(B){
+    /* The box was opened on a person (or an open shift) in one spot. If another screen has changed the rows or that spot since,
+       the choice was about something else: nothing is saved, and it says so. Until 2026-12-18 the choice landed on whoever was
+       there by then (Matt taken off for Craig, or closed with "No shift"). */
+    if(boothShape(e.booths)!==c.shape){ toastErr(showChanged.changed); return; }
+    /* an open shift was tapped: the name goes on every lit day; the save skips and names the ones taken meanwhile */
+    if(named&&!c.rep&&(lit.length>1||lit[0]!==di)){ await savingSlot(rowBtns(id,bi,si,lit),setRow(e,bi,si,lit,own||{rep:v})); return; }
+    const now=slotOf(e,bi,si,di); if(!now||now.rep!==c.rep){ toastErr(slotTaken(now)); return; }
+  }
   let val;
-  if(v==='__USE__'){ const p=splitRep(typed); if(!p.rep) return; val=p; }
+  if(own) val=own;
   else if(v==='__X__') val={rep:'__X__',ft:[]};
   else if(v==='__NOTWORKED__'||v==='__WORKED__'){ const cs=(B&&e.booths[bi].shifts[si].slots[di])||{}; if(!cs.rep||cs.rep==='__X__') return; val={rep:cs.rep,ft:cs.ft||[],notWorked:v==='__NOTWORKED__'}; }
   else if(!v) val={rep:'',ft:[]};
   else val={rep:v,ft:B?((e.booths[bi].shifts[si].slots[di]||{}).ft||[]):[]};
-  const named=B&&!!val.rep&&val.rep!=='__X__'&&typeof val.notWorked!=='boolean';
-  if(named&&!c.rep){   // an open shift was tapped: the name goes on every lit day, and never over somebody who took one meanwhile
-    if(boothShape(e.booths)!==c.shape){ toastErr(showChanged.changed); return; }
-    if(lit.length>1||lit[0]!==di){ await savingSlot(rowBtns(id,bi,si,lit),setRow(e,bi,si,lit,v==='__USE__'?val:{rep:v})); return; }
-    const now=slotOf(e,bi,si,di); if(now&&now.rep&&now.rep!==val.rep){ toastErr(slotTaken(now)); return; }
-  }
-  if(await savingSlot(btn,setSlot(e,B,bi,si,di,val))&&named){
+  if(await savingSlot(btn,setSlot(e,B,bi,si,di,val))&&B&&named){
     const also=alsoAt(e,bi,si,[di],val.rep); if(also.length) toast(`Heads up: ${val.rep} is also at ${also.map(a=>`${a.where} on ${a.day}`).join(', and ')}.`,{ms:6000});
   }
 }
