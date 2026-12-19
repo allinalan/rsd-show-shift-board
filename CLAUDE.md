@@ -668,10 +668,22 @@ their place. Never `__X__` (a mall closed is Alan's to set). The page's own kios
   Maricopa County Fair. The Sheet sync creates new shows with the rule's tier, and the research runs and the booking
   sweep use `tierOf()` (lib/match.mjs), so the rule wins even over a wrong tag. Elite shows are never researched and
   never sent to Olean (rsd-shift-picking skipTiers / excludeTiers).
+- **A Traditional show's level goes by its price a shift** (Alan, 2026-12-18: "Yes, use $150 rule"; the team policy says JV
+  picks "under $150/shift, non-Key"): JV under $150, Varsity from $150, in the whole dollars the show says. Until then every
+  Traditional show was JV, 109 of 385 upcoming ones at $150 or more. The price a shift is the whole cost over every shift the
+  show has (`levelPer`), so a level moves when a price or the number of shifts does, not as shifts fill. No price yet, or no
+  shifts: JV. Elite is Elite and Key is Varsity at any price. Worked out on the page, never stored: the `show-level` block
+  (`levelOf`, `pickedLevel`; tests/run-all.mjs runs it alone), read by everything through `accOf`. **SUNNY has the same rule**
+  (sunny-bot `lib/board.js showLevelOf`): change one, change the other, and run `npm run show-levels:test` there.
+  A level someone picks (Access in Coordinator mode, or `board set ... access=`) wins and carries `accessBy` `{by, at}`;
+  Automatic clears it. **A JV with no `accessBy` is not a pick:** rolls used to save the level they worked out (432 rows), and
+  nobody had ever picked JV. Rolls now carry only a picked level (and Mesa's Freshmen).
+  Not on this rule yet: who SUNNY offers a shift to in Ask the team, and the mini's check of who takes it (`minRankFor` in
+  sunny-bot `lib/open-ask.js` and rsd-shift-picking `lib/coverage.js`: tier and the old `level` field; change both together).
 - **Freshmen work Mesa Market Place and nothing else** (Alan, 2026-11-12). A show matching `mesaPattern` with no access set
   is Freshmen access on the page (`MESA_RE` / `accOf` in index.html, held to config by the tests), so "Freshmen" is in the
   access-level drop-down; an access someone picked still wins. Tier stays Traditional: rsd-shift-picking counts Mesa shifts
-  as Traditional. Roll forward writes the computed access, so a rolled Mesa row carries Freshmen.
+  as Traditional. Roll forward writes Freshmen on a rolled Mesa row.
 - Same-year series (Queen Creek, Mesa) share name/promoter/cost/notes; shifts and status are per date.
 - `notes` (the team's notes) and `submissionNotes` roll forward; only `submissionNotes` is read into VC booking-request
   Comments (since 2026-10-26). Don't overwrite either; append.

@@ -1353,7 +1353,7 @@ table.wgrid.sg.many .namecell{padding-left:3px;padding-right:3px;font-size:var(-
     <label>End date<input id="qaEnd" type="date"></label>
     <label>City, state<input id="qaCity" type="text" placeholder="Prescott, AZ"></label>
     <label>Tier<select id="qaTier"><option>Traditional</option><option>Key</option><option>Elite</option></select></label>
-    <label>Access<select id="qaAcc"><option value="Unassigned">— default from tier —</option><option>Freshmen</option><option>JV</option><option>Varsity</option><option>Elite</option><option>Trade/Industry</option></select></label>
+    <label>Access<select id="qaAcc"><option value="Unassigned">Automatic (tier and price)</option><option>Freshmen</option><option>JV</option><option>Varsity</option><option>Elite</option><option>Trade/Industry</option></select></label>
    </div>
    <details class="qa-more" id="qaMore">
     <summary><span>Promoter &amp; venue details</span><small>what the VectorConnect booking request needs</small></summary>
@@ -1461,7 +1461,7 @@ const BKSHORT={'Booked':'booked','Prospective':'prospective','Booking Request Ne
 const TIERS=['Elite','Key','Traditional'];
 const TIERPICK=[['Elite','Elite'],['Key','Key'],['Traditional','Traditional']];
 const ACCESS=['Elite','Varsity','JV','Freshmen','Trade/Industry'];
-const ACCPICK=[['Elite','Elite'],['Varsity','Varsity'],['JV','JV'],['Freshmen','Freshmen'],['Trade/Industry','Trade/Industry'],['Unassigned','— default from tier —']];
+const ACCPICK=[['Elite','Elite'],['Varsity','Varsity'],['JV','JV'],['Freshmen','Freshmen'],['Trade/Industry','Trade/Industry'],['Unassigned','Automatic']];
 const LS='rsd-shift-board-v4';
 const TODAY=new Date(); TODAY.setHours(0,0,0,0);   // the same Date all day; rollDay() moves it on (the day block, near the end)
 const DEFAULT_SETTINGS={name:'Rising Sun Division',short:'RSD',code:'75',roster:D.roster};
@@ -1601,11 +1601,25 @@ const tierOf=e=>e.tier||'Traditional';
 const ALIAS={'cam':'Cameron','cameron couts':'Cameron','matt foss':'Foss','foss':'Foss','matt a':'Matt A.','matt aragon':'Matt A.','matthew aragon':'Matt A.','aragon':'Matt A.',
  'jp':'J. Parker','j parker':'J. Parker','parker':'J. Parker','jonathan parker':'J. Parker','johnathan parker':'J. Parker','gerardo':'Jerry','gerardo ramirez':'Jerry','jerry ramirez':'Jerry',
  'adam jeffrey':'Adam J','adam conroy':'Adam C','alan hernandez':'Alan','nate':'Nathaniel','nathaniel chua':'Nathaniel','eli camacho':'Eli','sean potter':'Sean','jason jeffrey':'Jason','alec luyendyk':'Alec'};
-const TIER_ACCESS={Elite:'Elite',Key:'Varsity',Traditional:'JV'};
+/* show-level:start  tests/run-all.mjs runs this block by itself, and SUNNY's live test reads it: it may use nothing else from the page
+   What level a show is. A level someone picked wins; Mesa is Freshmen; an Elite show is Elite and a Key show Varsity; and a
+   Traditional show goes by its price a shift (Alan, 2026-12-18: "Yes, use $150 rule", the team policy's "JV Level Events
+   (under $150/shift, non-Key)"): JV under $150, Varsity from $150, in the whole dollars the show says. No price yet, or no
+   shifts: JV until a price says otherwise. Until that day every Traditional show was JV. `per` is levelPer(e), below.
+   A picked level carries accessBy {by, at}. A JV without one was written by a roll, which used to save the level it worked
+   out (432 of them, and nobody had ever picked JV): it is not a pick. SUNNY's lib/board.js showLevelOf is the same rule:
+   change one, change the other. */
+const TIER_ACCESS={Elite:'Elite',Key:'Varsity',Traditional:'JV'}, VARSITY_FROM=150;
 /* Freshmen work Mesa Market Place and nothing else (Alan, 2026-11-12), so a Mesa show with no access set is Freshmen,
    not its tier's JV, and "Freshmen" shows up in the access-level drop-down. Same pattern as config mesaPattern (the tests
    hold the two together). Tier stays Traditional: the picking system counts Mesa shifts as Traditional. */
 const MESA_RE=/mesa\s*market|swap\s*meet|swapmeet/i;
+const pickedLevel=e=>{ const v=e.access; return v&&v!=='Unassigned'&&(v!=='JV'||e.accessBy)?v:''; };
+function levelOf(e,per){
+  const picked=pickedLevel(e), tier=e.tier||'Traditional'; if(picked) return picked;
+  if(MESA_RE.test(e.name||'')) return 'Freshmen';
+  return tier==='Traditional'&&per!=null&&Math.round(per)>=VARSITY_FROM?'Varsity':TIER_ACCESS[tier]||'Unassigned'; }
+/* show-level:end */
 /* levels:start  tests/run-all.mjs runs this block by itself: it may use nothing else from the page
    Who can pick what (Alan, 2026-11-12 and 2026-12-17): an Elite rep anything below too; a Varsity rep Varsity, JV and Mesa,
    never Elite ("only elite members can pick those"); a JV rep JV and Mesa; a freshman Mesa. Everyone SEES every event: "My
@@ -1638,13 +1652,13 @@ function dueText(s,by){ const m=DUE_ISO.exec(String(by??'').trim()); if(!s||!m) 
   return s.level==='passed'?'Deadline passed '+md:'Apply by '+md+' · '+(s.days===0?'today':s.days===1?'tomorrow':s.days+' days'); }
 /* coord-facts:end */
 const dueOf=e=>dueState(e.applyBy,e.status,!!e.dead,iso(TODAY));
-const accOf=e=>{
-  let v=e.access;
-  if(!v&&e.source!=='board') v=e.level==='Varsity'?'Varsity':e.level==='JV'?'JV':e.level==='Trade/Industry'?'Trade/Industry':'';
-  if(v&&v!=='Unassigned') return v;
-  if(MESA_RE.test(e.name||'')) return 'Freshmen';
-  return TIER_ACCESS[tierOf(e)]||'Unassigned';   // Key → Varsity, Traditional → JV, Elite → Elite
-};
+/* The price a shift a level goes by: the whole cost over every shift the show has, filled, open or gone by empty, so a level
+   doesn't move as a show runs. A cost that covers a month or a year (Mesa) sets none. */
+function levelPer(e){
+  if((e.costBasis||'date')!=='date') return null;
+  const k=costKey(e), n=k==null?0:sellableSlots(e); return n?k/n:null;
+}
+const accOf=e=>levelOf(e,levelPer(e));
 
 /* ---- results: best ever + last year ---- */
 const fk=n=>{ if(n==null||isNaN(n))return ''; if(n<1000) return '$'+Math.round(n); const k=n/1000; return (k<10?k.toFixed(1).replace(/\.0$/,''):Math.round(k))+'k'; };
@@ -2966,7 +2980,7 @@ function bodyHtml(e,inGrid){
   const sn=seriesOf(e).length;
   const fn=forwardTargets(e).length;
   if(P&&(sn>1||fn)) edit+=`<div class="note series-note"><span>&#8635;</span><span>${sn>1?`<b>This show repeats ${sn} times in ${yearOf(e)}.</b> Name, promoter, contact, cost, venue, tier and access apply to every date. `:''}${fn?`<b>Promoter info, city, cost, tier and access also flow forward</b> to ${fn} later-year cop${fn===1?'y':'ies'} of this show. `:''}Shifts, booking status, dates and VC # stay put.</span></div>`;
-  if(P) edit+=`<div class="tagrow">${sel('tier',t,TIERPICK,'Tier')}${sel('acc',ac,ACCPICK,'Access')}${sel('status',e.status,SORDER.map(s=>[s,s]),'Booking')}`+
+  if(P) edit+=`<div class="tagrow">${sel('tier',t,TIERPICK,'Tier')}${sel('acc',pickedLevel(e)||'Unassigned',ACCPICK.map(([v,l])=>[v,v==='Unassigned'?'Automatic: '+levelOf({...e,access:''},levelPer(e)):l]),'Access')}${sel('status',e.status,SORDER.map(s=>[s,s]),'Booking')}`+
     `<label class="tagfield mf" title="Column A on the Sheet"><span>MF</span><input type="checkbox" data-mf aria-label="MF (column A on the Sheet)"${e.flag==='MF'?' checked':''}></label></div>`+
     (B?`<div class="editrow"><label class="tagfield"><span>Start</span><input type="date" data-start value="${esc(e.startDate||'')}"></label></div>`:'');
   return `${edit}
@@ -3117,7 +3131,7 @@ function rollDoc(e,Y){
   return {year:Y,season:String(Y),source:'board',name:e.name,weekend,days:e.days,dates:startISO?dayDates(e.days,startISO):[],
     startDate:startISO,endDate:startISO?(()=>{const a=booths.flatMap(b=>b.dates).filter(Boolean).sort();return a.length?a[a.length-1]:startISO;})():null,
     datesEstimated:true,cityState:e.cityState||'',location:e.location||'',promoter:e.promoter||'',contact:e.contact||'',phone:e.phone||'',
-    email:e.email||'',website:e.website||'',address:e.address||'',setting:e.setting||'',applyUrl:e.applyUrl||'',...rollAppDates(e,Y,yearOf(e)),submissionNotes:e.submissionNotes||'',notes:e.notes||'',cost:e.cost||'',costBasis:e.costBasis||'date',costNum:costNum(e),bestCPO:e.bestCPO||'',bestEver:e.bestEver||null,tier:tierOf(e),access:accOf(e),level:e.level||'',flag:e.flag||'',
+    email:e.email||'',website:e.website||'',address:e.address||'',setting:e.setting||'',applyUrl:e.applyUrl||'',...rollAppDates(e,Y,yearOf(e)),submissionNotes:e.submissionNotes||'',notes:e.notes||'',cost:e.cost||'',costBasis:e.costBasis||'date',costNum:costNum(e),bestCPO:e.bestCPO||'',bestEver:e.bestEver||null,tier:tierOf(e),access:pickedLevel(e)||(MESA_RE.test(e.name||'')?'Freshmen':'Unassigned'),accessBy:e.accessBy||null,level:e.level||'',flag:e.flag||'',
     status:'Prospective',vcNumber:'',dead:false,skipNext:false,neverWork:false,booths,
     lastYear:{status:e.status,vcNumber:e.vcNumber||'',cost:e.cost||'',row:e.row||null,sheetStatus:e.sheetStatus||'',year:yearOf(e)},
     rolledFrom:String(yearOf(e)),rolledFromId:e.id,createdAt:new Date().toISOString()};
@@ -3305,7 +3319,7 @@ board.addEventListener('change',async ev=>{
   const id=art.dataset.id, e=cur().find(x=>x.id===id); if(!e)return;
   const B=e.source==='board';
   const tg=ev.target.closest('select[data-tier-sel],select[data-acc-sel],select[data-status-sel]');
-  if(tg){ const k=tg.hasAttribute('data-tier-sel')?'tier':tg.hasAttribute('data-acc-sel')?'access':'status'; await setField(e,k,tg.value); return; }
+  if(tg){ const k=tg.hasAttribute('data-tier-sel')?'tier':tg.hasAttribute('data-acc-sel')?'access':'status'; await setField(e,k,tg.value,k==='access'?{accessBy:tg.value==='Unassigned'?null:{by:editorName,at:iso(TODAY)}}:null); return; }
   const mf=ev.target.closest('input[data-mf]');
   if(mf){ const ok=await patchEvent(id,{flag:mf.checked?'MF':''}); if(ok) toast(mf.checked?'Marked MF':'MF taken off'); else mf.checked=!mf.checked; return; }
   const sk=ev.target.closest('input[data-skipnext]');
@@ -3629,7 +3643,7 @@ P('qaGo').addEventListener('click',async()=>{
     promoter:P('qaPromoter').value.trim(),contact:P('qaContact').value.trim(),phone:P('qaPhone').value.trim(),email:P('qaEmail').value.trim(),website:P('qaWeb').value.trim(),
     cost:(()=>{let v=P('qaCost').value.trim(); if(v&&/^\d+(\.\d+)?$/.test(v)) v='$'+Number(v).toLocaleString('en-US',{maximumFractionDigits:0}); return v;})(),
     applyUrl:P('qaApply').value.trim(),applyOpens:P('qaApplyOpens').value,applyBy:P('qaApplyBy').value,submissionNotes:P('qaSubNotes').value.trim().slice(0,SUBMISSION_MAX),notes:P('qaNotes').value.trim(),bestCPO:'',
-    tier:P('qaTier').value,access:P('qaAcc').value,level:'',flag:'',status:'Prospective',vcNumber:'',dead:false,
+    tier:P('qaTier').value,access:P('qaAcc').value,accessBy:P('qaAcc').value==='Unassigned'?null:{by:editorName,at:iso(TODAY)},level:'',flag:'',status:'Prospective',vcNumber:'',dead:false,
     booths:[{label:'',status:'',days,dates,shifts:[{label:'Shift 1',slots:days.map(()=>({rep:'',ft:[]}))}]}],createdAt:new Date().toISOString()};
   for(const [f] of APP_DATES) if(doc[f]) doc[f+'Source']=manualSrc();
   Object.assign(doc,lookExtras(doc,lookDone,iso(TODAY)));   // Look it up: est. / "checked" dates and research-tagged application dates, while untouched
