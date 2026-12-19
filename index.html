@@ -453,13 +453,21 @@ table.wgrid .slotbox.filled{background:var(--surface);border-color:var(--steel)}
   border:0;border-left:1px solid var(--line);padding:0;height:34px;cursor:pointer}
 .pdseg button:first-child{border-left:0}
 .pdseg button[aria-pressed="true"]{background:var(--navy);color:var(--on-accent)}
+/* a show's open days, every one lit (Alan, 2026-12-18): the name goes on the lit ones, which light up on the board too */
+.pdchips{display:grid;grid-template-columns:repeat(auto-fit,minmax(54px,1fr));gap:4px}
+.pdchips button{min-width:0;height:40px;font:inherit;font-size:var(--t-foot);font-weight:600;line-height:1.15;color:var(--ink-2);background:var(--surface);
+  border:1px solid var(--line);border-radius:7px;padding:0 2px;cursor:pointer}
+.pdchips button span{display:block;font-size:var(--t-cap);font-weight:500}
+.pdchips button[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--on-accent)}
+.pdchips button[aria-pressed="true"] b::before{content:"✓ "}
+.pdchips b{font-weight:600}
 .pdend{align-self:flex-start;font:inherit;font-size:var(--t-cap);font-weight:600;color:var(--navy);background:none;border:0;
   padding:4px 2px;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 #pickpop.ending #pickq,#pickpop.ending #picklist,#pickpop.ending #pickutil{display:none}
 #pickpop.ending #pickdays{border-bottom:0;padding-bottom:0}
 #board .slotbox.krun{border-color:var(--navy);background:color-mix(in srgb,var(--navy) 12%,var(--surface))}   /* #board: beats the grid's open-slot "no box" */
 #board .slotbox.krunskip{border:1px dashed var(--warn)}
-@media (max-width:640px){ .pdseg button{height:40px} .pdend{padding:12px 2px} }
+@media (max-width:640px){ .pdseg button{height:40px} .pdchips button{height:44px} .pdend{padding:12px 2px} }
 /* the phone's kiosk picker is a sheet from the bottom edge: the day tapped and the run after it stay in sight above it */
 #pickpop.sheet{right:0;border-width:1px 0 0;border-radius:16px 16px 0 0;padding:6px 12px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(40,28,10,.18)}
 #pickpop.sheet::before{content:"";display:block;flex:none;width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 2px}
@@ -2189,7 +2197,7 @@ function build(){
       (pastAllOpen?`<div class="pastbands">${pastW.map(bandHtml).join('')}</div>`:'')+`</div>`;
   }
   board.innerHTML=pastHtml+liveW.map(bandHtml).join('')+thruEnd;
-  if(pickCtx&&!pickCtx.kind&&pickRelink()) placePop();   // the name picker follows its slot to the redrawn board
+  if(pickCtx&&!pickCtx.kind){ renderPickDays(); if(pickRelink()) placePop(); }   // the name picker follows its slot to the redrawn board, its days lit again
 }
 /* ---- the never-work list ---- */
 function renderNever(){
@@ -3147,8 +3155,9 @@ async function saveShow(e,make){
   if(!db.rpc) return patchEvent(e.id,make(e));
   try{
     const r=await saveBoothsSafe(db.rpc,id=>db.row('events',id),e,make);
-    if(r.ok){ Object.assign(e,r.patch); return true; }
-    if(r.fresh) Object.assign(e,r.fresh);
+    /* the row says who made it ('sheet-sync'); on the page every database row is a board show, so source stays 'board' */
+    if(r.ok){ Object.assign(e,r.patch||r.fresh,{source:'board'}); return true; }
+    if(r.fresh) Object.assign(e,r.fresh,{source:'board'});
     toastErr(showChanged[r.why]||showChanged.bad); build(); return false;
   }catch(err){ toastErr(err&&err.code==='invalid_argument'?'You don\'t have edit access to this board':'Couldn\'t save — try again'); return false; }
 }
@@ -3405,6 +3414,51 @@ async function setSlot(e,B,bi,si,di,val){
   }
   else { store.slots[e.id+'|'+bi+'|'+si+'|'+di]=val.rep+(val.ft&&val.ft.length?' (ft. '+val.ft.join(' & ')+')':''); save(); build(); return true; }
 }
+/* One name on several days of a row (Alan, 2026-12-18), saved as one change through set_booths: built on a fresh read, so a day
+   someone has by then is skipped and named. Read back before the message says it worked; Undo puts back only the days nobody
+   has changed since. */
+const rowWhere=(e,bi,si)=>{ const b=e.booths[bi]; return [e.name,e.booths.length>1||b.label?shortBooth(b.label,bi):'',b.shifts.length>1?b.shifts[si].label:''].filter(Boolean).join(', '); };
+async function showNow(id){
+  let after=null; try{ after=await db.row('events',id); }catch(err){}
+  const live=boardEvents.find(x=>x.id===id); if(after&&live) Object.assign(live,after,{source:'board'}); build(); return after;
+}
+/* every shift a rep has, shows and malls, for the "also at" warning: never one that isn't happening or that they didn't work */
+function repShifts(rep){
+  const out=[];
+  boardEvents.forEach(e=>{ if(e.dead||e.status==='Cancelled'||e.status==='Show Full') return;
+    (e.booths||[]).forEach((b,bi)=>{ let ds=null; (b.shifts||[]).forEach((s,si)=>(s.slots||[]).forEach((sl,di)=>{
+      if(!sl||sl.rep!==rep||sl.notWorked||notShift((b.days||[])[di])) return; ds=ds||slotDates(b,e.weekend);
+      out.push({key:[e.id,bi,si,di].join('|'),date:ds[di]||'',rep,where:rowWhere(e,bi,si)}); })); }); });
+  kiosks.forEach(k=>{ if(kStatus(k)==='Cancelled') return;
+    Object.entries(k.shifts||{}).forEach(([d,v])=>{ if(v&&!v.notWorked&&kReps(v.rep||'').includes(rep)) out.push({key:'mall|'+k.id+'|'+d,date:d,rep,where:k.name}); }); });
+  return out;
+}
+/* [{where, day: 'Fri, Sat'}]: the other places a rep is on the days just filled */
+function alsoAt(e,bi,si,dis,rep){
+  const ds=slotDates(boothsOf(e)[bi],e.weekend), by=new Map();
+  clashes(repShifts(rep),rep,dis.map(i=>ds[i]),new Set(dis.map(i=>[e.id,bi,si,i].join('|')))).forEach(c=>{ const a=by.get(c.where)||[]; a.push(kDow(c.date)+' '+fdate(c.date)); by.set(c.where,a); });
+  return [...by].map(([where,a])=>({where,day:a.join(', ')}));
+}
+async function setRow(e,bi,si,dis,value){
+  const id=e.id, shape=boothShape(e.booths), b=boothsOf(e)[bi], names=b.days.map(dshort), twice=new Set(names).size<names.length;
+  const day=i=>names[i]+(twice&&(b.dates||[])[i]?' '+fdate(b.dates[i]):''); let r=null;
+  if(!await saveShow(e,f=>{ r=fillRow(f.booths,bi,si,dis,value); return Object.keys(r.wrote).length?{booths:r.booths}:null; })) return false;
+  r.rep=value.rep; const after=await showNow(id), wrote=Object.keys(r.wrote).map(Number);
+  const missed=after?wrote.filter(di=>((slotOf(after,bi,si,di)||{}).rep||'')!==value.rep):[];
+  if(missed.length){ toastErr(`${missed.map(day).join(', ')} didn't save. Check ${e.name} on the board.`); return false; }
+  const say=fillSays(r,day,rowWhere(e,bi,si),r.on.length?alsoAt(boardEvents.find(x=>x.id===id)||e,bi,si,r.on,value.rep):[]);
+  if(!r.on.length){ toastErr(say); return false; }
+  const m=say+(after?'':' Couldn\'t read it back, so check the board.');
+  if(wrote.length) toastUndo(m,()=>undoRow(id,bi,si,r,shape)); else toast(m);
+  return true;
+}
+async function undoRow(id,bi,si,r,shape){
+  const e=boardEvents.find(x=>x.id===id); if(!e||boothShape(e.booths)!==shape){ toastErr('This show\'s rows have changed since, so nothing was undone.'); return; }
+  let u=null; if(!await saveShow(e,f=>{ u=unfillRow(f.booths,bi,si,r.was,r.wrote); return u.back.length?{booths:u.booths}:null; })) return;
+  const after=await showNow(id), missed=after?u.back.filter(di=>((slotOf(after,bi,si,di)||{}).rep||'')===r.rep):[];
+  if(missed.length){ toastErr(`${missed.length} day${missed.length===1?'':'s'} didn't go back. Check ${e.name} on the board.`); return; }
+  toast(u.back.length?`Undone${u.kept.length?`, except ${u.kept.length} day${u.kept.length===1?'':'s'} someone changed since`:''}`:'Nothing undone: someone changed those days since');
+}
 /* ---- name picker: type to narrow the list, click (or Enter) to pick ----
    A native <select> can't filter, and on a phone it opens a wheel you can't type into. This is a
    combobox in a fixed-position popup so the grid's horizontal scroller can't clip it. */
@@ -3458,7 +3512,7 @@ function renderPickList(){
   /* "didn't work" (stage 3, 2026-10-27: what a red name meant on the Sheet; the mirror paints it red) */
   if(pickCtx&&pickCtx.past&&rep&&rep!=='__X__'&&!se) u+=pickCtx.nw?`<button class="pickrow util" data-v="__WORKED__" role="option">${esc(rep)} worked it after all</button>`
     :`<button class="pickrow util" data-v="__NOTWORKED__" role="option">${esc(rep)} didn't work this day</button>`;
-  if(rep!=='__X__') u+=`<button class="pickrow util" data-v="__X__" role="option">No shift this day</button>`;
+  if(rep!=='__X__') u+=`<button class="pickrow util" data-v="__X__" role="option">${pickCtx&&pickCtx.days&&pickCtx.days.length>1?`No shift on ${esc(pickCtx.day)} only`:'No shift this day'}</button>`;
   }
   popUtil.innerHTML=u;
   const first=popList.querySelector('.pickrow:not(.util)')||pop.querySelector('.pickrow');
@@ -3470,6 +3524,7 @@ function renderPickList(){
 const pickDaysBox=document.getElementById('pickdays');
 function kRunLeft(c){ const k=kiosks.find(x=>x.id===c.id); return k&&k.endDate?Math.round((fromISO(k.endDate)-fromISO(c.date))/864e5)+1:1; }
 function renderPickDays(){
+  const f=fillCtx(); if(f){ renderFillDays(f); return; }
   const c=pickCtx, k=c&&c.kind==='kiosk'?kiosks.find(x=>x.id===c.id):null, left=k?kRunLeft(c):0;
   pickDaysBox.hidden=!(k&&left>1); pop.classList.toggle('ending',!!(k&&c.ending));
   if(pickDaysBox.hidden){ pickDaysBox.innerHTML=''; kRunMark(); return; }
@@ -3483,6 +3538,30 @@ function renderPickDays(){
   }
   kRunMark();
 }
+/* A show's row (Alan, 2026-12-18): the box opens with every open day of the row lit, and a name goes on all of them. The days
+   are worked out once, when the box opens (pickCtx.days); one taken since drops out of the buttons, and the save names it. */
+function fillCtx(){
+  const c=pickCtx; if(!c||c.kind||!c.days||c.days.length<2) return null;
+  const e=cur().find(x=>x.id===c.id), b=e&&boothsOf(e)[c.bi], s=b&&b.shifts[c.si]; if(!s) return null;
+  const days=c.days.filter(i=>!(s.slots[i]||{}).rep);
+  return {e,b,days,on:days.filter(i=>!c.skip.has(i)),one:days.includes(c.di)?c.di:days[0]};
+}
+function renderFillDays(f){
+  const act=document.activeElement, had=act&&pickDaysBox.contains(act)?act.dataset.fd:'', all=f.on.length===f.days.length;
+  pop.classList.remove('ending'); pickDaysBox.hidden=false;
+  pickDaysBox.innerHTML=!f.days.length?'<div class="pdcap">These days were just filled on another screen.</div>'
+    :`<div class="pdh"><span>Days to fill</span>${f.days.length>1?`<button type="button" class="pdend" data-fd="${all?'one':'all'}">${all?`Just ${esc(dshort(f.b.days[f.one]))}`:`All ${f.days.length} days`}</button>`:''}</div>`+
+      `<div class="pdchips" role="group" aria-label="Days to fill">${f.days.map(i=>`<button type="button" data-fd="${i}" aria-pressed="${f.on.includes(i)}"><b>${esc(dshort(f.b.days[i]))}</b>${f.b.dates&&f.b.dates[i]?`<span>${fdate(f.b.dates[i])}</span>`:''}</button>`).join('')}</div>`;
+  if(had){ const b=pickDaysBox.querySelector(`[data-fd="${had}"]`)||pickDaysBox.querySelector('[data-fd]'); if(b) b.focus({preventScroll:true}); }
+  kRunMark();
+}
+function pickFill(v){
+  const c=pickCtx, f=fillCtx(); if(!f) return;
+  if(v==='all') c.skip.clear(); else if(v==='one') c.skip=new Set(f.days.filter(i=>i!==f.one));
+  else if(c.skip.has(+v)) c.skip.delete(+v); else if(f.on.length>1) c.skip.add(+v);   // the last lit day stays lit: a name has to go somewhere
+  renderPickDays(); placePop();
+}
+const rowBtns=(id,bi,si,dis)=>dis.flatMap(di=>[...document.querySelectorAll(`[data-id="${CSS.escape(id)}"] .slotpick[data-b="${bi}"][data-s="${si}"][data-d="${di}"]`)]);
 const pickFocus=()=>{ if(!pop.classList.contains('sheet')) popQ.focus(); };
 function pickDays(v){
   const c=pickCtx; if(!c) return;
@@ -3499,6 +3578,7 @@ function kRunEnd(btn){
 /* light up the run on the board, the grid and the phone's day list alike; a day that will be skipped gets a dashed edge */
 function kRunMark(){
   document.querySelectorAll('.slotbox.krun,.slotbox.krunskip').forEach(b=>b.classList.remove('krun','krunskip'));
+  const f=fillCtx(); if(f){ rowBtns(f.e.id,pickCtx.bi,pickCtx.si,f.on).forEach(b=>{ const box=b.closest('.slotbox'); if(box) box.classList.add('krun'); }); return; }
   const c=pickCtx; if(!c||c.kind!=='kiosk'||c.ending||(c.n||1)<2) return;
   const k=kiosks.find(x=>x.id===c.id); if(!k) return;
   kRunDates(c).forEach((d,i)=>{ const taken=i>0&&((kDay(k,d)||{}).rep||'');
@@ -3532,8 +3612,11 @@ function placePop(){
   if(!pickRelink()) return;   // its slot is gone from the board for now (a filter, a fold): the box stays put
   pop.style.bottom=''; pop.style.maxHeight='';
   const r=screenRect(pickCtx.btn);
-  const kiosk=pickCtx.kind==='kiosk', w=Math.min(Math.max(r.width,kiosk?264:214), innerWidth-16);
-  pop.style.width=w+'px'; pop.style.top='0px'; const h=pop.offsetHeight;
+  const kiosk=pickCtx.kind==='kiosk', w=Math.min(Math.max(r.width,kiosk||fillCtx()?264:214), innerWidth-16);
+  pop.style.width=w+'px'; pop.style.top='0px';
+  /* a row being filled stays in sight: where the box fits neither under nor over it, it gets shorter (the names scroll), never under three names */
+  if(!kiosk&&fillCtx()){ const over=r.top-12, under=innerHeight-r.bottom-12, room=Math.max(over,under); if(pop.offsetHeight>room&&room>=340) pop.style.maxHeight=Math.floor(room)+'px'; }
+  const h=pop.offsetHeight;
   /* a kiosk day opens beside its column where there is room, so the days below it (the run) stay in sight */
   const side=!kiosk?null:r.right+4+w<=innerWidth-8?r.right+4:r.left-4-w>=8?r.left-4-w:null;
   const grow=(l,t)=>{ pop.style.transformOrigin=Math.round(Math.min(Math.max(r.left+r.width/2-l,0),w))+'px '+Math.round(Math.min(Math.max(r.top+r.height/2-t,0),h))+'px'; };
@@ -3559,15 +3642,18 @@ function openPick(btn){
   const b=boothsOf(e)[bi], sl=(b&&b.shifts[si]&&b.shifts[si].slots[di])||{rep:''};
   const day=(b&&b.dates||[])[di]||(e.dates||[])[di]||'';
   pickCtx={id:e.id,bi,si,di,btn,v:btn.textContent.trim(),rep:val(e,bi,si,di,sl.rep)||'',se:isSE(b&&b.days[di]),past:!!day&&day<=iso(TODAY),nw:!!sl.notWorked};
+  /* the row's open days, when an open shift was tapped */
+  Object.assign(pickCtx,{skip:new Set(),shape:boothShape(e.booths),day:dshort(b&&b.days[di]),
+    days:e.source==='board'&&b&&!pickCtx.rep?fillDays(b.days,b.shifts[si].slots,slotDates(b,e.weekend),di,iso(TODAY),notShift):[]});
   btn.classList.add('picking'); pop.hidden=false; popQ.value=''; renderPickList(); popQ.focus();
 }
 function closePick(){ pop.hidden=true; pop.classList.remove('ending','sheet'); document.body.classList.remove('ksheet'); const b=pickCtx&&pickCtx.btn; pickCtx=null; kRunMark(); if(b){ b.classList.remove('picking'); if(document.contains(b)) b.focus(); } }
 /* The slot just picked shows it is saving until the board redraws with the new name (a moment later, over realtime).
    A write that failed rings it red beside the error toast, until the next redraw. */
 async function savingSlot(btn,write){
-  const box=btn&&btn.closest('.slotbox'); if(box) box.classList.add('saving');
+  const boxes=[].concat(btn||[]).map(b=>b.closest('.slotbox')).filter(Boolean); boxes.forEach(box=>box.classList.add('saving'));
   const ok=await write;
-  if(box&&box.isConnected){ if(ok===false){ box.classList.remove('saving'); box.classList.add('save-err'); } else setTimeout(()=>box.classList.remove('saving'),6000); }
+  boxes.forEach(box=>{ if(!box.isConnected) return; if(ok===false){ box.classList.remove('saving'); box.classList.add('save-err'); } else setTimeout(()=>box.classList.remove('saving'),6000); });
   return ok;
 }
 async function applyPick(v){
@@ -3591,7 +3677,7 @@ async function applyPick(v){
     if(run.length>1) await savingSlot(c.btn,setKioskRun(c.id,run,rep)); else await savingSlot(c.btn,setKioskDay(c.id,c.date,rep));
     return;
   }
-  if(!pickCtx) return; const {id,bi,si,di,btn}=pickCtx, typed=popQ.value;
+  if(!pickCtx) return; const c=pickCtx, {id,bi,si,di,btn}=c, typed=popQ.value, lit=c.days.length>1?c.days.filter(i=>!c.skip.has(i)):[di];
   const e=cur().find(x=>x.id===id); closePick(); if(!e)return;
   const B=e.source==='board';
   let val;
@@ -3600,12 +3686,23 @@ async function applyPick(v){
   else if(v==='__NOTWORKED__'||v==='__WORKED__'){ const cs=(B&&e.booths[bi].shifts[si].slots[di])||{}; if(!cs.rep||cs.rep==='__X__') return; val={rep:cs.rep,ft:cs.ft||[],notWorked:v==='__NOTWORKED__'}; }
   else if(!v) val={rep:'',ft:[]};
   else val={rep:v,ft:B?((e.booths[bi].shifts[si].slots[di]||{}).ft||[]):[]};
-  await savingSlot(btn,setSlot(e,B,bi,si,di,val));
+  const named=B&&!!val.rep&&val.rep!=='__X__'&&typeof val.notWorked!=='boolean';
+  if(named&&!c.rep){   // an open shift was tapped: the name goes on every lit day, and never over somebody who took one meanwhile
+    if(boothShape(e.booths)!==c.shape){ toastErr(showChanged.changed); return; }
+    if(lit.length>1||lit[0]!==di){ await savingSlot(rowBtns(id,bi,si,lit),setRow(e,bi,si,lit,v==='__USE__'?val:{rep:v})); return; }
+    const now=slotOf(e,bi,si,di); if(now&&now.rep&&now.rep!==val.rep){ toastErr(slotTaken(now)); return; }
+  }
+  if(await savingSlot(btn,setSlot(e,B,bi,si,di,val))&&named){
+    const also=alsoAt(e,bi,si,[di],val.rep); if(also.length) toast(`Heads up: ${val.rep} is also at ${also.map(a=>`${a.where} on ${a.day}`).join(', and ')}.`,{ms:6000});
+  }
 }
 popQ.addEventListener('input',renderPickList);
 pop.addEventListener('click',ev=>{ if(ev.target.closest('#pickx')){ closePick(); return; }
   const d=ev.target.closest('[data-pd]'); if(d){ pickDays(d.dataset.pd); return; }
+  const fd=ev.target.closest('[data-fd]'); if(fd){ pickFill(fd.dataset.fd); return; }
   const r=ev.target.closest('.pickrow'); if(r) applyPick(r.dataset.v); });
+/* a day button pressed with a mouse or a finger leaves the name box its focus (and a phone its keyboard) */
+pop.addEventListener('mousedown',ev=>{ if(ev.target.closest('[data-fd]')) ev.preventDefault(); });
 pop.addEventListener('keydown',ev=>{
   if(ev.key==='Escape'){ ev.preventDefault(); if(pickCtx&&pickCtx.ending) pickDays('back'); else closePick(); return; }
   if(ev.target.closest('#pickdays')) return;          // Enter or Space on 1-7 presses that button, not the highlighted name

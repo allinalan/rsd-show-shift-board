@@ -81,6 +81,19 @@ export async function fillDaysTests({ ok, REPO }) {
   store.row.booths[0].shifts[0].slots = [s('Matt A.'), s('Matt A.'), s('Matt A.')]; writes = 0;
   x = await S.saveBoothsSafe(rpc, read, e, make);
   ok(x.ok && x.none && writes === 0 && same(x.fresh.booths, store.row.booths), 'every day taken: nothing is written, and the page gets the show as it is now');
+
+  // ---- how the page uses them (the saves themselves: the safe-saves section of run-all; the box: tests/phone-check.mjs)
+  const fn = n => (html.match(new RegExp(`(?:async )?function ${n}\\([\\s\\S]*?\\n}`)) || [''])[0];
+  ok(/if\(!await saveShow\(e,f=>\{ r=fillRow\(f\.booths,bi,si,dis,value\); return Object\.keys\(r\.wrote\)\.length\?\{booths:r\.booths\}:null; \}\)\) return false;/.test(fn('setRow')) && !/patchEvent|\.update\(/.test(fn('setRow') + fn('undoRow')),
+    'the fill and its Undo go through saveShow, built on the fresh copy, never a whole show copied from the page');
+  ok(/await showNow\(id\)/.test(fn('setRow')) && /didn't save\. Check/.test(fn('setRow')) && /Couldn\\'t read it back/.test(fn('setRow')), 'the fill is read back, and a day that is not there, or a read that failed, is said');
+  ok((html.match(/Object\.assign\((?:e|live),(?:r\.patch\|\|r\.fresh|r\.fresh|after),\{source:'board'\}\)/g) || []).length === 3 && !/Object\.assign\(e,r\.fresh\);/.test(html),
+    'a show read back from the database stays a board show on the page (a sheet-sync row would turn read-only until the next load)');
+  const ap = fn('applyPick');
+  ok(/if\(named&&!c\.rep\)\{/.test(ap) && /if\(now&&now\.rep&&now\.rep!==val\.rep\)\{ toastErr\(slotTaken\(now\)\); return; \}/.test(ap),
+    'a pick from an open shift never lands on someone who took it while the box was open, one day or many');
+  ok(/boothShape\(e\.booths\)!==c\.shape/.test(ap) && /boothShape\(e\.booths\)!==shape/.test(fn('undoRow')), 'a booth or row added or removed meanwhile stops the fill and its Undo (the row may be another one now)');
+  ok(/const named=B&&!!val\.rep&&val\.rep!=='__X__'&&typeof val\.notWorked!=='boolean'/.test(ap), 'only a name is filled: "no shift", "didn\'t work" and taking someone off stay one day');
 }
 
 if (isMain(import.meta.url)) {
