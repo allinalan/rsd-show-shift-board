@@ -307,6 +307,43 @@ try {
         `${size.name}: the name picker stays under its slot while typing through a board redraw`, [JSON.stringify(pk)]);
     }
 
+    // one name on every open day of a row (Alan, 2026-12-18): tapping an open shift lights the row's open days in the name box
+    // and on the board; "Just Fri" leaves one, "All 3 days" lights them again, the last one can't be turned off, and a redraw
+    // keeps them lit
+    await page.click(`[role=tab][data-year="${years[1] || years[0]}"]`); await page.click('[role=tab][data-view=grid]');
+    await page.evaluate(() => { const s = document.getElementById('planMode'); if (!s.checked) s.click(); });
+    await page.waitForTimeout(150);
+    const fd = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), rows = new Map();
+      for (const b of document.querySelectorAll('#board .slotbox.open-slot:not(.se) .slotpick[data-b]')) {
+        if (b.offsetParent === null) continue;
+        const k = [b.closest('[data-id]').dataset.id, b.dataset.b, b.dataset.s].join('|'); rows.set(k, [...(rows.get(k) || []), b]); }
+      const row = [...rows.values()].find(r => r.length >= 3); if (!row) return { none: true };
+      const pop = document.getElementById('pickpop'), n = row.length;
+      const lit = () => document.querySelectorAll('#board .slotbox.krun').length, on = () => pop.querySelectorAll('.pdchips [aria-pressed="true"]').length;
+      const all = () => pop.querySelector('[data-fd="one"],[data-fd="all"]');
+      row[1].scrollIntoView({ block: 'center' }); row[1].click(); await wait(100);
+      await Promise.all(pop.getAnimations().map(a => a.finished.catch(() => {})));
+      const chips = [...pop.querySelectorAll('.pdchips button')], box = pop.getBoundingClientRect();
+      const out = { n, chips: chips.length, open: [on(), lit()], just: all().textContent, h: Math.min(...chips.map(c => Math.round(c.getBoundingClientRect().height))),
+        cut: chips.some(c => c.scrollWidth > c.clientWidth + 1 || c.getBoundingClientRect().right > box.right) || box.right > innerWidth + 1 || box.left < -1,
+        list: Math.round(document.getElementById('picklist').getBoundingClientRect().height), none: false };
+      all().click(); out.one = [on(), lit()]; out.only = pop.querySelector('.pdchips [aria-pressed="true"]').dataset.fd === row[1].dataset.d; out.back = all().textContent;
+      pop.querySelector('.pdchips [aria-pressed="true"]').click(); out.last = on();
+      all().click(); pop.querySelector('.pdchips button').click(); out.minus = [on(), lit()];
+      document.getElementById('q').dispatchEvent(new Event('input')); await wait(50); out.redraw = [on(), lit()];
+      document.getElementById('pickq').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); out.closed = lit();
+      document.getElementById('planMode').click();
+      return out;
+    });
+    if (fd.none) check(false, `${size.name}: there is a shift row with three open days to fill`);
+    else {
+      const is = (a, v) => a[0] === v && a[1] === v;
+      check(fd.chips === fd.n && is(fd.open, fd.n) && /^Just /.test(fd.just) && is(fd.one, 1) && fd.only && fd.back === `All ${fd.n} days` && fd.last === 1
+        && is(fd.minus, fd.n - 1) && is(fd.redraw, fd.n - 1) && fd.closed === 0, `${size.name}: an open shift lights every open day of its row, and each can be left out`, [JSON.stringify(fd)]);
+      check(!fd.cut && fd.h >= (size.phone ? 44 : 32) && fd.list >= 100, `${size.name}: the day buttons fit the name box, are big enough to tap, and leave room for the names`, [JSON.stringify(fd)]);
+    }
+
     // Coordinator mode (Alan, 2026-12-17): the facts line under every show, Needs action and Deadlines in the top bar, the rep
     // and status pickers moved up beside them, My level out of the way; Grid and Cards both fit; and all of it goes away again
     await page.click(`[role=tab][data-year="${years[0]}"]`);

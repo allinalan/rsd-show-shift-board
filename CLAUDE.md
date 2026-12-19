@@ -346,6 +346,22 @@ routines in `.claude/skills/` keep it true.
     status drop-down up from Search & filters (back again when it is switched off). My level is hidden and does not filter.
     Needs action and Deadlines filter only in Coordinator mode; the end of the board says how many shows they hide, with
     Show every show. Not on Kiosk or Never. tests/phone-check.mjs checks it at every size.
+- **One name fills the row** (Alan, 2026-12-18: "There should be an ability to just fill in all the shifts versus having to go cell
+  by cell"; all his defaults). Design: `docs/superpowers/specs/2026-12-18-fill-the-days-design.md`. In Coordinator mode a tap on an
+  open shift opens the name box with every open day of **that row** lit, in the box and on the board; a name goes on all the lit
+  days. Tap a day to leave it out, "Just Fri" for one, "All 3 days" to light them again. A row, not the show: a Mesa weekend is four
+  rows and nobody works two on one day (on 2026-12-18 no rep was). Never offered: sharpening, set-up and no-shift days, a day
+  somebody has, a day already gone (unless the one tapped is). A row with one open day and a cell with a name in it work as they
+  did; "No shift" and taking someone off are still one day. It saves through `saveShow` (`set_booths`) as one change, built on a
+  fresh read: a day taken meanwhile is skipped and named, never overwritten. Every other choice in the box (one day, no shift, take
+  off, didn't work) is refused out loud when another screen has changed the show's rows or that spot since the box opened
+  (`c.shape`, `c.rep` in `applyPick`): until that day it landed on whoever was there by then. Read back, then Undo for 12 s (only days nobody changed since). A rep already on another show, row or mall
+  that day is filled in and called out ("Heads up: also at ..."), for one day as well; nothing is blocked and no tier is checked. The rules
+  are the `fill-days` block (`fillDays`, `fillRow`, `unfillRow`, `clashes`, `fillSays`; `node tests/fill-days.mjs` runs them alone, also a
+  run-all section); phone-check opens the box at every size, and
+  `tests/picker-check.mjs` taps through all of it in a browser against a stand-in database (run it after any change to the name box). `saveBoothsSafe`'s `make` may answer null: nothing to write. A show
+  read back from the database is put on the page with `source:'board'` (a sheet-sync row's own `source` would turn it read-only
+  until the next load). Not yet tried on an iPhone.
 - `scripts/event-check.mjs` — the Wednesday Event Check against the board, unattended: matches every
   staffed non-Mesa event to a VectorConnect My Events pull (`scripts/lib/match.mjs`: VC number first, then
   name + shared distinctive word + date gate, aliases/rejects in `config/event-check.json`, Queen Creek by
