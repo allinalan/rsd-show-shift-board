@@ -288,6 +288,14 @@ routines in `.claude/skills/` keep it true.
     parts are spaced, never joined with dots, so a wrapped line can't start with one. 4px under the name, 2px under the cost. The show
     column is 340px and the booth column 110px for reps too (they were Coordinator mode's). It cost 9% more page on a laptop and 4% on a
     phone (2027, live data); tighten the padding before the gaps if that has to come back. phone-check holds the order, the edge and the air.
+    **The same calm everywhere else** (Alan, the same day: "take a look anywhere else ... where that might happen again"; every screen
+    looked at as a rep and as a coordinator, 390 and 1366px). The block of CSS called "The calm pass" at the end of the styles:
+    a label is never heavier than its value, groups are told apart by space, no two boxes or lines touch. Cards starts its line
+    with Grid's own price line (`costTag`), then the fill so far, the record, and a coordinator's deadline and VC number, each group
+    wrapping whole (a phone used to break the price into three narrow columns); open shifts there are spaced, day in bold. An opened
+    show's shift boxes have their 6px gaps back (`td.slot`'s padding had been beaten by `table.shift td`), and a three-day show fits a
+    phone. The kiosk table's mall names share a line, with the money lined up. Coordinator mode's pinned header is two rows on a
+    laptop, not three. "SE" drops under its date when the column is narrow. The Never list reads down the page on a phone.
     **The cost per shift follows the charges** (rsd-shift-picking `lib/shift-cost.js` `countSlots`; change one, change the other):
     every filled shift is one share; at Mesa two different reps on one row's Friday or Sunday are half a share each ("$33 shared
     Fri/Sun"), one alone or anyone on a Saturday a whole one, each shift in the month of its own date. A shift still ahead counts as

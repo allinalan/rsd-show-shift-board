@@ -276,6 +276,23 @@ try {
       check(r.open && r.pageW <= size.w + 1 && !m.cut.length, `${size.name}: an opened show card fits the screen`, [JSON.stringify(r), ...m.cut]);
       if (size.phone) check(!m.small.length, `${size.name}: an opened show card's buttons are big enough to tap`, m.small);
       if (SHOTS) await page.screenshot({ path: path.join(SHOT_DIR, `${size.w}-card-open.png`) });
+      // nothing is jammed together (Alan, 2026-12-19): a card's line starts with its price, at the name's left edge; nothing in it
+      // is squeezed into a narrow column; and an opened show's shift boxes never touch
+      const calm = await page.evaluate(async () => {
+        const wait = () => new Promise(r => setTimeout(r, 400)), two = [...document.querySelectorAll('#board .ev[data-id]:not(.open)')].find(c => /\d booths/i.test(c.textContent));
+        if (two) { two.querySelector('.ev-h').click(); await wait(); }   // a show with two booths has rows to compare
+        const box = x => x.getBoundingClientRect(), cards = [...document.querySelectorAll('#board .ev[data-id]')], nm = c => c.querySelector('.ev-name').textContent;
+        const slots = [...document.querySelectorAll('.ev.open table.shift td.slot > *')].map(box), near = [];
+        for (const a of slots) for (const b of slots) if (a !== b) {
+          const x = b.left - a.right, y = b.top - a.bottom;
+          if ((x >= -1 && x < 4 && Math.abs(a.top - b.top) < 2) || (y >= -1 && y < 4 && Math.abs(a.left - b.left) < 2)) near.push([Math.round(x), Math.round(y)].join()); }
+        const out = { cards: cards.length, priced: cards.filter(c => c.querySelector('.sg-cost b')).length, slots: slots.length, near: near.length,
+          edge: cards.filter(c => c.querySelector('.sg-cost') && Math.abs(box(c.querySelector('.sg-cost > *') || c.querySelector('.sg-cost')).left - box(c.querySelector('.ev-name')).left) > 2).map(nm),
+          squeezed: [...document.querySelectorAll('#board .resline > * > *, #board .openchips > *')].filter(x => box(x).height > 26).map(x => x.textContent.trim()) };
+        if (two) { document.querySelector(`#board .ev[data-id="${CSS.escape(two.dataset.id)}"] .ev-h`).click(); await wait(); }
+        return out;
+      });
+      check(calm.priced > 0 && calm.slots > 1 && !calm.near && !calm.edge.length && !calm.squeezed.length, `${size.name} · Cards: the price starts each card's line, nothing is squeezed, and an opened show's shift boxes don't touch`, [JSON.stringify(calm)]);
     } else check(false, `${size.name}: there is a show card to open`);
 
     // the name picker stays under its slot while you type, even when the board redraws meanwhile (2026-12-06: a redraw,
@@ -360,6 +377,10 @@ try {
       if (size.phone) {
         check(!m.small.length, `${at}: everything tappable is at least ${MIN_TAP_W}x${MIN_TAP_H}px`, m.small);
         check(!m.tiny.length, `${at}: no text under ${MIN_TEXT_PX}px`, m.tiny);
+      }
+      if (size.w > 1180) { // its header is two pinned rows on a laptop: the years and the switch, then the filters
+        const rows = await page.evaluate(() => new Set(['segrow', 'modes', 'quick'].map(c => Math.round(document.querySelector('.' + c).getBoundingClientRect().top))).size);
+        check(rows === 2, `${at}: the pinned header is two rows`, [`${rows} rows`]);
       }
       if (SHOTS) await page.screenshot({ path: path.join(SHOT_DIR, `${size.w}-coordinator-${view}.png`) });
     }

@@ -3386,7 +3386,7 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(!!mt && /plan\(\)&&F\.act&&!needsAction\(e\.status\)/.test(mt[0]) && /plan\(\)&&F\.due&&!dueWarns\(dueOf\(e\)\)/.test(mt[0]), 'matches(): Needs action and Deadlines filter only in Coordinator mode');
     ok(/id="qAct"/.test(html) && /id="qDue"/.test(html) && /class="qb coord-tool"/.test(html), 'the two buttons are in the top bar');
     ok(/function coordFacts\(e,short\)/.test(html) && /plan\(\)\?coordFacts\(e\)/.test((html.match(/function showHead\(e,ps\)\{[\s\S]*?\n\}/) || [''])[0]), 'Grid: a facts line under each show in Coordinator mode');
-    ok(/plan\(\)\?coordFacts\(e,true\)/.test((html.match(/function card\(e\)\{[\s\S]*?\n\}/) || [''])[0]), 'Cards: the deadline and VC number under its own record line');
+    ok(/plan\(\)\?coordFacts\(e,true\)/.test((html.match(/function resultsLine\(e\)\{[\s\S]*?\n\}/) || [''])[0]), 'Cards: the deadline and VC number at the end of its price and record line');
     ok(/data-coord-off/.test(html), 'the end of the board says how many shows the two filters hide, with a way to show them');
   });
 
@@ -3479,7 +3479,7 @@ def post(route, text, mention=None, fallback=True, **k):
       ok(Object.keys(x.wrote).sort().join() === 'a,b,c,z' && x.wrote.a.costNum === 700 && x.wrote.a.costMark === null && x.wrote.z.lastYear.cost === '$700' && /unconfirmed/.test(x.said[0]), 'a typed price is saved as unconfirmed, and the coordinator is told: ' + JSON.stringify(x.said));
       x = await run('saveCost', R, R[0], '$700', { fail: ['a', 'b', 'c', 'z'] }); ok(/^ERR Couldn't save/.test(x.said[0]), 'a save that fails says so');
     }
-    ok(/costState\(e\)/.test((html.match(/function resultsLine\(e\)\{[\s\S]*?\n\}/) || [''])[0]), 'Cards labels the price the same way');
+    ok(/<span class="resline">\$\{costTag\(e,shut,cd,wkPast\(e\.weekend\)\)\}/.test((html.match(/function resultsLine\(e\)\{[\s\S]*?\n\}/) || [''])[0]), 'Cards starts its line with the same price line as Grid: one function');
     ok(/if\(k==='cost'\)\{ await saveCost\(e,v\); return; \}/.test(html) && /data-cost-mark/.test(html), 'a typed price goes through saveCost, and a coordinator can say how sure it is');
     ok(/costForDate\(e\)/.test((html.match(/function resultsLine\(e\)\{[\s\S]*?\n\}/) || [''])[0]) && /return \{\.\.\.shiftCost\(/.test((html.match(/function costForDate\(e\)\{[\s\S]*?\n\}/) || [''])[0]), 'Cards says the same cost per shift as Grid: one function');
     ok(!!facts && !/costForDate|cost/i.test(facts), 'and not a second time in Coordinator mode\'s facts line');
