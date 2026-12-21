@@ -3320,8 +3320,16 @@ def post(route, text, mention=None, fallback=True, **k):
         'a tab saved in a year that is over is let go; this year\'s, next year\'s and Kiosks are kept');
       ok(/const year=\(\)=>\+store\.year\|\|TODAY\.getFullYear\(\);/.test(html), 'with no tab saved the board opens on this year');
     }
+    // The opt-in view must never restore editing or offer a date beyond the meeting.
+    const meeting = html.match(/function inMeeting\(day,slot\)\{[^}]+\}/);
+    ok(!!meeting && /const plan=\(\)=>!sunnyMode &&/.test(html), 'SUNNY favorites never enable coordinator editing');
+    if (meeting) {
+      const open = new Function('iso','TODAY',meeting[0]+';return inMeeting;')(x=>x,'2027-01-01');
+      ok(!open('2027-01-12',{}) && open('2027-01-13',{}) && open('2027-05-31',{}) && !open('2027-06-01',{}), 'count only opening dates inside the meeting window, including on shows spanning June');
+      ok(!open('2027-04-01',{notWorked:true}) && !open('2027-04-01',null), 'no empty or unavailable slots');
+    }
     // coordinator tools are not a rep's to see
-    ok(/const coord=\(\)=>!wired\|\|isEditor;/.test(html) && /body:not\(\.coord\) \.coord-only\{display:none !important\}/.test(html), 'coordinator tools show to a signed-in editor (and in the seed preview) only');
+    ok(/const coord=\(\)=>!sunnyMode&&\(!wired\|\|isEditor\);/.test(html) && /body:not\(\.coord\) \.coord-only\{display:none !important\}/.test(html), 'coordinator tools show to a signed-in editor (and in the seed preview) only');
     ok(/<label class="switch coord-only"/.test(html) && /class="tab-never coord-only"/.test(html) && /<select class="pick coord-only" id="bk"/.test(html) && /store\.year==='never'&&coord\(\)/.test(html),
       'Plan mode, Never and booking status are coordinator tools');
     ok(/body:not\(\.coord\) #planBar>\.btn\{display:none !important\}/.test(html), 'the sign-in box carries no coordinator buttons before anyone has signed in');
