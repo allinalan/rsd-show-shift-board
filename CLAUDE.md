@@ -6,6 +6,8 @@ routines in `.claude/skills/` keep it true.
 
 ## Private favorites
 
+When SUNNY opens the board in its own app, `?sunny=app` uses the existing signed-in session through a private message channel with the embedding SUNNY window. The only data exchanged are display ranks and identifiers for list, star and remove. No QR, new device grant, or saved credential. Returning to My Shows pauses sync and keeps the board in place. Only accept the exact two production SUNNY origins as a parent.
+
 The opt-in `?sunny=1` link keeps the real grid and cards, with open shifts for the Jan 13–May 31, 2027 meeting. Normal visits never start pairing. An explicit approval in SUNNY links just this tab for two hours. Only a challenge belongs in a QR or URL. Never persist, print or share a tab credential. Stars update the private SUNNY list only, never events, staffing, or notifications. Keep this view free of coordinator actions.
 
 ## Shape
