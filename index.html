@@ -1289,6 +1289,7 @@ table.sg thead th.se-col{white-space:normal}
 }
 /* Private favorites, only on the opt-in board link. */
 .sunny-board :is(#seasonSeg,#openOnly,#thru,#coordIn){display:none!important}
+.sunny-in-app :is(.sitebar,#sunnyPair){display:none!important}
 #sunnyPair{display:flex;align-items:center;gap:24px;padding:18px 16px;background:var(--surface);border-bottom:1px solid var(--line);justify-content:center;color:var(--ink)}
 #sunnyQR{background:white;border-radius:12px;flex:none}
 .sunny-copy{max-width:460px;font-size:15px;line-height:1.45}
@@ -1529,15 +1530,45 @@ const ACCPICK=[['Elite','Elite'],['Varsity','Varsity'],['JV','JV'],['Freshmen','
 const LS='rsd-shift-board-v4';
 // Private My Shows pairing. Only this tab holds the temporary device credential.
 // The QR and the same-device link carry the public challenge, never a sign-in.
-const sunnyMode=typeof location!=='undefined' && new URLSearchParams(location.search).get('sunny')==='1';
+const sunnyEntry=typeof location!=='undefined' && new URLSearchParams(location.search).get('sunny');
+const inSunny=sunnyEntry==='app';
+const sunnyMode=inSunny||sunnyEntry==='1';
 const sunnyFavorites=(()=>{
   if(!sunnyMode) return null;
   document.body.classList.add('sunny-board');
+  if(inSunny) document.body.classList.add('sunny-in-app');
   const home='https://sunny-rsd.vercel.app/?tab=shifts&shows=mine';
   const panel=document.getElementById('sunnyPair'), message=document.getElementById('sunnyMessage');
   const qr=document.getElementById('sunnyQR'), link=document.getElementById('sunnyLink');
   const action=document.getElementById('sunnyAction'), heading=document.getElementById('sunnyTitle');
   let device, revision, events, timer, busy=false, retry=false, count=0;
+  let appPort, paused=false;
+  // The signed-in app transfers a channel to this frame only. A stand-alone
+  // visit never receives this channel and must use the normal pairing flow.
+  function attachApp(event){
+    if(appPort||window.parent===window||event.source!==window.parent||
+       !['https://sunny-rsd.vercel.app','https://sunny.risingsunevents.net'].includes(event.origin)||
+       event.data!=='sunny-favorites-v1'||!event.ports[0]) return;
+    window.removeEventListener('message',attachApp);
+    appPort=event.ports[0];
+    appPort.onmessage=({data})=>{
+      if(data==='pause'){paused=true;clearTimeout(timer);}
+      if(data==='resume'){paused=false;sync();}
+    };
+    sync();
+  }
+  function viaApp(body){
+    return new Promise((resolve,reject)=>{
+      const pair=new MessageChannel();
+      const timeout=setTimeout(()=>{pair.port1.close();reject(Error());},16000);
+      pair.port1.onmessage=({data})=>{
+        clearTimeout(timeout);
+        pair.port1.close();
+        if(!data||data.failed) reject(Error()); else resolve(data);
+      };
+      appPort.postMessage(body,[pair.port2]);
+    });
+  }
   const queue=[], pending=new Set();
   function inMeeting(day,slot){
     return !!slot&&!slot.notWorked&&day>='2027-01-13'&&day<='2027-05-31'&&day>=iso(TODAY);
@@ -1580,6 +1611,7 @@ const sunnyFavorites=(()=>{
     if(linked) build();
   }
   async function request(body){
+    if(inSunny) return viaApp(body);
     const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),13000);
     try{
       const headers={'Content-Type':'application/json'};
@@ -1598,9 +1630,10 @@ const sunnyFavorites=(()=>{
   }
   function schedule(){
     clearTimeout(timer);
-    if(device) timer=setTimeout(()=>{if(document.hidden) schedule();else sync();},events?15000:3000);
+    if(!paused&&(device||appPort)) timer=setTimeout(()=>{if(document.hidden) schedule();else sync();},events?15000:3000);
   }
   async function connect(){
+    if(inSunny){window.addEventListener('message',attachApp);return;}
     if(busy||device) return;
     busy=true; panel.hidden=false; action.hidden=true;
     heading.textContent='Save shows to SUNNY';
@@ -1617,14 +1650,14 @@ const sunnyFavorites=(()=>{
     finally{ busy=false; schedule(); }
   }
   async function sync(){
-    if(!device||busy) return;
+    if(paused||(!device&&!appPort)||busy) return;
     clearTimeout(timer); busy=true;
     try{
       do{
         const edit=queue.shift();
         const data=await request(edit?{...edit,revision}:{type:'list'});
         if(data.ended){ reset('Link ended or code expired. Get a new code to reconnect.'); return; }
-        if(data.waiting) return;
+        if(data.waiting||data.paused) return;
         if(data.conflict){
           queue.length=0; pending.clear();
           toastErr('Your list or an opening changed. Check the stars and try again.');
@@ -1643,8 +1676,10 @@ const sunnyFavorites=(()=>{
         paint();
         retry=false;
       }while(queue.length||retry);
+      if(appPort) appPort.postMessage({type:'settled'});
     }catch{
       queue.length=0; pending.clear(); retry=true;
+      if(appPort) appPort.postMessage({type:'error'});
       message.textContent='Couldn’t check your stars. Retrying…';
       if(events){paint();toastErr('Couldn’t confirm the list. Check My Shows before trying again.');}
     }finally{busy=false; schedule();}
@@ -1661,14 +1696,15 @@ const sunnyFavorites=(()=>{
   }
   function toggle(id){
     const item=events&&events.get(id);
-    if(!item||pending.has(item.id)) return;
+    if(paused||!item||pending.has(item.id)) return;
     if(offline||retry){toastErr('Check your connection and your stars, then try again.');sync();return;}
+    if(appPort) appPort.postMessage({type:'saving'});
     pending.add(item.id);
     queue.push({type:item.rank?'remove':'star',id:item.id});
     paint(); sync();
   }
   action.onclick=()=>device?disconnect():connect();
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&device)sync();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(device||appPort))sync();});
   return {connect,eligible,star,toggle,inMeeting};
 })();
 

@@ -3328,6 +3328,25 @@ def post(route, text, mention=None, fallback=True, **k):
       ok(!open('2027-01-12',{}) && open('2027-01-13',{}) && open('2027-05-31',{}) && !open('2027-06-01',{}), 'count only opening dates inside the meeting window, including on shows spanning June');
       ok(!open('2027-04-01',{notWorked:true}) && !open('2027-04-01',null), 'no empty or unavailable slots');
     }
+    // Only the embedding SUNNY window can attach its dedicated favorites channel.
+    const attach = html.match(/function attachApp\(event\)\{[\s\S]+?\n  \}/);
+    ok(!!attach && /if\(inSunny\)\{window.addEventListener\('message',attachApp\);return;\}/.test(html), 'opening from SUNNY never starts another QR pairing');
+    if (attach) {
+      const parent = {}, host = {parent,removeEventListener(){}};
+      const connect = new Function('window','sync','let appPort,paused,timer;'+attach[0]+';return attachApp;');
+      const accepts = (origin,source,win=host) => {
+        let calls=0;
+        const attachOnce=connect(win,()=>calls++);
+        const event={source,origin,ports:[{}],data:'sunny-favorites-v1'};
+        attachOnce(event); attachOnce(event);
+        return calls;
+      };
+      const live='https://sunny-rsd.vercel.app', custom='https://sunny.risingsunevents.net';
+      ok(accepts(live,parent)===1 && accepts(custom,parent)===1, 'each SUNNY domain can attach the board exactly once');
+      ok(!accepts(live+'.example.com',parent)&&!accepts('null',parent)&&!accepts(live,{}), 'unrelated origins and windows cannot link a board');
+      const solo={removeEventListener(){}}; solo.parent=solo;
+      ok(!accepts(live,solo,solo), 'a separate browser visit cannot inherit private favorites');
+    }
     // coordinator tools are not a rep's to see
     ok(/const coord=\(\)=>!sunnyMode&&\(!wired\|\|isEditor\);/.test(html) && /body:not\(\.coord\) \.coord-only\{display:none !important\}/.test(html), 'coordinator tools show to a signed-in editor (and in the seed preview) only');
     ok(/<label class="switch coord-only"/.test(html) && /class="tab-never coord-only"/.test(html) && /<select class="pick coord-only" id="bk"/.test(html) && /store\.year==='never'&&coord\(\)/.test(html),
