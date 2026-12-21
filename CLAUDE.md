@@ -4,6 +4,10 @@ The Rising Sun Division's event schedule: every show by weekend, who's staffed, 
 what it costs, what it did last year. Reps read it; coordinators (Alan, Matt, JP) edit it; the
 routines in `.claude/skills/` keep it true.
 
+## Private favorites
+
+The opt-in `?sunny=1` link keeps the real grid and cards, with open shifts for the Jan 13–May 31, 2027 meeting. Normal visits never start pairing. An explicit approval in SUNNY links just this tab for two hours. Only a challenge belongs in a QR or URL. Never persist, print or share a tab credential. Stars update the private SUNNY list only, never events, staffing, or notifications. Keep this view free of coordinator actions.
+
 ## Shape
 
 - `index.html` — the whole app, one file, no build. Deployed by GitHub Pages from `main`.

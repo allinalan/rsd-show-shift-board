@@ -1287,12 +1287,41 @@ table.sg thead th.se-col{white-space:normal}
   table.nwtbl tr{padding:12px 14px} table.nwtbl tr+tr{border-top:1px solid var(--line-soft)} table.nwtbl td{padding:0 0 4px;border:0}
   table.nwtbl td:nth-child(2)::before{content:"Last worked "} table.nwtbl td:nth-child(4)::before{content:"Added by "}
 }
+/* Private favorites, only on the opt-in board link. */
+.sunny-board :is(#seasonSeg,#openOnly,#thru,#coordIn){display:none!important}
+#sunnyPair{display:flex;align-items:center;gap:24px;padding:18px 16px;background:var(--surface);border-bottom:1px solid var(--line);justify-content:center;color:var(--ink)}
+#sunnyQR{background:white;border-radius:12px;flex:none}
+.sunny-copy{max-width:460px;font-size:15px;line-height:1.45}
+.sunny-copy>span{color:var(--navy);font-size:13px;font-weight:700}
+.sunny-copy strong{display:block;font:700 22px/1.3 var(--f-disp);margin:4px 0}
+.sunny-copy p{margin:0 0 6px;color:var(--ink-2)}
+.sunny-copy :is(a,button),.sunny-star{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:12px;padding:6px 12px;min-height:44px;background:var(--surface);color:var(--navy);font:700 14px/1.3 system-ui,sans-serif;text-decoration:none}
+.sunny-copy a,.sunny-star[aria-pressed=true]{color:var(--on-accent);background:var(--navy);border-color:var(--navy)}
+.sunny-star{font-size:13px;margin:7px 0 2px;padding:5px 10px;max-width:100%}
+.sunny-star:hover,.sunny-copy button:hover{border-color:var(--navy)}
+.sunny-star:disabled{opacity:.7;cursor:progress}
+.ev>.sunny-star{margin:0 14px 12px}
+@media(max-width:540px){
+ #sunnyPair{flex-direction:column;gap:8px;padding:12px 16px;text-align:center}
+ .sunny-copy{font-size:14px}
+ #sunnyQR{width:136px;height:136px}
+}
 </style>
 
 <!-- Only the row that starts at .segrow stays pinned (on a wide screen .quick, .modes and the open filters panel share it;
      a phone puts .segrow last, by itself): the header sticks at a negative
      top that syncTopH() measures, so the title and the tallies scroll away above it (Alan, 2026-10-15). -->
 <nav class="sitebar" aria-label="Rep pages"><a href="./" aria-current="page">Shifts</a><a href="https://allinalan.github.io/rsd-events/">My Stats</a><a href="https://allinalan.github.io/rsd-events/picking.html">Picking</a></nav>
+<section id="sunnyPair" aria-label="SUNNY favorites" hidden>
+  <img id="sunnyQR" width="156" height="156" alt="Scan to connect this board to SUNNY" hidden>
+  <div class="sunny-copy">
+    <span>Open shifts · Jan 13 – May 31, 2027</span>
+    <strong id="sunnyTitle" aria-live="polite"></strong>
+    <p id="sunnyMessage" role="status"></p>
+    <a id="sunnyLink" target="_blank" rel="noopener noreferrer" hidden></a>
+    <button type="button" id="sunnyAction" hidden>New code</button>
+  </div>
+</section>
 <header class="top">
  <div class="top-in">
   <div class="offbar" id="offbar" role="status" hidden><span id="offbarT"></span><button type="button" id="offRetry">Try again</button></div>
@@ -1498,6 +1527,151 @@ const TIERPICK=[['Elite','Elite'],['Key','Key'],['Traditional','Traditional']];
 const ACCESS=['Elite','Varsity','JV','Freshmen','Trade/Industry'];
 const ACCPICK=[['Elite','Elite'],['Varsity','Varsity'],['JV','JV'],['Freshmen','Freshmen'],['Trade/Industry','Trade/Industry'],['Unassigned','Automatic']];
 const LS='rsd-shift-board-v4';
+// Private My Shows pairing. Only this tab holds the temporary device credential.
+// The QR and the same-device link carry the public challenge, never a sign-in.
+const sunnyMode=typeof location!=='undefined' && new URLSearchParams(location.search).get('sunny')==='1';
+const sunnyFavorites=(()=>{
+  if(!sunnyMode) return null;
+  document.body.classList.add('sunny-board');
+  const home='https://sunny-rsd.vercel.app/?tab=shifts&shows=mine';
+  const panel=document.getElementById('sunnyPair'), message=document.getElementById('sunnyMessage');
+  const qr=document.getElementById('sunnyQR'), link=document.getElementById('sunnyLink');
+  const action=document.getElementById('sunnyAction'), heading=document.getElementById('sunnyTitle');
+  let device, revision, events, timer, busy=false, retry=false, count=0;
+  const queue=[], pending=new Set();
+  function inMeeting(day,slot){
+    return !!slot&&!slot.notWorked&&day>='2027-01-13'&&day<='2027-05-31'&&day>=iso(TODAY);
+  }
+  function eligible(e){
+    if(events&&!events.has(e.id)) return false;
+    if(/^(cancell?ed|show full)$/i.test(String(e.status||'').trim())) return false;
+    return pickState(e).key==='open';
+  }
+  function star(e){
+    if(!events||!events.has(e.id)||offline||!live.has('events')) return '';
+    const item=events.get(e.id), rank=item.rank;
+    return '<button type="button" class="sunny-star" data-sunny-id="'+esc(e.id)+'" aria-pressed="'+!!rank+
+      '" aria-label="'+(rank?'Remove from SUNNY':'Save to SUNNY')+' · '+esc(e.name)+'"'+(pending.has(item.id)?' disabled':'')+'>'+
+      (pending.has(item.id)?'Saving…':rank?'★ Saved #'+rank:'☆ Save to SUNNY')+'</button>';
+  }
+  function paint(){
+    document.querySelectorAll('[data-sunny-id]').forEach(btn=>{
+      const item=events&&events.get(btn.dataset.sunnyId);
+      if(!item){btn.remove();return;}
+      btn.disabled=pending.has(item.id)||!!offline;
+      btn.textContent=offline?'Offline':btn.disabled?'Saving…':item.rank?'★ Saved #'+item.rank:'☆ Save to SUNNY';
+      btn.setAttribute('aria-pressed',String(!!item.rank));
+      const name=btn.getAttribute('aria-label').split(' · ').slice(1).join(' · ');
+      btn.setAttribute('aria-label',(item.rank?'Remove from SUNNY':'Save to SUNNY')+' · '+name);
+    });
+    if(events){
+      heading.textContent='SUNNY linked · '+count+' saved';
+      link.textContent='My Shows ↗'; link.href=home;
+    }
+  }
+  function reset(note){
+    clearTimeout(timer);
+    const linked=!!events;
+    events=device=revision=null; retry=false;
+    queue.length=0; pending.clear();
+    qr.hidden=link.hidden=true; qr.removeAttribute('src'); link.removeAttribute('href');
+    heading.textContent='Save shows to SUNNY'; message.textContent=note;
+    action.hidden=false; action.textContent='New code';
+    if(linked) build();
+  }
+  async function request(body){
+    const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),13000);
+    try{
+      const headers={'Content-Type':'application/json'};
+      if(device) headers['X-Board-Device']=device;
+      const response=await fetch('https://sunny-rsd.vercel.app/api/my-shows',{
+        method:'POST',credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal,
+        headers,body:JSON.stringify(body)
+      });
+      if(response.status===403) return {ended:true};
+      if(response.status===409) return {conflict:true};
+      if(!response.ok) throw Error();
+      const data=await response.json();
+      if(data.enabled===false) return {ended:true};
+      return data;
+    }finally{ clearTimeout(timeout); }
+  }
+  function schedule(){
+    clearTimeout(timer);
+    if(device) timer=setTimeout(()=>{if(document.hidden) schedule();else sync();},events?15000:3000);
+  }
+  async function connect(){
+    if(busy||device) return;
+    busy=true; panel.hidden=false; action.hidden=true;
+    heading.textContent='Save shows to SUNNY';
+    message.textContent='Preparing your QR code…';
+    try{
+      const data=await request({type:'connect'});
+      if(!data.device||!/^[a-f0-9]{64}$/.test(data.challenge)||!/^data:image\/png;base64,/.test(data.qr)) throw Error();
+      device=data.device;
+      qr.src=data.qr; qr.hidden=false;
+      heading.textContent='Link SUNNY · '+data.challenge.slice(0,8).toUpperCase();
+      message.textContent='Scan and confirm in SUNNY, or enter this code in My Shows. The code expires in 3 minutes.';
+      link.href=home+'#board='+data.challenge; link.textContent='Link on this device ↗'; link.hidden=false;
+    }catch{reset('Couldn’t create a code. Check your connection and try again.');}
+    finally{ busy=false; schedule(); }
+  }
+  async function sync(){
+    if(!device||busy) return;
+    clearTimeout(timer); busy=true;
+    try{
+      do{
+        const edit=queue.shift();
+        const data=await request(edit?{...edit,revision}:{type:'list'});
+        if(data.ended){ reset('Link ended or code expired. Get a new code to reconnect.'); return; }
+        if(data.waiting) return;
+        if(data.conflict){
+          queue.length=0; pending.clear();
+          toastErr('Your list or an opening changed. Check the stars and try again.');
+          retry=true; continue;
+        }
+        if(!Array.isArray(data.shows)||!data.revision) throw Error();
+        const next=new Map();
+        data.shows.forEach(s=>s.events.forEach(id=>next.set(id,s)));
+        const redraw=!events||events.size!==next.size||[...next.keys()].some(id=>!events.has(id));
+        revision=data.revision; events=next; count=data.count;
+        if(edit) pending.delete(edit.id);
+        qr.hidden=true; qr.removeAttribute('src');
+        action.hidden=false; action.textContent='Disconnect';
+        message.textContent='Star shows here. Rank them in My Shows. No shifts reserved.';
+        if(redraw) build();
+        paint();
+        retry=false;
+      }while(queue.length||retry);
+    }catch{
+      queue.length=0; pending.clear(); retry=true;
+      message.textContent='Couldn’t check your stars. Retrying…';
+      if(events){paint();toastErr('Couldn’t confirm the list. Check My Shows before trying again.');}
+    }finally{busy=false; schedule();}
+  }
+  async function disconnect(){
+    if(busy||!device){toastErr('SUNNY is syncing. Try again in a moment.');return;}
+    busy=true; clearTimeout(timer);
+    try{
+      const r=await request({type:'disconnect'});
+      if(!r.disconnected&&!r.ended) throw Error();
+      reset('Disconnected. Your saved shows stay in SUNNY.');
+    }catch{message.textContent='Disconnect failed. Retry or close this tab to clear the link here.';}
+    finally{busy=false;schedule();}
+  }
+  function toggle(id){
+    const item=events&&events.get(id);
+    if(!item||pending.has(item.id)) return;
+    if(offline||retry){toastErr('Check your connection and your stars, then try again.');sync();return;}
+    pending.add(item.id);
+    queue.push({type:item.rank?'remove':'star',id:item.id});
+    paint(); sync();
+  }
+  action.onclick=()=>device?disconnect():connect();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&device)sync();});
+  return {connect,eligible,star,toggle,inMeeting};
+})();
+
 const TODAY=new Date(); TODAY.setHours(0,0,0,0);   // the same Date all day; rollDay() moves it on (the day block, near the end)
 const DEFAULT_SETTINGS={name:'Rising Sun Division',short:'RSD',code:'75',roster:D.roster};
 const BASE_YEARS=[2026,2027,2028];
@@ -1508,7 +1682,8 @@ try{const r=localStorage.getItem(LS); if(r) store=Object.assign(store,JSON.parse
    later pick of Cards stays. A season tab saved in a year that is over is let go, so January opens on the new year. */
 if(!store.sheetFirst){ store.view='grid'; store.sheetFirst=1; }
 if(+store.year<new Date().getFullYear()) delete store.year;
-const save=()=>{try{localStorage.setItem(LS,JSON.stringify(store));}catch(e){}};
+const save=()=>{if(sunnyMode)return;try{localStorage.setItem(LS,JSON.stringify(store));}catch(e){}};
+if(sunnyMode){store.year=2027;store.plan=false;store.view='grid';delete store.thru;}
 
 let settings=Object.assign({},DEFAULT_SETTINGS);
 const RM=matchMedia('(prefers-reduced-motion: reduce)');   // reduced motion: nothing waits on an animation
@@ -1537,11 +1712,11 @@ const ARM_MS=10e3;
 const isArmed=key=>!!armed&&armed.key===key&&Date.now()-armed.at<ARM_MS;
 function arm(key,redraw){ const prev=armed, at=Date.now(); armed={key,at,redraw}; if(prev&&prev.key!==key) prev.redraw(); redraw();
   setTimeout(()=>{ if(armed&&armed.at===at){ armed=null; redraw(); } },ARM_MS+50); }
-const plan=()=>!!store.plan && (dbKind!=='supabase' || isEditor) && !onCopy();   // the phone's saved copy is view only
+const plan=()=>!sunnyMode && !!store.plan && (dbKind!=='supabase' || isEditor) && !onCopy();   // the phone's saved copy is view only
 const onCopy=()=>!!offline&&offline.kind==='copy';
 /* Coordinator tools (Coordinator mode, Never, an empty year's tab, booking status) are hidden from reps (Alan, 2026-12-17): an
    editor who is signed in sees them, and so does the seed preview. Reps get "Coordinator sign in" at the foot of the page. */
-const coord=()=>!wired||isEditor;
+const coord=()=>!sunnyMode&&(!wired||isEditor);
 const viewNever=()=>store.year==='never'&&coord();
 const viewKiosk=()=>store.year==='kiosk';
 const gridView=()=>store.view==='grid';
@@ -1621,7 +1796,7 @@ function nextMeeting(){ const ms=(settings.meetings||[]).map(fromISO).filter(Boo
 /* ---- current season's events ---- */
 function sheetEvents(){ return D.events.map(e=>{const o=ovMap[e.id]; return o?Object.assign({},e,o,{source:'sheet',_ov:true}):(e.source?e:Object.assign(e,{source:'sheet'}));}); }
 function eventsIn(y){ return sheetEvents().filter(e=>yearOf(e)===y).concat(boardEvents.filter(e=>yearOf(e)===y)); }
-function cur(){ return eventsIn(year()); }
+function cur(){ const all=eventsIn(year()); return sunnyMode?all.filter(sunnyFavorites.eligible):all; }
 const mixed=()=>{const l=cur(); return l.some(e=>e.source==='sheet')&&l.some(e=>e.source==='board');};
 function boothsOf(e){
   return e.booths.map((b,bi)=>{
@@ -1812,7 +1987,7 @@ function pickState(e){
   const opens=[]; const multi=e.booths.length>1;
   boothsOf(e).forEach((b,bi)=>b.shifts.forEach((s,si)=>s.slots.forEach((sl,di)=>{
     const v=val(e,bi,si,di,sl.rep);
-    if(!v && !notShift(b.days[di])) opens.push({day:b.days[di],date:b.dates[di],shift:s.label,booth:multi?b.label:''});
+    if(!v && !notShift(b.days[di]) && (typeof sunnyMode==='undefined'||!sunnyMode||sunnyFavorites.inMeeting(b.dates[di],sl))) opens.push({day:b.days[di],date:b.dates[di],shift:s.label,booth:multi?b.label:''});
   })));
   if(!opens.length) return {key:'full',open:[],n:0};
   return {key:'open',open:opens,n:opens.length};
@@ -2138,7 +2313,7 @@ function refreshFilters(){
   const EV=cur();
   const rs=document.getElementById('rep'); const keep=rs.value; rs.innerHTML='<option value="">All reps</option>';
   ROSTER().forEach(r=>{const o=document.createElement('option');o.value=o.textContent=r;rs.appendChild(o);}); rs.value=keep;
-  { const th=document.getElementById('thru'), tg=thruOptions(years().flatMap(eventsIn).map(e=>wkIso(e.weekend)),year(),TODAY,store.thru||'');
+  { const th=document.getElementById('thru'), tg=thruOptions((sunnyMode?EV:years().flatMap(eventsIn)).map(e=>wkIso(e.weekend)),year(),TODAY,store.thru||'');
     const html='<option value="">All weekends</option>'+tg.map(g=>`<optgroup label="${esc(g.group)}">`+g.opts.map(o=>`<option value="${esc(o.v)}">${esc(o.label)}</option>`).join('')+'</optgroup>').join('');
     if(html!==thruHtml){ th.innerHTML=html; thruHtml=html; }   // a redraw while the list is open leaves it alone
     th.value=store.thru||''; th.classList.toggle('on',!!store.thru); }
@@ -2198,6 +2373,7 @@ function build(){
     endLine(coordN,F.act&&F.due?'outside Needs action and Deadlines':F.act?'not waiting on a booking step':'with no deadline to watch','data-coord-off','Show every show');
   const board=document.getElementById('board');
   if(!EV.length){
+    if(sunnyMode&&live.has('events')){ board.innerHTML='<p class="empty-state">No open shifts for these dates.</p>';return; }
     const y=year(), prev=eventsIn(y-1).length;
     if(dbState==='loading'||(dbState==='ready'&&dbKind==='supabase'&&!live.has('events'))){board.innerHTML=`<div class="sk-list" aria-busy="true"><span class="ksr" role="status">Loading ${y}…</span>${'<div class="sk"></div>'.repeat(4)}</div>`;return;}
     if(dbState==='none'){const [b,why]=noneMsg(); board.innerHTML=`<div class="empty-season"><b>${b}</b><span>${why}</span></div>`;return;}
@@ -2775,6 +2951,7 @@ function cellFor(e,b,bi,s,si,di,ps,P,wide){
   if(!P){
     if(v==='__X__'||off) return `<div class="namecell is-x">${wide?'no shift':'—'}</div>`;
     if(!v&&se) return wide?`<div class="namecell is-se" title="${SETIP}">sharpening</div>`:'';   // nobody on a sharpening day: nothing to pick
+    if(!v&&typeof sunnyMode!=='undefined'&&sunnyMode&&!sunnyFavorites.inMeeting(b.dates[di],s.slots[di])) return '<div class="namecell is-x" title="Unavailable for this meeting">—</div>';
     if(!v) return `<div class="namecell ${ps.key==='closed'?'is-x':'is-open'}">${ps.key==='closed'?'—':'Open'}</div>`;
     return `<div class="namecell${se?' se-on':''}${nw?' nw':''}"${se?` title="${SETIP}"`:''}>${nw?`<s>${esc(v)}</s>`:esc(v)}${se?'<span class="setag">SE</span>':''}${nwTag}${ft}${cv}</div>`;
   }
@@ -2818,7 +2995,7 @@ function showHead(e,ps){
   /* the one date label a rep needs while picking: these days may move (64 of 155 shows on 2026-12-17). Cards has all three. */
   const dl=dateLabel(e), est=dl&&dl.cls==='est'?`<span class="sg-est"${dl.title?` title="${esc(dl.title)}"`:''}>${dl.text}</span>`:'';
   const C=plan(), bits=[levelWord(e),esc(String(e.cityState||'').replace(/,\s*AZ$/i,'')),C?'':best,C?'':bookWord(e,ps),est].filter(Boolean);
-  return `<button class="glink" data-gopen="1" aria-expanded="${open.has(e.id)}"><span class="gn">${esc(e.name)}</span></button>${costTag(e,ps.key==='closed',costForDate(e),wkPast(e.weekend))}<span class="sg-sub">${bits.join('<i>&nbsp;· </i>')}</span>${plan()?coordFacts(e):''}`;
+  return `<button class="glink" data-gopen="1" aria-expanded="${open.has(e.id)}"><span class="gn">${esc(e.name)}</span></button>${costTag(e,ps.key==='closed',costForDate(e),wkPast(e.weekend))}<span class="sg-sub">${bits.join('<i>&nbsp;· </i>')}</span>${plan()?coordFacts(e):''}${typeof sunnyMode!=='undefined'&&sunnyMode?sunnyFavorites.star(e):''}`;
 }
 function boothHead(e,b,bi){
   const n=e.booths.length>1||b.label?boothTitle(b,bi):'';
@@ -2897,6 +3074,7 @@ function card(e){
     <span class="ev-right">${pill}</span>
     <svg class="caret" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6l4 4 4-4"/></svg>
    </button>
+   ${typeof sunnyMode!=='undefined'&&sunnyMode?sunnyFavorites.star(e):''}
    <div class="ev-b">${isOpen?`<div class="ev-bi">${bodyHtml(e)}</div>`:''}</div>
   </article>`;
 }
@@ -3247,7 +3425,10 @@ async function rollForward(includeDead){
 
 /* ---- events ---- */
 const board=document.getElementById('board');
+if(sunnyMode) sunnyFavorites.connect();
 board.addEventListener('click',async ev=>{
+  const favorite=ev.target.closest('[data-sunny-id]');
+  if(sunnyMode&&favorite){ev.preventDefault();ev.stopImmediatePropagation();sunnyFavorites.toggle(favorite.dataset.sunnyId);return;}
   if(ev.target.id==='emptyRoll'){openRoll(year());return;}
   if(ev.target.closest('[data-thru-off]')){ setThru(''); return; }
   if(ev.target.closest('[data-lvl-off]')){ F.lvlOn=false; build(); return; }
