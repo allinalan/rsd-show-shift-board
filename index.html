@@ -1304,11 +1304,52 @@ table.sg thead th.se-col{white-space:normal}
 .sunny-copy strong{display:block;font:700 22px/1.3 var(--f-disp);margin:4px 0}
 .sunny-copy p{margin:0 0 6px;color:var(--ink-2)}
 .sunny-copy :is(a,button),.sunny-star{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:12px;padding:6px 12px;min-height:44px;background:var(--surface);color:var(--navy);font:700 14px/1.3 system-ui,sans-serif;text-decoration:none}
-.sunny-copy a,.sunny-star[aria-pressed=true]{color:var(--on-accent);background:var(--navy);border-color:var(--navy)}
+.sunny-copy #sunnyLink,#sunnyMine,.sunny-star[aria-pressed=true]{color:var(--on-accent);background:var(--navy);border-color:var(--navy)}
 .sunny-star{font-size:13px;margin:7px 0 2px;padding:5px 10px;max-width:100%}
 .sunny-star:hover,.sunny-copy button:hover{border-color:var(--navy)}
 .sunny-star:disabled{opacity:.7;cursor:progress}
 .ev>.sunny-star{margin:0 14px 12px}
+/* My Shows stays over the schedule so closing it returns to the same weekend. */
+body:has(#sunnyRanks[open]){overflow:hidden}
+#sunnyRanks{width:min(580px,calc(100% - 24px));max-width:none;max-height:min(82dvh,760px);padding:0;margin:auto;
+  color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:0 24px 80px #110e0940}
+#sunnyRanks[open]{display:flex;flex-direction:column}
+#sunnyRanks::backdrop{background:rgb(22 18 12 / .42)}
+#sunnyRanks .rank-head,#sunnyRanks .rank-foot{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:16px 22px 0}
+#sunnyRanks h2{margin:0;font:700 var(--t-title1)/1.2 var(--f-disp);letter-spacing:-.02em}
+#sunnyRanks button,#sunnyRanks select{cursor:pointer;border-radius:11px;border:1px solid var(--line);min-height:44px;
+  color:var(--navy);background-color:var(--surface-2);padding:6px 12px;font-size:1rem;font-weight:650}
+#sunnyRanks :is(select,button):hover{border-color:var(--navy)}
+#sunnyRankHelp{margin:5px 22px 16px;color:var(--ink-2);font-size:var(--t-sub);line-height:1.4}
+#sunnyOrder{overflow:auto;overscroll-behavior:contain;list-style:none;margin:0;padding:0 22px;border-block:1px solid var(--line-soft)}
+#sunnyOrder li{display:flex;align-items:center;gap:14px;line-height:1.35;padding:13px 0}
+#sunnyOrder li+li{border-top:1px solid var(--line-soft)}
+#sunnyOrder li[draggable=true]{cursor:grab}
+#sunnyOrder li::before{content:"";flex:none;width:12px;height:18px;
+  background:radial-gradient(circle,currentColor 1.5px,transparent 1.6px) 0 0/6px 6px;color:var(--ink-3)}
+#sunnyOrder li:not([draggable=true])::before{visibility:hidden}
+#sunnyOrder .rank-before{box-shadow:inset 0 3px var(--navy)}
+#sunnyOrder .rank-after{box-shadow:inset 0 -3px var(--navy)}
+#sunnyOrder select{font-variant-numeric:tabular-nums;min-width:76px;padding-inline:12px 30px;appearance:none;
+  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
+  background-repeat:no-repeat;background-size:5px 5px;background-position:right 16px center,right 11px center}
+@media(forced-colors:active){#sunnyOrder select{appearance:auto;background-image:none;padding-inline:8px}}
+#sunnyOrder li:first-child select{background-color:var(--navy);color:var(--on-accent);border-color:var(--navy)}
+#sunnyOrder strong{font-size:var(--t-head);font-weight:650;overflow-wrap:anywhere}
+#sunnyOrder small{display:block;font:400 var(--t-foot)/1.4 var(--f-body);color:var(--ink-2);margin-top:3px}
+#sunnyRanks .rank-foot{font-size:var(--t-sub);padding-block:8px}
+#sunnyRanks a{display:flex;align-items:center;min-height:44px;color:var(--navy);font-weight:650;white-space:nowrap;text-decoration:none}
+#sunnyRanks a:hover{text-decoration:underline}
+#sunnyRankStatus{color:var(--ink-2);line-height:1.4}
+#sunnyRankStatus[data-saved]{color:var(--ok)}
+#sunnyRankStatus[data-saved]::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:currentColor}
+@media(pointer:coarse),(max-width:540px){
+ #sunnyOrder li::before{display:none}
+ #sunnyOrder li{gap:10px}
+ #sunnyOrder,#sunnyRanks .rank-head,#sunnyRanks .rank-foot{padding-inline:15px}
+ #sunnyRankHelp{margin-inline:15px}
+ #sunnyRanks .rank-foot{font-size:var(--t-foot)}
+}
 @media(max-width:540px){
  #sunnyPair{flex-direction:column;gap:8px;padding:12px 16px;text-align:center}
  .sunny-copy{font-size:14px}
@@ -1327,10 +1368,23 @@ table.sg thead th.se-col{white-space:normal}
     <strong id="sunnyTitle" aria-live="polite"></strong>
     <p id="sunnyMessage" role="status"></p>
     <a id="sunnyLink" target="_blank" rel="noopener noreferrer" hidden></a>
+    <button type="button" id="sunnyMine" aria-haspopup="dialog" hidden>My Shows</button>
     <a id="sunnySchedule" href="?sunny=1" hidden>Open shifts</a>
     <button type="button" id="sunnyAction" hidden>New code</button>
   </div>
 </section>
+<dialog id="sunnyRanks" aria-labelledby="sunnyRanksTitle" aria-describedby="sunnyRankHelp">
+  <div class="rank-head">
+    <h2 id="sunnyRanksTitle">My Shows</h2>
+    <button type="button" id="sunnyDone" autofocus>Done</button>
+  </div>
+  <p id="sunnyRankHelp"></p>
+  <ol id="sunnyOrder" aria-label="Favorite shows"></ol>
+  <div class="rank-foot">
+    <span id="sunnyRankStatus" role="status"></span>
+    <a id="sunnyOpenApp" target="_blank" rel="noopener noreferrer">Open SUNNY ↗</a>
+  </div>
+</dialog>
 <header class="top">
  <div class="top-in">
   <div class="offbar" id="offbar" role="status" hidden><span id="offbarT"></span><button type="button" id="offRetry">Try again</button></div>
@@ -1559,6 +1613,10 @@ const sunnyFavorites=(()=>{
   const qr=document.getElementById('sunnyQR'), link=document.getElementById('sunnyLink');
   const action=document.getElementById('sunnyAction'), heading=document.getElementById('sunnyTitle');
   const scheduleLink=document.getElementById('sunnySchedule');
+  const mine=document.getElementById('sunnyMine'), ranks=document.getElementById('sunnyRanks');
+  const order=document.getElementById('sunnyOrder'), help=document.getElementById('sunnyRankHelp');
+  const status=document.getElementById('sunnyRankStatus');
+  document.getElementById('sunnyOpenApp').href=home;
   let temporaryWarning='', generation=0;
   let device, revision, events, timer, busy=false, retry=false, count=0;
   let appPort, paused=false;
@@ -1589,6 +1647,110 @@ const sunnyFavorites=(()=>{
     });
   }
   const queue=[], pending=new Set();
+  // The public calendar supplies labels. SUNNY returns only a rank, show ID
+  // and event IDs. One favorite may span several weekends or be filtered out.
+  let moving=null, dragging=null, rankNotice='', drawn='', restoreFocus=null;
+  const compact=matchMedia('(pointer:coarse), (max-width:540px)');
+  compact.addEventListener('change',displayRanks);
+  function favorites(){
+    return [...new Set(events.values())].filter(s=>s.rank).sort((a,b)=>a.rank-b.rank);
+  }
+  function displayRanks(){
+    if(!ranks.open||!events) return;
+    const saved=favorites(), calendar=new Map(sheetEvents().concat(boardEvents).map(e=>[e.id,e]));
+    const waiting=!!pending.size, missing=saved.some(s=>s.events.some(id=>!calendar.has(id)));
+    const ready=!offline&&live.has('events')&&!missing&&!retry;
+    const enabled=ready&&!waiting&&saved.length>1;
+    if(moving){
+      const index=saved.findIndex(s=>s.id===moving.id);
+      if(index!==-1) saved.splice(moving.position-1,0,saved.splice(index,1)[0]);
+    }
+    const rows=saved.map(s=>{
+      const parts=s.events.map(id=>calendar.get(id)).filter(Boolean);
+      const first=parts[0];
+      let name=first?.name||'Loading show…';
+      if(parts.length>1) name=name.replace(/\s+(?:-\s*)?\(?w(?:ee)?k?\s*\d+\)?$/i,'');
+      const dates=parts.map(e=>wkDate(e.weekend)?.toLocaleDateString('en-US',{month:'short',day:'numeric'})).filter(Boolean);
+      const when=dates.length?(dates.length>1?'Weekends of ':'Weekend of ')+dates.join(', '):'';
+      return {id:s.id,name,detail:[when,first?.cityState].filter(Boolean).join(' · ')};
+    });
+    const touch=compact.matches;
+    help.textContent=!rows.length?'Save a show on the board to start your list.':rows.length===1?
+      'Your first choice. Save another show to change the order.':
+      (touch?'Tap a number to change the order.':'Drag a show or choose its rank.')+' #1 is your first choice.';
+    status.textContent=waiting?'Saving…':retry?'Couldn’t confirm. Checking SUNNY…':
+      !ready?'Waiting for the live board…':rankNotice||'Saved in SUNNY';
+    status.toggleAttribute('data-saved',ready&&!waiting&&!rankNotice);
+    // Leave native menus, keyboard focus and the scroll position alone on polls.
+    const signature=JSON.stringify([rows,enabled,touch]);
+    if(drawn===signature) return;
+    drawn=signature;
+    dragging=null;
+    const focusId=document.activeElement?.closest('#sunnyOrder li')?.dataset.show;
+    const items=rows.map(({id,name,detail},i)=>{
+      const row=document.createElement('li'), select=document.createElement('select');
+      row.dataset.show=id;
+      row.draggable=enabled&&!touch;
+      select.setAttribute('aria-label','Rank '+name+(detail?' · '+detail:''));
+      for(let n=1;n<=rows.length;n++) select.add(new Option('#'+n,n));
+      select.value=String(i+1);
+      select.disabled=!enabled;
+      select.onchange=()=>moveShow(id,Number(select.value));
+      const label=document.createElement('strong'), meta=document.createElement('small');
+      label.textContent=name;meta.textContent=detail;label.append(meta);
+      row.append(select,label);
+      return row;
+    });
+    order.replaceChildren(...items);
+    const target=items.find(row=>row.dataset.show===(moving?.id||restoreFocus||focusId));
+    if(target){
+      if(enabled) target.querySelector('select').focus({preventScroll:true});
+      target.scrollIntoView({block:'nearest'});
+    }
+    if(enabled) restoreFocus=null;
+  }
+  function moveShow(id,position){
+    if(!ranks.open||!events||moving||pending.size||retry||offline||!live.has('events')) return;
+    const saved=favorites(), from=saved.findIndex(s=>s.id===id);
+    if(from<0||from+1===position||!Number.isInteger(position)||position<1||position>saved.length) return;
+    // Keep the revision the user saw, even if a background read is in flight.
+    moving={type:'rank',id,position,revision};
+    restoreFocus=id;
+    rankNotice='';
+    pending.add(id);queue.push(moving);
+    displayRanks();sync();
+  }
+  function clearDrop(){
+    order.querySelectorAll('.rank-before,.rank-after').forEach(row=>row.classList.remove('rank-before','rank-after'));
+  }
+  order.ondragstart=e=>{
+    const row=e.target.closest('li[draggable=true]');
+    if(!row) return;
+    dragging=row;
+    e.dataTransfer.effectAllowed='move';
+    e.dataTransfer.setData('text/plain','');
+  };
+  order.ondragover=e=>{
+    const row=e.target.closest('li');
+    if(!dragging||!row) return;
+    e.preventDefault();clearDrop();
+    if(row!==dragging) row.classList.add(row.offsetTop<dragging.offsetTop?'rank-before':'rank-after');
+  };
+  order.ondrop=e=>{
+    const row=e.target.closest('li');
+    if(!dragging||!row) return;
+    e.preventDefault();clearDrop();
+    const id=dragging.dataset.show;
+    dragging=null;
+    moveShow(id,Array.from(order.children).indexOf(row)+1);
+  };
+  order.ondragend=()=>{dragging=null;clearDrop();};
+  mine.onclick=()=>{
+    if(!events) return;
+    ranks.showModal();displayRanks();sync();
+  };
+  document.getElementById('sunnyDone').onclick=()=>ranks.close();
+  ranks.onclose=()=>{dragging=restoreFocus=null;drawn='';order.replaceChildren();schedule();};
   function inMeeting(day,slot){
     return !!slot&&!slot.notWorked&&day>='2027-01-13'&&day<='2027-05-31'&&day>=iso(TODAY);
   }
@@ -1616,7 +1778,8 @@ const sunnyFavorites=(()=>{
     });
     if(events){
       heading.textContent='SUNNY linked · '+count+' saved';
-      link.textContent='My Shows ↗'; link.href=home;
+      link.hidden=true;link.removeAttribute('href');
+      mine.hidden=false;displayRanks();
     }
   }
   function reset(note){
@@ -1627,6 +1790,8 @@ const sunnyFavorites=(()=>{
     }
     const linked=!!events;
     events=device=revision=null; retry=false;
+    if(ranks.open) ranks.close();
+    mine.hidden=true;moving=null;rankNotice='';
     temporaryWarning='';
     panel.classList.remove('remembered');scheduleLink.hidden=true;
     queue.length=0; pending.clear();
@@ -1655,7 +1820,7 @@ const sunnyFavorites=(()=>{
   }
   function schedule(){
     clearTimeout(timer);
-    if(!paused&&(device||appPort)) timer=setTimeout(()=>{if(document.hidden) schedule();else sync();},events?15000:3000);
+    if(!paused&&(device||appPort)) timer=setTimeout(()=>{if(document.hidden) schedule();else sync();},events?(ranks.open?5000:15000):3000);
   }
   async function connect(){
     if(inSunny){window.addEventListener('message',attachApp);return;}
@@ -1688,7 +1853,7 @@ const sunnyFavorites=(()=>{
     try{
       do{
         const edit=queue.shift();
-        let data=await request(edit?{...edit,revision}:{type:'list'});
+        let data=await request(edit?{revision,...edit}:{type:'list'});
         if(run!==generation) return;
         if(!inSunny&&validHint(data.browser)){
           // Verify both parts survive before announcing a saved browser.
@@ -1709,7 +1874,9 @@ const sunnyFavorites=(()=>{
         if(data.waiting||data.paused) return;
         if(data.conflict){
           queue.length=0; pending.clear();
-          toastErr('Your list or an opening changed. Check the stars and try again.');
+          moving=null;
+          rankNotice='Your list changed. Review the new order and try again.';
+          if(!ranks.open) toastErr(rankNotice);
           retry=true; continue;
         }
         if(!Array.isArray(data.shows)||!data.revision) throw Error();
@@ -1718,6 +1885,8 @@ const sunnyFavorites=(()=>{
         const redraw=!events||events.size!==next.size||[...next.keys()].some(id=>!events.has(id));
         revision=data.revision; events=next; count=data.count;
         if(edit) pending.delete(edit.id);
+        if(edit===moving) moving=null;
+        if(edit) rankNotice='';
         qr.hidden=true; qr.removeAttribute('src');
         const remembered=validHint(device);
         panel.classList.toggle('remembered',remembered);
@@ -1727,13 +1896,15 @@ const sunnyFavorites=(()=>{
         action.hidden=false; action.textContent=remembered?'Forget this browser':'Disconnect';
         message.textContent=remembered?'':temporaryWarning||'Star shows here. Rank them in My Shows. No shifts reserved.';
         if(redraw) build();
-        paint();
         retry=false;
+        paint();
       }while(queue.length||retry);
       if(appPort) appPort.postMessage({type:'settled'});
     }catch{
       if(run!==generation) return;
       queue.length=0; pending.clear(); retry=true;
+      moving=null;
+      rankNotice='Check the latest order before trying again.';
       if(appPort) appPort.postMessage({type:'error'});
       message.textContent='Couldn’t check your stars. Retrying…';
       if(events){paint();toastErr('Couldn’t confirm the list. Check My Shows before trying again.');}
@@ -1751,7 +1922,7 @@ const sunnyFavorites=(()=>{
   }
   function toggle(id){
     const item=events&&events.get(id);
-    if(paused||!item||pending.has(item.id)) return;
+    if(paused||moving||!item||pending.has(item.id)) return;
     if(offline||retry){toastErr('Check your connection and your stars, then try again.');sync();return;}
     if(appPort) appPort.postMessage({type:'saving'});
     pending.add(item.id);
@@ -1764,7 +1935,7 @@ const sunnyFavorites=(()=>{
       reset('This browser’s link changed. Reload to check SUNNY.');
   });
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(device||appPort))sync();});
-  return {connect,eligible,star,toggle,inMeeting};
+  return {connect,eligible,star,toggle,inMeeting,displayRanks};
 })();
 
 const TODAY=new Date(); TODAY.setHours(0,0,0,0);   // the same Date all day; rollDay() moves it on (the day block, near the end)
@@ -2433,6 +2604,7 @@ function refreshFilters(){
 
 /* ---- board ---- */
 function build(){
+  if(sunnyFavorites) sunnyFavorites.displayRanks();
   document.querySelector('.controls').hidden=false;
   renderOffline();
   document.body.classList.toggle('plan',plan());
