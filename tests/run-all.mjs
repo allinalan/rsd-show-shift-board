@@ -3857,6 +3857,57 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(/function build\(\)\{\n  seasonNow\(\);/.test(html) && !/store\.year=2027/.test(html) && !/day>='2027/.test(html), 'read again at every draw, so a page left open overnight moves on too; no typed-in dates left');
   });
 
+  await section('board history fill: last year\'s results from the Event Analyzer\'s file (2026-12-24)', async () => {
+    const held = {}; for (const t of ['events', 'history']) { held[t] = new Map(T(t)); T(t).clear(); }
+    const show = (id, name, vc, dates, extra = {}) => T('events').set(id, { year: +id.slice(0, 4), name, vcNumber: vc, startDate: dates[0], endDate: dates.at(-1), dates, booths: [{ label: '', days: [], dates, shifts: [{ label: 'Shift 1', slots: dates.map(() => ({ rep: 'Eli', ft: [] })) }] }], ...extra });
+    const sale = (raw, start, end, total, orders) => ({ eventRaw: raw, startDate: start + 'T00:00:00.000Z', endDate: end + 'T00:00:00.000Z', year: +start.slice(0, 4), total, orders });
+    show('2026-corn', 'Corn Fest', '00101573', ['2026-09-12', '2026-09-13']);
+    show('2026-pie', 'Pie Days', '101574', ['2026-09-19', '2026-09-20']);
+    show('2026-half', 'Half Known', '00101575', ['2026-10-02', '2026-10-04']);
+    show('2026-swap-1', 'Swap Meet WK 1', '00101576', ['2026-10-02', '2026-10-04']); show('2026-swap-2', 'Swap Meet WK 2', '00101576', ['2026-10-09', '2026-10-11']);
+    show('2026-moved', 'Moved Fair', '00101577', ['2026-09-11', '2026-09-13']);
+    show('2026-quiet', 'Quiet Fair', '00101578', ['2026-11-06', '2026-11-08']);
+    T('events').set('2026-idle', { year: 2026, name: 'Nobody Went', startDate: '2026-10-09', endDate: '2026-10-09', booths: [{ days: ['Friday'], dates: ['2026-10-09'], shifts: [{ slots: [{ rep: '', ft: [] }] }] }] });
+    show('2026-late', 'Late Fair', '00101579', ['2026-12-26', '2026-12-27']);
+    show('2026-plain', 'No Number Fair', '', ['2026-11-13', '2026-11-15']);
+    show('2027-rodeo', 'Spring Rodeo', '', ['2027-04-16', '2027-04-18']);
+    T('history').set('corn', { name: 'Corn Fest', source: 'export', years: { 2025: { cpo: 4100, orders: 12, date: '2025-09-13', vc: '00090001' } } });
+    T('history').set('pie', { name: 'Pie Days', years: { 2026: { cpo: 500, orders: 2 } } });
+    T('history').set('half', { name: 'Half Known', years: { 2026: { cpo: null, orders: 7 } } });
+    T('history').set('gems', { name: 'Gem Show', years: { 2026: { cpo: 2374, orders: 8, vc: '00090355' } } });
+    const feed = { lastUpdated: '2026-12-20', events: [
+      sale('00101573 - Corn Fest', '2026-09-12', '2026-09-14', 3250.4, 11), sale('00101574 - Pie Days', '2026-09-19', '2026-09-20', 612, 3), sale('00101575 - Half Known', '2026-10-02', '2026-10-04', 900, 4),
+      sale('00101576 - Swap Meet Oct', '2026-10-01', '2026-10-31', 8000, 30), sale('00101577 - Moved Fair', '2026-10-16', '2026-10-18', 700, 2), sale('00101578 - Quiet Fair', '2026-11-06', '2026-11-08', 0, 0),
+      sale('00101579 - Late Fair', '2026-12-26', '2026-12-27', 100, 1), sale('00102000 - Spring Rodeo', '2026-04-17', '2026-04-19', 5400, 19), sale('00090355 - Gem Show', '2026-01-02', '2026-01-11', 2374, 8),
+      sale('No number here', '2026-05-01', '2026-05-02', 50, 1), sale('00080000 - Corn Fest', '2025-09-13', '2025-09-14', 4100, 12)] };
+    const f = path.join(home, 'sales.json'); fs.writeFileSync(f, JSON.stringify(feed));
+    const fill = (...a) => board(['history', 'fill', '--year', '2026', '--from', f, '--date', '2026-12-24', ...a]);
+    try {
+      const before = JSON.stringify([...T('history')]);
+      r = await fill('--json'); let j = JSON.parse(r.stdout || '{}'); const why = vc => ((j.unmatched || []).find(x => x.vc === vc) || {}).why || '';
+      ok(r.code === 0 && JSON.stringify([...T('history')]) === before && j.applied === 0, 'dry by default: nothing written: ' + r.stderr);
+      ok(JSON.stringify((j.fill || []).map(x => [x.base, x.cpo, x.orders, x.date, x.vc])) === JSON.stringify([['corn', 3250, 11, '2026-09-12', '00101573'], ['half', 900, 7, '2026-10-02', '00101575']]),
+        'matched: the number and the dates agree (a tear-down day apart is fine), whole dollars: ' + JSON.stringify(j.fill));
+      ok(JSON.stringify((j.already || []).map(x => [x.base, x.board, x.cpo])) === JSON.stringify([['pie', 500, 612], ['gems', 2374, 2374]]), 'already there: a number with or without its zeros, and a result kept under next year\'s show: ' + JSON.stringify(j.already));
+      ok((j.unmatched || []).length === 6 && /2 shows on the board share this number/.test(why('00101576')) && /October 16-18, 2026.*September 11-13, 2026/.test(why('00101577')) && /\$0 on 0 orders/.test(why('00101578')) && /not over/.test(why('00101579')) && /no 2026 show on the board has this number/.test(why('00102000')) && j.unmatched.some(x => !x.vc && /no event number/.test(x.why)),
+        'could not match, each with why: ' + JSON.stringify((j.unmatched || []).map(x => x.why)));
+      ok(j.unmatched.find(x => x.vc === '00102000').hint === 'history set rodeo 2026 5400 19' && j.unmatched.filter(x => x.hint).length === 1, 'a 2027 show of the same name a year on is offered as a command to run, never filled');
+      ok(j.missing === 5, 'and how many finished 2026 shows someone worked would still have no result: ' + j.missing);
+      r = await fill();
+      ok(/would fill 2 .*dry; --apply writes/.test(r.stdout) && /Corn Fest: \$3,250 on 11 orders/.test(r.stdout) && /already there.*2/i.test(r.stdout) && /the board says \$500, the file \$612: kept/.test(r.stdout) && /could not match.*6/i.test(r.stdout) && /board history set rodeo 2026 5400 19/.test(r.stdout), 'and it reads plainly: ' + r.stdout);
+      r = await fill('--apply'); const corn = T('history').get('corn');
+      ok(r.code === 0 && JSON.stringify(corn.years) === JSON.stringify({ 2025: { cpo: 4100, orders: 12, date: '2025-09-13', vc: '00090001' }, 2026: { cpo: 3250, orders: 11, date: '2026-09-12', vc: '00101573' } }) && corn.source === 'export' && !('id' in corn), '--apply: 2026 filled, 2025 and the rest as they were: ' + r.stderr);
+      ok(T('history').get('pie').years[2026].cpo === 500 && T('history').get('half').years[2026].orders === 7 && T('history').get('half').years[2026].cpo === 900 && T('history').size === 4, 'a result someone entered is never overwritten, nor an order count already there');
+      r = await fill('--apply', '--json'); j = JSON.parse(r.stdout); ok(j.fill.length === 0 && j.applied === 0 && j.already.length === 4, 'a second run finds nothing to do');
+      r = await board(['history', 'fill', '--year', '2026']); ok(r.code === 1 && /--from/.test(r.stderr), 'no file: says so');
+      r = await board(['history', 'fill', '--from', f]); ok(r.code === 1 && /--year/.test(r.stderr), 'no year: says so');
+      fs.writeFileSync(f, JSON.stringify({ events: [['Corn Fest', '2026-09-12', '2026-09-14', 3250, 11]] })); r = await fill();
+      ok(r.code === 1 && /eventRaw/.test(r.stderr) && /data\.json/.test(r.stderr), 'a file of another shape (rsd-shift-picking\'s sales list has no event numbers) is refused, and it names the right one: ' + r.stderr);
+      fs.writeFileSync(f, JSON.stringify({ events: feed.events.filter(e => e.year === 2025) })); r = await fill(); ok(r.code === 1 && /no 2026/.test(r.stderr), 'a file with nothing for that year is an error, not "nothing to fill"');
+      r = await board(['--help']); ok(/board history fill --year 2026 --from <data\.json> \[--apply\]/.test(r.stdout) && /eventRaw/.test(r.stdout) && /rsd-event-analyzer\/pages\/data\.json/.test(r.stdout), 'the help gives the shape and the file on the mini');
+    } finally { for (const t of Object.keys(held)) db[t] = held[t]; }
+  });
+
   await section('no env', async () => {
     // ---- missing env is a loud failure
     r = await board(['tick'], { BOARD_SUPABASE_URL: '', BOARD_SERVICE_KEY: '' }); ok(r.code !== 0 && /board\.env/.test(r.stderr), 'no env: exits non-zero and says where to put it');

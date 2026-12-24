@@ -34,6 +34,16 @@
                                                          word goes once into each mirrored show's team notes; dry unless
                                                          --apply, which refuses before config stage3.cutover unless --force)
     board history set <baseId> <year> <cpo> [orders]
+    board history fill --year 2026 --from <data.json> [--apply] [--json]
+                                                        (a finished year's results, for the page's "last yr": a sales row goes
+                                                         to the board show with the same VectorConnect number and dates. Fills
+                                                         blanks only, lists what it could not match and why; dry unless --apply.
+                                                         The file is the Event Analyzer's data.json, on the mini
+                                                         ~/automations/rsd-event-analyzer/pages/data.json:
+                                                         { "events": [ { "eventRaw": "00090355 - Show Name",
+                                                           "startDate": "2026-01-02T00:00:00.000Z", "endDate": "2026-01-11T…",
+                                                           "total": 2374, "orders": 8 } ] }   (other fields are ignored)
+                                                         Run it once the year's last campaign is in that file, in January)
     board tick [--date 2027-01-08]                      (which routines are due today; "auto": true = runs itself.
                                                          The show research's first pass (35-21 days before a meeting)
                                                          and final check (10-1 days before) are due each day until
@@ -381,7 +391,8 @@ const commands = {
     for (const m of plan.move) console.log(`  ${m.weekend}  ${m.name}: ${m.text}`);
   },
   async history() {
-    if (pos[0] !== 'set') die('history set <baseId> <year> <cpo> [orders]');
+    if (pos[0] === 'fill') return fillHistory();
+    if (pos[0] !== 'set') die('history set <baseId> <year> <cpo> [orders] · history fill --year <year> --from <data.json> [--apply]');
     const [, key, y, cpo, orders] = pos; const cur = (await getDoc('history', key)) || { years: {} };
     cur.years = cur.years || {}; cur.years[y] = { cpo: parseCpo(cpo), orders: orders ? +orders : null }; cur.updatedAt = new Date().toISOString();
     await setDoc('history', key, cur); out(`history ${key} ${y} = ${cur.years[y].cpo}`);
@@ -499,6 +510,34 @@ const commands = {
     out('exported to ' + dir);
   },
 };
+async function fillHistory() {
+  const { salesRows, planHistoryFill, blank } = await import('./lib/history-fill.mjs');
+  if (!/^\d{4}$/.test(String(flags.year))) die('history fill needs --year, the year the shows ran (--year 2026)');
+  if (typeof flags.from !== 'string') die('history fill needs --from <data.json>, the Event Analyzer\'s file (board --help has its shape)');
+  const year = +flags.year;
+  let file; try { file = JSON.parse(fs.readFileSync(flags.from, 'utf8')); } catch (e) { die(`${flags.from} cannot be read: ${e.message}`); }
+  const [events, history] = await Promise.all([rows('events'), rows('history')]);
+  const plan = planHistoryFill({ events, history, rows: salesRows(file, year), year, today: iso(today()) });
+  const res = { year, from: flags.from, applied: 0, ...plan };
+  if (flags.apply) for (const f of plan.fill) {
+    const { id: _id, ...cur } = (await getDoc('history', f.base)) || { name: f.name };     // read again: someone may have typed it in since
+    if (!blank((cur.years || {})[year])) continue;
+    const cell = { ...(cur.years || {})[year], cpo: f.cpo, orders: f.orders, date: f.date, vc: f.vc };
+    await setDoc('history', f.base, { ...cur, years: { ...cur.years, [year]: cell }, updatedAt: new Date().toISOString() });
+    const back = (((await getDoc('history', f.base)) || {}).years || {})[year] || {};
+    if (Object.keys(cell).some(k => back[k] !== cell[k])) die(`history ${f.base} ${year}: written but did not read back as written (${res.applied} before it were)`);
+    res.applied++;
+  }
+  if (json) return out(res);
+  const $ = n => '$' + Number(n).toLocaleString('en-US'), of = n => `${n} order${n === 1 ? '' : 's'}`;
+  console.log(flags.apply ? `filled ${res.applied} of ${plan.fill.length} ${year} results, each read back` : `would fill ${plan.fill.length} ${year} results (dry; --apply writes)`);
+  for (const f of plan.fill) console.log(`  ${f.date}  ${f.name}: ${$(f.cpo)} on ${of(f.orders)}  (${f.vc})`);
+  console.log(`already there: ${plan.already.length}`);
+  for (const a of plan.already) if (+a.board !== a.cpo) console.log(`  ${a.name}: the board says ${$(a.board)}, the file ${$(a.cpo)}: kept`);
+  console.log(`could not match: ${plan.unmatched.length}`);
+  for (const u of plan.unmatched) console.log(`  ${u.start}  ${u.vc || '(no number)'} ${u.name}, ${$(u.cpo)} on ${of(u.orders)}: ${u.why}${u.hint ? `\n      if it is ${u.hintName}: board ${u.hint}` : ''}`);
+  console.log(`no result yet: ${plan.missing} finished ${year} show${plan.missing === 1 ? '' : 's'} someone worked`);
+}
 function parseCpo(s) { s = String(s || '').trim().toLowerCase().replace(/[$,]/g, ''); const m = s.match(/^(\d+(?:\.\d+)?)\s*(k)?$/); if (!m) return null; let n = parseFloat(m[1]); if (m[2]) n *= 1000; else if (n < 100) n *= 1000; return Math.round(n); }
 function recomputeDates(e, startISO) {
   if (!e) return {}; const booths = JSON.parse(JSON.stringify(e.booths || [])); booths.forEach(b => { b.dates = dayDates(b.days, startISO); });

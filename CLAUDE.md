@@ -561,7 +561,7 @@ and accepted. **Never in git**: the public seed stays stripped. Locking it is on
 (`using (is_editor())`, `supabase/schema.sql`; not `authenticated`, sign-ups are open); the page already
 handles that (editors get contacts after sign-in, everyone else gets no rows). The
 page's data layer and the CLI split those three fields out of every `events` write and merge them
-back on read, so everything else treats them as event fields. `history` — results by year per show base. `settings/division` — name, short, code, roster, former (reps who left, kept so their old shifts resolve), rosterSyncedAt,
+back on read, so everything else treats them as event fields. `history` — results by year per show base (`{ name, years: { "2026": { cpo, orders, date, vc } } }`; the page's "last yr" on a 2027 show is `years["2026"]`). `board history fill --year 2026 --from <data.json>` puts a finished year in from the Event Analyzer's published file (on the mini `~/automations/rsd-event-analyzer/pages/data.json`): same VectorConnect number and dates, blanks only, dry unless `--apply`, everything else listed with why (`scripts/lib/history-fill.mjs`; run it in January, once that file has the year's last campaign). `settings/division` — name, short, code, roster, former (reps who left, kept so their old shifts resolve), rosterSyncedAt,
 `meetings` (ISO dates of shift-picking meetings). `never_work` — shows we never work again,
 keyed by series key. `kiosks` — the Kiosk Schedule: id `YYYY-<mall>` (base stable across seasons), `name, year,
 cityState, status (Booked | Prospective | Cancelled), captain, cost (free text, "$7,038 ($230/day)"), startDate, endDate,
