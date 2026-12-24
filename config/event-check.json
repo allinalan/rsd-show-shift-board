@@ -109,7 +109,7 @@
     "Show Full - On Waiting List", "Show Full - Refunded"
   ],
   "_vcStatusesSource": "VectorConnect > My Events > Status Definitions, read 2026-09-23. The definitions text itself lives in rsd-shift-picking (private).",
-  "_stage3": "Stage 3 (Alan 2026-10-27): the January 13, 2027 meeting is the first one run on the board. `cutover` is the morning the board becomes the truth and the Sheet a mirror; `mirrorFrom` is the first weekend the mirror owns. What changes that day keys off these two (docs/stage-3-january.md). `board sheet-notes --apply` refuses before `cutover`.",
-  "stage3": { "cutover": "2027-01-13", "mirrorFrom": "2027-01-15",
+  "_stage3": "Stage 3: the April 28, 2027 meeting is the first one run on the board (Alan 2026-12-24; it was January 13, which is now the dress rehearsal: the Sheet stays the record). `cutover` is the morning the board becomes the truth and the Sheet a mirror; `mirrorFrom` is the first weekend the mirror owns. What changes that day keys off these two (docs/stage-3-january.md). Until then scripts/sheet-mirror.mjs writes only its own copies, over the weekends from `copiesFrom` to each book's `to` in `mirror`; before the switch `mirror` has to name the books it will own (the May-Sept 2027 book is not in `sheets` yet). `board sheet-notes --apply` refuses before `cutover`.",
+  "stage3": { "cutover": "2027-04-28", "mirrorFrom": "2027-04-30", "copiesFrom": "2027-01-15",
     "mirror": [ { "book": "sept-feb", "to": "2027-02-26" }, { "book": "jan-may", "to": "2027-05-28" } ] }
 }

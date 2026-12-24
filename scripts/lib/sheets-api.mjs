@@ -1,7 +1,7 @@
 // Google Sheets for the board -> Sheet mirror (stage 3). Plain fetch, no packages (this repo has none). The key is
 // ~/.rsd/sheets-mirror.json (600, made once by scripts/authorize-sheets.mjs: Alan's own Google account, scope
 // spreadsheets), never printed. Every call names its spreadsheet and is checked against an allow-list the caller passes:
-// `read` for the files it may read, `write` for the files it may change. Until the January 13 cutover `write` holds only
+// `read` for the files it may read, `write` for the files it may change. Until the cutover (April 28, 2027) `write` holds only
 // the mirror's own copies (state/mirror-copies.json), never the team's books.
 import fs from 'fs';
 import os from 'os';

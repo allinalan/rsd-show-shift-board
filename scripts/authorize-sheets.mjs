@@ -6,7 +6,7 @@
 // token only (the client is read from the shared OAuth client file each time, never copied). Never printed.
 // Scope: spreadsheets (see, edit, create Google Sheets). The mirror uses it to make its own copies of the two books and
 // write those; scripts/lib/sheets-api.mjs refuses any other spreadsheet, and the team's books are refused until the
-// January 13 cutover switches the mirror onto them.
+// April 28, 2027 cutover switches the mirror onto them.
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
@@ -23,7 +23,7 @@ server.listen(0, '127.0.0.1', () => {
   const redirect = `http://localhost:${server.address().port}`;
   const url = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: c.id, redirect_uri: redirect, response_type: 'code', scope: SCOPE,
     access_type: 'offline', prompt: 'consent', state, code_challenge: challenge, code_challenge_method: 'S256' });
-  console.log(`\n1. Allow the Show Shift Board's mirror to edit Google Sheets (it changes only its own copies of the two books until January 13).\n   Opening this link in the browser here (open it yourself if nothing opens):\n\n${url}\n\n2. Waiting for Google to answer...`);
+  console.log(`\n1. Allow the Show Shift Board's mirror to edit Google Sheets (it changes only its own copies of the two books until April 28, 2027).\n   Opening this link in the browser here (open it yourself if nothing opens):\n\n${url}\n\n2. Waiting for Google to answer...`);
   if (process.platform === 'darwin' && !process.env.NO_OPEN) execFile('open', [url], () => {});
   server.on('request', async (req, res) => {
     const q = new URL(req.url, redirect).searchParams;

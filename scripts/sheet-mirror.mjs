@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
-  sheet-mirror — the board -> Sheet mirror (stage 3, docs/stage-3-january.md; Alan 2026-10-27: the January 13, 2027
-  meeting is the first one run on the board). Until the cutover it writes only its own copies of the two books.
+  sheet-mirror — the board -> Sheet mirror (stage 3, docs/stage-3-january.md; the April 28, 2027 meeting is the first
+  one run on the board, Alan 2026-12-24). Until the cutover it writes only its own copies of the two books.
 
     sheet-mirror.mjs status
         Is there a Google key, which copies exist, when each was last written.
@@ -9,7 +9,7 @@
         Makes the mirror's own copy of each book (a new spreadsheet holding only that book's tab, "Mirror copy · ..."),
         once; state/mirror-copies.json says which. Needs the key (node scripts/authorize-sheets.mjs, Alan, once).
     sheet-mirror.mjs write [--book sept-feb|jan-may] [--force]
-        Renders the board over the book's weekends from stage3.mirrorFrom, reads it back in memory with this repo's
+        Renders the board over the book's weekends from stage3.copiesFrom, reads it back in memory with this repo's
         parser (any difference from the board writes nothing), then replaces the copy's rows from the first owned banner
         down, in one batch, and reads every cell and font color back (a difference is exit 2). Cells changed in the copy
         since the last write are listed (the board wins). More than 40 shows changed since the last write is exit 3
@@ -17,7 +17,7 @@
 
     sheet-mirror.mjs compare [--book sept-feb|jan-may] [--feed <live-feed.json>] [--json]
         Lays the board out the way the mirror will write it (lib/mirror-render.mjs) over each book's weekends from
-        config stage3.mirrorFrom, puts it in place of the team's rows in a copy of the tab held in memory, and reads both
+        config stage3.copiesFrom, puts it in place of the team's rows in a copy of the tab held in memory, and reads both
         with rsd-shift-picking's own parser (lib/schedule.js): who works which day of which show, dead or not, tentative,
         Key or Traditional. Also reads the rendered rows back with this repo's parser and compares them with the board.
         The real tabs come from the Picking Feed's last pull (rsd-shift-picking data/live-feed.json, values and font
@@ -74,8 +74,8 @@ function explainer(events, realEvents, start, stale) {
 
 function config() {
   const c = JSON.parse(fs.readFileSync(path.join(REPO, 'config', 'event-check.json'), 'utf8'));
-  const s3 = c.stage3 || {}; if (!s3.mirrorFrom || !Array.isArray(s3.mirror)) die('config/event-check.json has no stage3.mirrorFrom / stage3.mirror');
-  return s3.mirror.map(m => { const book = (c.sheets || []).find(b => b.key === m.book); if (!book) die(`stage3.mirror names a book config.sheets does not have: ${m.book}`); return { ...book, from: s3.mirrorFrom, to: m.to }; });
+  const s3 = c.stage3 || {}; if (!s3.copiesFrom || !Array.isArray(s3.mirror)) die('config/event-check.json has no stage3.copiesFrom / stage3.mirror');   // copies only, so not mirrorFrom: that is the real books, from the cutover
+  return s3.mirror.map(m => { const book = (c.sheets || []).find(b => b.key === m.book); if (!book) die(`stage3.mirror names a book config.sheets does not have: ${m.book}`); return { ...book, from: s3.copiesFrom, to: m.to }; });
 }
 
 async function compare() {

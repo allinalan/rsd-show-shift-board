@@ -34,6 +34,16 @@
                                                          word goes once into each mirrored show's team notes; dry unless
                                                          --apply, which refuses before config stage3.cutover unless --force)
     board history set <baseId> <year> <cpo> [orders]
+    board history fill --year 2026 --from <data.json> [--apply] [--json]
+                                                        (a finished year's results, for the page's "last yr": a sales row goes
+                                                         to the board show with the same VectorConnect number and dates. Fills
+                                                         blanks only, lists what it could not match and why; dry unless --apply.
+                                                         The file is the Event Analyzer's data.json, on the mini
+                                                         ~/automations/rsd-event-analyzer/pages/data.json:
+                                                         { "events": [ { "eventRaw": "00090355 - Show Name",
+                                                           "startDate": "2026-01-02T00:00:00.000Z", "endDate": "2026-01-11T…",
+                                                           "total": 2374, "orders": 8 } ] }   (other fields are ignored)
+                                                         Run it once the year's last campaign is in that file, in January)
     board tick [--date 2027-01-08]                      (which routines are due today; "auto": true = runs itself.
                                                          The show research's first pass (35-21 days before a meeting)
                                                          and final check (10-1 days before) are due each day until
@@ -57,6 +67,7 @@ import os from 'os';
 import { fileURLToPath } from 'url';
 import { listRates } from './lib/kiosk-rates.mjs';
 import { seriesKey } from './lib/series.mjs';
+import { readAll, PAGE } from './lib/pages.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(__dirname, '..');
@@ -80,7 +91,7 @@ const splitPriv = o => { const pub = {}, priv = {}; for (const k of Object.keys(
 const hasKeys = o => Object.keys(o).length > 0, hasValue = o => Object.values(o).some(v => v != null && String(v).trim() !== '');
 const pickPriv = c => { const o = {}; for (const k of PRIVATE) if (c && c[k] != null) o[k] = c[k]; return o; };
 let ENV = null;
-async function rest(method, pathq, body, extraHeaders = {}) {
+async function send(method, pathq, body, extraHeaders = {}) {
   ENV = ENV || loadEnv();
   const r = await fetch(ENV.url + '/rest/v1/' + pathq, {
     method, headers: { apikey: ENV.key, Authorization: 'Bearer ' + ENV.key, 'Content-Type': 'application/json', ...extraHeaders },
@@ -88,16 +99,18 @@ async function rest(method, pathq, body, extraHeaders = {}) {
   });
   const text = await r.text();
   if (!r.ok) die(`${method} ${pathq} → ${r.status} ${text.slice(0, 300)}`);
-  return text ? JSON.parse(text) : null;
+  return { data: text ? JSON.parse(text) : null, range: r.headers.get('content-range') };
 }
-const rows = async (t, q = '') => (await rest('GET', `${t}?select=id,data,updated_at${q ? '&' + q : ''}&order=id`)).map(r => ({ id: r.id, ...r.data, _updated: r.updated_at }));
+const rest = async (...a) => (await send(...a)).data;
+const all = (t, query) => readAll((q, h) => send('GET', q, undefined, h), t, query);   // the whole table, past 1,000 rows (lib/pages.mjs)
+const rows = async t => (await all(t, 'select=id,data,updated_at')).map(r => ({ id: r.id, ...r.data, _updated: r.updated_at }));
 const getDoc = async (t, id) => { const r = await rest('GET', `${t}?select=id,data&id=eq.${encodeURIComponent(id)}`); return r[0] ? { id: r[0].id, ...r[0].data } : null; };
 const setDoc = (t, id, data) => rest('POST', `${t}?on_conflict=id`, [{ id, data }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
 const mergeDoc = (t, id, patch, actor) => rest('POST', 'rpc/merge_doc', { tbl: t, doc_id: id, patch, actor: actor || ACTOR });
 const delDoc = (t, id) => rest('DELETE', `${t}?id=eq.${encodeURIComponent(id)}`, undefined, { Prefer: 'return=minimal' });
 const ACTOR = process.env.BOARD_ACTOR || 'service:board-cli';
-const contactMap = async () => { const m = {}; for (const r of await rest('GET', `${CONTACTS}?select=id,data`)) m[r.id] = r.data || {}; return m; };
-const liveDocs = async t => { const m = {}; for (const r of await rest('GET', `${t}?select=id,data`)) m[r.id] = r.data || {}; return m; };
+const liveDocs = async t => { const m = {}; for (const r of await all(t)) m[r.id] = r.data || {}; return m; };
+const contactMap = () => liveDocs(CONTACTS);
 const emptyish = v => v == null || (typeof v === 'string' && v.trim() === '') || (Array.isArray(v) && v.length === 0) || (typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 0);
 /**
  * A seed must never destroy state the seed file does not carry. `settings` holds `meetings`,
@@ -356,7 +369,7 @@ const commands = {
     if (plan.problems.length) process.exit(3);
   },
   async 'sheet-notes'() {
-    // Alan 2026-10-27 (stage 3, default 4): from January 13 column C is the board's status; the team's words there go once
+    // Alan 2026-10-27 (stage 3, default 4): from the cutover (config stage3) column C is the board's status; the team's words there go once
     // into the show's team notes, appended, never over what is there. Only the weekends the mirror owns. Exit 3 = refused.
     const { planSheetNotes } = await import('./lib/sheet-notes.mjs');
     const cfg = JSON.parse(fs.readFileSync(path.join(REPO, 'config', 'event-check.json'), 'utf8')).stage3 || {};
@@ -378,7 +391,8 @@ const commands = {
     for (const m of plan.move) console.log(`  ${m.weekend}  ${m.name}: ${m.text}`);
   },
   async history() {
-    if (pos[0] !== 'set') die('history set <baseId> <year> <cpo> [orders]');
+    if (pos[0] === 'fill') return fillHistory();
+    if (pos[0] !== 'set') die('history set <baseId> <year> <cpo> [orders] · history fill --year <year> --from <data.json> [--apply]');
     const [, key, y, cpo, orders] = pos; const cur = (await getDoc('history', key)) || { years: {} };
     cur.years = cur.years || {}; cur.years[y] = { cpo: parseCpo(cpo), orders: orders ? +orders : null }; cur.updatedAt = new Date().toISOString();
     await setDoc('history', key, cur); out(`history ${key} ${y} = ${cur.years[y].cpo}`);
@@ -424,7 +438,10 @@ const commands = {
       due.push({ routine: 'handover-preview', handover: on, note: `tomorrow (${on}) the schedule books hand over their weekends: preview that sync today (node scripts/sheet-sync.mjs --date ${on}, dry) and fix what it would stop on` });
     out(json ? { date: iso(t), due } : (due.length ? due.map(d => `${d.routine}${d.meeting ? ' (meeting ' + d.meeting + ')' : ''} — ${d.note}`).join('\n') : `nothing due on ${iso(t)}`));
   },
-  async changelog() { out(await rest('GET', `changelog?select=at,actor,tbl,doc_id,op,patch&order=at.desc&limit=${+flags.limit || 50}`)); },
+  async changelog() {
+    if (+flags.limit > PAGE) die(`changelog shows at most 1,000 lines (the database hands out no more at once): --limit ${PAGE} or less`);
+    out(await rest('GET', `changelog?select=at,actor,tbl,doc_id,op,patch&order=at.desc&limit=${+flags.limit || 50}`));
+  },
   async seed() {
     const existing = await rest('GET', 'events?select=id&limit=1');
     if (existing.length && !flags.force) die('events already has rows — pass --force to upsert the seed over them');
@@ -493,6 +510,34 @@ const commands = {
     out('exported to ' + dir);
   },
 };
+async function fillHistory() {
+  const { salesRows, planHistoryFill, blank } = await import('./lib/history-fill.mjs');
+  if (!/^\d{4}$/.test(String(flags.year))) die('history fill needs --year, the year the shows ran (--year 2026)');
+  if (typeof flags.from !== 'string') die('history fill needs --from <data.json>, the Event Analyzer\'s file (board --help has its shape)');
+  const year = +flags.year;
+  let file; try { file = JSON.parse(fs.readFileSync(flags.from, 'utf8')); } catch (e) { die(`${flags.from} cannot be read: ${e.message}`); }
+  const [events, history] = await Promise.all([rows('events'), rows('history')]);
+  const plan = planHistoryFill({ events, history, rows: salesRows(file, year), year, today: iso(today()) });
+  const res = { year, from: flags.from, applied: 0, ...plan };
+  if (flags.apply) for (const f of plan.fill) {
+    const { id: _id, ...cur } = (await getDoc('history', f.base)) || { name: f.name };     // read again: someone may have typed it in since
+    if (!blank((cur.years || {})[year])) continue;
+    const cell = { ...(cur.years || {})[year], cpo: f.cpo, orders: f.orders, date: f.date, vc: f.vc };
+    await setDoc('history', f.base, { ...cur, years: { ...cur.years, [year]: cell }, updatedAt: new Date().toISOString() });
+    const back = (((await getDoc('history', f.base)) || {}).years || {})[year] || {};
+    if (Object.keys(cell).some(k => back[k] !== cell[k])) die(`history ${f.base} ${year}: written but did not read back as written (${res.applied} before it were)`);
+    res.applied++;
+  }
+  if (json) return out(res);
+  const $ = n => '$' + Number(n).toLocaleString('en-US'), of = n => `${n} order${n === 1 ? '' : 's'}`;
+  console.log(flags.apply ? `filled ${res.applied} of ${plan.fill.length} ${year} results, each read back` : `would fill ${plan.fill.length} ${year} results (dry; --apply writes)`);
+  for (const f of plan.fill) console.log(`  ${f.date}  ${f.name}: ${$(f.cpo)} on ${of(f.orders)}  (${f.vc})`);
+  console.log(`already there: ${plan.already.length}`);
+  for (const a of plan.already) if (+a.board !== a.cpo) console.log(`  ${a.name}: the board says ${$(a.board)}, the file ${$(a.cpo)}: kept`);
+  console.log(`could not match: ${plan.unmatched.length}`);
+  for (const u of plan.unmatched) console.log(`  ${u.start}  ${u.vc || '(no number)'} ${u.name}, ${$(u.cpo)} on ${of(u.orders)}: ${u.why}${u.hint ? `\n      if it is ${u.hintName}: board ${u.hint}` : ''}`);
+  console.log(`no result yet: ${plan.missing} finished ${year} show${plan.missing === 1 ? '' : 's'} someone worked`);
+}
 function parseCpo(s) { s = String(s || '').trim().toLowerCase().replace(/[$,]/g, ''); const m = s.match(/^(\d+(?:\.\d+)?)\s*(k)?$/); if (!m) return null; let n = parseFloat(m[1]); if (m[2]) n *= 1000; else if (n < 100) n *= 1000; return Math.round(n); }
 function recomputeDates(e, startISO) {
   if (!e) return {}; const booths = JSON.parse(JSON.stringify(e.booths || [])); booths.forEach(b => { b.dates = dayDates(b.days, startISO); });

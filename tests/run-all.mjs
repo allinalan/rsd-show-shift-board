@@ -23,6 +23,7 @@ const T = t => (db[t] = db[t] || new Map());
 const FLAT = new Set(['sheet_syncs']); let flatId = 0, flatReads = 0;   // flatReads: GETs on a plain table (did the listener ask at all?)
 let flatDrop = 0;                                // answer this many reads of a plain table with a 503 (a blip), then recover
 const actors = new Set();                        // who merge_doc was told did the write (the changelog's actor)
+const gets = []; let faulty = null;               // every GET on a document table · a server that stops short: { table } gives no second page (and with `denies` says nothing is left), { noCount } never says how many
 let failMerge = null;                            // a doc id whose merge_doc write fails with a 500 (a run that dies mid-write)
 const pgMatch = (row, u) => {
   for (const [k, v] of u.searchParams) {
@@ -70,7 +71,15 @@ const server = http.createServer((req, res) => {
     if (p === 'rpc/merge_doc' && failMerge && JSON.parse(body).doc_id === failMerge) return send(500, { message: 'test: this write fails' });
     if (p === 'rpc/merge_doc') { const { tbl, doc_id, patch, actor } = JSON.parse(body); actors.add(actor); const cur = T(tbl).get(doc_id) || {}; const next = { ...cur, ...patch }; T(tbl).set(doc_id, next); return send(200, next); }
     const eq = u.searchParams.get('id'); const id = eq && eq.startsWith('eq.') ? decodeURIComponent(eq.slice(3)) : null;
-    if (req.method === 'GET') { let r = [...T(p)].map(([i, data]) => ({ id: i, data, updated_at: 'now' })); if (id !== null) r = r.filter(x => x.id === id); r.sort((a, b) => a.id.localeCompare(b.id)); const lim = +u.searchParams.get('limit'); return send(200, lim ? r.slice(0, lim) : r); }
+    if (req.method === 'GET') {                  // as Supabase answers: never more than 1,000 rows, and nothing said about the rest unless the count is asked for
+      let r = [...T(p)].map(([i, data]) => ({ id: i, data, updated_at: 'now' })); if (id !== null) r = r.filter(x => x.id === id); r.sort((a, b) => a.id.localeCompare(b.id));
+      const after = eq && eq.startsWith('gt.') ? eq.slice(3) : null; if (after !== null) r = r.filter(x => x.id.localeCompare(after) > 0);
+      if (faulty && faulty.denies && faulty.table === p && after !== null) r = [];
+      const all = r.length, counted = /count=exact/.test(req.headers.prefer || '') && !(faulty && faulty.noCount);
+      r = r.slice(0, Math.min(+u.searchParams.get('limit') || 1000, 1000)); if (faulty && faulty.table === p && after !== null) r = [];
+      gets.push({ table: p, rows: r.length });
+      res.writeHead(r.length < all ? 206 : 200, { 'Content-Type': 'application/json', 'Content-Range': `${r.length ? `0-${r.length - 1}` : '*'}/${counted ? all : '*'}` }); return res.end(JSON.stringify(r));
+    }
     if (req.method === 'POST') { for (const row of JSON.parse(body)) T(p).set(row.id, row.data); return send(201); }
     if (req.method === 'DELETE') { T(p).delete(id); return send(204); }
     send(405, { message: 'unsupported' });
@@ -372,7 +381,7 @@ try {
     fs.mkdirSync(path.join(home, '.rsd'), { recursive: true });
     fs.writeFileSync(path.join(home, '.rsd', 'board.env'), `BOARD_SUPABASE_URL=${base}\nBOARD_SERVICE_KEY=test\nBOARD_ALAN_IMESSAGE=+15555550100\n`);
     T('settings').set('division', { meetings: ['2027-01-15'] });
-    for (const f of ['deploy/tick.py', 'scripts/board.mjs', 'scripts/lib/roster-sync.mjs', 'scripts/lib/kiosk-rates.mjs', 'scripts/lib/series.mjs', 'config/event-check.json', '.gitignore']) { fs.mkdirSync(path.dirname(path.join(stage, f)), { recursive: true }); fs.copyFileSync(path.join(REPO, f), path.join(stage, f)); }
+    for (const f of ['deploy/tick.py', 'scripts/board.mjs', 'scripts/lib/roster-sync.mjs', 'scripts/lib/kiosk-rates.mjs', 'scripts/lib/series.mjs', 'scripts/lib/pages.mjs', 'config/event-check.json', '.gitignore']) { fs.mkdirSync(path.dirname(path.join(stage, f)), { recursive: true }); fs.copyFileSync(path.join(REPO, f), path.join(stage, f)); }
     fs.writeFileSync(path.join(stage, 'ROSTER-PAUSED'), '');     // these blocks are about the due list; the roster step has its own block
     // Jan 14 is the "nothing due" day of these blocks. It is the day before the meeting, so it is an ordinary day only
     // once the final check has finished (2026-12-08): the stage's own out/ says it did, 10 days before.
@@ -814,7 +823,7 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(/COPY_WAIT_MS-performance\.now\(\)/.test(html), 'index.html: the 5 seconds count from the tap, not from when the page finished loading');
     ok(/P\('planMode'\)\.checked=!!store\.plan; loadCoverage\(\); checkEditor\(\)/.test(html) && /\.maybeSingle\(\); if\(error\) return;/.test(html),
       'index.html: going back live leaves the Plan mode switch as the person left it, and a failed editor check keeps what was known (it took editors out of Plan mode on a weak signal)');
-    ok(/contactsOk=!error&&!!data;/.test(html) && /contactsOk:db&&db\.contactsRead\?db\.contactsRead\(\):true/.test(html), 'index.html: the contacts read\'s outcome reaches mayKeep');
+    ok(/contactsOk=true; return m; \}catch\(e\)\{ contactsOk=false;/.test(html) && /contactsOk:db&&db\.contactsRead\?db\.contactsRead\(\):true/.test(html), 'index.html: the contacts read\'s outcome reaches mayKeep');
     ok(/const o=offline\|\|\(wired&&dbState==='none'\?\{kind:'none'\}:null\);/.test(html) && /location\.reload\(\)/.test(html.match(/function retryLive[^\n]*\n[^\n]*\n[^\n]*/)[0])
       && /dbState==='none'&&navigator\.onLine!==false/.test(html), 'index.html: couldn\'t load and no copy: the bar shows Try again, and with the library missing the page loads again by itself (a Home Screen app has no reload button)');
     ok(/const notLive=\(\)=>!!offline\|\|\(wired&&dbState==='none'\);/.test(html) && /if\(part==='events'&&\(offline\|\|dbState==='none'\)\) backLive\(\);/.test(html),
@@ -3008,20 +3017,28 @@ def post(route, text, mention=None, fallback=True, **k):
     const plan = N.planSheetNotes(evs, { from: '2027-01-15', on: '2027-01-13' });
     ok(plan.move.length === 1 && plan.move[0].id === 'a' && plan.move[0].notes === 'call first\nSheet column C (moved 2027-01-13): vendors not allowed' && plan.words === 1 && plan.already === 1,
       'planSheetNotes: only the mirror\'s weekends, appended under what is there, never twice, status words and blanks left out');
-    T('events').set('sn-1', { name: 'Notes Fair', weekend: '2027-03-12', sheetStatus: 'expensive, maybe 2027, not working', notes: 'Team note' });
-    T('events').set('sn-2', { name: 'Word Fair', weekend: '2027-03-12', sheetStatus: 'Booked' });
+    T('events').set('sn-1', { name: 'Notes Fair', weekend: '2027-05-07', sheetStatus: 'expensive, maybe 2027, not working', notes: 'Team note' });
+    T('events').set('sn-3', { name: 'March Fair', weekend: '2027-03-12', sheetStatus: 'expensive, maybe 2027, not working', notes: '' });   // before the mirror's first weekend: the Sheet keeps it
+    T('events').set('sn-2', { name: 'Word Fair', weekend: '2027-05-07', sheetStatus: 'Booked' });
     try {
       r = await board(['sheet-notes', '--json']); let j = JSON.parse(r.stdout);
-      ok(r.code === 0 && j.move.some(x => x.id === 'sn-1') && !j.move.some(x => x.id === 'sn-2') && T('events').get('sn-1').notes === 'Team note', 'board sheet-notes: dry by default, lists what would move, writes nothing');
+      ok(r.code === 0 && j.move.some(x => x.id === 'sn-1') && !j.move.some(x => x.id === 'sn-2' || x.id === 'sn-3') && T('events').get('sn-1').notes === 'Team note', 'board sheet-notes: dry by default, lists what would move, writes nothing');
       r = await board(['sheet-notes', '--apply']);
-      ok(r.code === 3 && /REFUSED: column C is still the team's until 2027-01-13/.test(r.stderr) && T('events').get('sn-1').notes === 'Team note', 'board sheet-notes --apply before January 13: refused (exit 3), nothing written');
+      ok(r.code === 3 && /REFUSED: column C is still the team's until 2027-04-28/.test(r.stderr) && T('events').get('sn-1').notes === 'Team note', 'board sheet-notes --apply before the switch: refused (exit 3), nothing written');
       r = await board(['sheet-notes', '--apply', '--force', '--json']); j = JSON.parse(r.stdout);
       ok(r.code === 0 && j.applied >= 1 && /^Team note\nSheet column C \(moved \d{4}-\d{2}-\d{2}\): expensive, maybe 2027, not working$/.test(T('events').get('sn-1').notes), 'board sheet-notes --apply --force: appended under the team\'s note and read back');
       r = await board(['sheet-notes', '--json']); j = JSON.parse(r.stdout);
       ok(!j.move.some(x => x.id === 'sn-1') && j.already >= 1, 'a second run moves nothing again');
-    } finally { T('events').delete('sn-1'); T('events').delete('sn-2'); }
+    } finally { for (const k of ['sn-1', 'sn-2', 'sn-3']) T('events').delete(k); }
     const cfg = JSON.parse(fs.readFileSync(path.join(REPO, 'config', 'event-check.json'), 'utf8'));
-    ok(cfg.stage3 && cfg.stage3.cutover === '2027-01-13' && cfg.stage3.mirrorFrom === '2027-01-15', 'config: the one cutover date and the first weekend the mirror owns');
+    ok(cfg.stage3 && cfg.stage3.cutover === '2027-04-28' && cfg.stage3.mirrorFrom === '2027-04-30', 'config: the one cutover date (Alan, 2026-12-24: the April 28 meeting, not January 13) and the first weekend the mirror owns');
+    ok(cfg.stage3.copiesFrom === '2027-01-15' && cfg.sheets.every(b => b.handover.on === '2027-01-13'), 'config: until then the mirror\'s copies still start January 15, and the two books still hand over on January 13 (the Sheet stays the record)');
+    // one date, said the same everywhere: nobody reads "January 13" as the day the board takes over
+    const said = ['CLAUDE.md', 'docs/ROADMAP.md', 'docs/stage-3-january.md', 'docs/rulebook/schedule-board.md', 'index.html', 'config/event-check.json', ...['', 'lib/'].flatMap(d => fs.readdirSync(path.join(REPO, 'scripts', d)).filter(f => f.endsWith('.mjs')).map(f => 'scripts/' + d + f))];
+    const stale = said.filter(f => /(until|from|the) January 13(, 2027)?[\s/*#]+(cutover|switch\b)|sync still runs until[\s/*#]+(the )?January 13|of the two books until January 13/.test(fs.readFileSync(path.join(REPO, f), 'utf8')));
+    ok(!stale.length, 'nothing still says the board takes over on January 13: ' + stale.join(', '));
+    const doc = fs.readFileSync(path.join(REPO, 'docs', 'stage-3-january.md'), 'utf8');
+    ok(/## What must be true before April 28/.test(doc) && ['February 21', 'March 14', 'March 16', 'April 8', 'April 21', 'April 27'].every(d => doc.includes(d)), 'the stage 3 doc lists what must be true first, with dates');
   });
 
   await section('sheet mirror (stage 3): the layout, the comparison, the copies and the write', async () => {
@@ -3320,13 +3337,19 @@ def post(route, text, mention=None, fallback=True, **k):
         'a tab saved in a year that is over is let go; this year\'s, next year\'s and Kiosks are kept');
       ok(/const year=\(\)=>\+store\.year\|\|TODAY\.getFullYear\(\);/.test(html), 'with no tab saved the board opens on this year');
     }
+    { const y = html.match(/const BASE_YEARS=[^\n]+/)[0] + '\n' + html.match(/const years=\(\)=>\{[\s\S]*?\.sort\(\);\};/)[0];
+      const tabs = at => new Function('TODAY', 'D', 'boardEvents', 'yearOf', y + '\nreturn years();')(new Date(at, 0, 5), { events: [] }, [{ year: 2026 }], e => e.year).join();
+      ok(tabs(2026) === '2026,2027,2028' && tabs(2027) === '2026,2027,2028' && tabs(2028) === '2026,2027,2028,2029', 'the season tabs always reach next year, with nothing typed in: ' + tabs(2028)); }
     // The opt-in view must never restore editing or offer a date beyond the meeting.
+    const seasonSrc = html.match(/\/\* season:start[\s\S]*?\*\/([\s\S]*?)\/\* season:end \*\//) || ['', ''];
     const meeting = html.match(/function inMeeting\(day,slot\)\{[^}]+\}/);
     ok(!!meeting && /const plan=\(\)=>!sunnyMode &&/.test(html), 'SUNNY favorites never enable coordinator editing');
     if (meeting) {
-      const open = new Function('iso','TODAY',meeting[0]+';return inMeeting;')(x=>x,'2027-01-01');
+      const openOn = today => new Function('iso','TODAY',seasonSrc[1]+meeting[0]+';return inMeeting;')(x=>x,today), open = openOn('2027-01-01');
       ok(!open('2027-01-12',{}) && open('2027-01-13',{}) && open('2027-05-31',{}) && !open('2027-06-01',{}), 'count only opening dates inside the meeting window, including on shows spanning June');
       ok(!open('2027-04-01',{notWorked:true}) && !open('2027-04-01',null), 'no empty or unavailable slots');
+      const june = openOn('2027-06-01');
+      ok(june('2027-06-01',{}) && june('2027-08-31',{}) && !june('2027-05-31',{}) && !june('2027-09-01',{}), 'the day after spring ends, the summer\'s open days count: the list never goes empty by itself');
     }
     // Only the embedding SUNNY window can attach its dedicated favorites channel.
     const attach = html.match(/function attachApp\(event\)\{[\s\S]+?\n  \}/);
@@ -3752,6 +3775,152 @@ def post(route, text, mention=None, fallback=True, **k):
   await section('kiosk day: one Kiosk tab day, written only if it still holds what was read (set_kiosk_day, 2026-12-06)', async () => {
     const { kioskDayTests } = await import(path.join(REPO, 'tests/kiosk-day.mjs'));
     await kioskDayTests({ ok, REPO });
+  });
+
+  await section('whole-table reads: more than 1,000 rows (Supabase never hands out more at once; 2026-12-24)', async () => {
+    const keep = { url: process.env.BOARD_SUPABASE_URL, key: process.env.BOARD_SERVICE_KEY }, held = {};
+    for (const t of ['events', 'event_contacts', 'changelog']) { held[t] = new Map(T(t)); T(t).clear(); }
+    process.env.BOARD_SUPABASE_URL = base; process.env.BOARD_SERVICE_KEY = 'test';
+    const fillTo = n => { T('events').clear(); T('event_contacts').clear(); for (let i = 1; i <= n; i++) { const id = `2026-p${String(i).padStart(5, '0')}`;
+      T('events').set(id, { year: 2026, name: `Show ${i}`, booths: [] }); T('event_contacts').set(id, { contact: `Person ${i}` }); } };
+    const reads = t => gets.filter(g => g.table === t).map(g => g.rows).join();
+    const fails = async f => { try { await f(); return ''; } catch (e) { return e.message; } };
+    try {
+      const { boardApi } = await import((await import('url')).pathToFileURL(path.join(REPO, 'scripts', 'lib', 'board-api.mjs')).href);
+      const api = boardApi({ actor: 'service:test' });
+      fillTo(2345); gets.length = 0;
+      let ev = await api.events();
+      ok(ev.length === 2345 && new Set(ev.map(e => e.id)).size === 2345 && ev[2344].contact === 'Person 2345', 'board-api: all 2,345 shows, once each, and the last one has its contact: ' + ev.length);
+      ok(reads('events') === '1000,1000,345' && reads('event_contacts') === '1000,1000,345', 'board-api: read in pages of 1,000: ' + reads('events'));
+      r = await board(['list', '--json', '--full']); const l = JSON.parse(r.stdout || '[]');
+      ok(r.code === 0 && l.length === 2345 && l.every(e => e.contact), 'board list --full: every show and every contact: ' + l.length + ' ' + r.stderr);
+      const dir = path.join(home, 'export-paging'); r = await board(['export', dir]);
+      ok(r.code === 0 && ['events', 'event_contacts'].every(t => JSON.parse(fs.readFileSync(path.join(dir, t + '.json'), 'utf8')).length === 2345), 'board export: the backup holds every row: ' + r.stderr);
+      fillTo(1000); gets.length = 0; ev = await api.events();
+      ok(ev.length === 1000 && reads('events') === '1000', 'exactly 1,000: one page, and the server\'s count says that is all of it');
+      fillTo(2000); gets.length = 0; ev = await api.events();
+      ok(ev.length === 2000 && reads('events') === '1000,1000', 'exactly 2,000: two pages');
+      fillTo(0); ok((await api.events()).length === 0, 'an empty table is an empty list, not an error');
+      // a list cut short is an error in plain words, never a shorter list
+      fillTo(1500); faulty = { table: 'events' };
+      let m = await fails(() => api.events());
+      ok(/events: the board has 1500 rows and only 1000 came back/.test(m), 'board-api: 1,000 of 1,500 is an error that says so: ' + m);
+      r = await board(['list', '--json']);
+      ok(r.code === 1 && /events: the board has 1500 rows and only 1000 came back/.test(r.stderr) && r.stdout === '', 'board list: the same, exit 1, nothing printed: ' + r.stderr);
+      faulty = { table: 'events', denies: true }; m = await fails(() => api.events());
+      ok(/events: the board has 1500 rows and only 1000 came back/.test(m), 'and when the next page says nothing is left: held against the first total, still an error: ' + m);
+      faulty = { table: 'event_contacts' }; r = await board(['list', '--json', '--full']);
+      ok(r.code === 1 && /event_contacts: the board has 1500 rows/.test(r.stderr), 'board list --full: contacts cut short stop it too: ' + r.stderr);
+      faulty = { noCount: true }; m = await fails(() => api.events());
+      ok(/events: the board did not say how many rows it has/.test(m), 'no count from the server: an error, since a short list could not be told from a whole one: ' + m);
+      faulty = null; r = await board(['changelog', '--limit', '4008']);
+      ok(r.code === 1 && /1,000/.test(r.stderr), 'board changelog --limit over 1,000: refused, not quietly cut: ' + r.stderr);
+    } finally {
+      faulty = null; for (const t of Object.keys(held)) db[t] = held[t];
+      if (keep.url === undefined) delete process.env.BOARD_SUPABASE_URL; else process.env.BOARD_SUPABASE_URL = keep.url;
+      if (keep.key === undefined) delete process.env.BOARD_SERVICE_KEY; else process.env.BOARD_SERVICE_KEY = keep.key;
+    }
+  });
+
+  await section('index.html: a whole table is read past 1,000 rows (2026-12-24)', async () => {
+    const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
+    const m = html.match(/\/\* read-all:start[\s\S]*?\*\/([\s\S]*?)\/\* read-all:end \*\//);
+    ok(!!m, 'the read-all block is there');
+    if (!m) return;
+    const readAll = new Function(m[1] + '\nreturn readAll;')();
+    const ids = n => Array.from({ length: n }, (_, i) => 'e' + String(i + 1).padStart(5, '0'));
+    // the client as the page uses it: from().select(cols, {count}).order().limit().gt()
+    const client = (all, { stop = false, denies = false, noCount = false, error = null } = {}) => { const asked = [];
+      return { asked, from: t => { const q = { after: '', lim: 1000 }; const o = { select: (_c, x) => { q.count = !!x && x.count === 'exact'; return o; }, order: c => { q.order = c; return o; }, limit: n => { q.lim = Math.min(n, 1000); return o; },
+        gt: (_c, v) => { q.after = v; return o; }, then: (a, b) => { asked.push(q); const left = denies && q.after ? [] : all.filter(i => i > q.after);
+          return Promise.resolve(error ? { data: null, error } : { data: (stop && q.after ? [] : left.slice(0, q.lim)).map(id => ({ id, data: { n: id } })), error: null, count: q.count && !noCount ? left.length : null }).then(a, b); } }; return o; } }; };
+    const fails = async f => { try { await f(); return ''; } catch (e) { return e.message; } };
+    let c = client(ids(2345)), got = await readAll(c, 'events');
+    ok(got.length === 2345 && new Set(got.map(r => r.id)).size === 2345 && c.asked.length === 3 && c.asked.every(q => q.order === 'id'), 'all 2,345 rows, once each, in three pages ordered by id: ' + got.length);
+    c = client(ids(942)); got = await readAll(c, 'events');
+    ok(got.length === 942 && c.asked.length === 1, 'today\'s 942 shows: one request, as before');
+    ok((await readAll(client(ids(1000)), 'events')).length === 1000 && (await readAll(client([]), 'events')).length === 0, 'exactly 1,000, and none');
+    ok(/events: the board has 1500 rows and only 1000 came back/.test(await fails(() => readAll(client(ids(1500), { stop: true }), 'events'))), 'a list cut short is an error, never a shorter board');
+    ok(/events: the board has 1500 rows and only 1000 came back/.test(await fails(() => readAll(client(ids(1500), { denies: true }), 'events'))), 'and when the next page says nothing is left');
+    ok(/did not say how many rows/.test(await fails(() => readAll(client(ids(5), { noCount: true }), 'events'))), 'no count: an error');
+    ok(/no signal/.test(await fails(() => readAll(client([], { error: { message: 'no signal' } }), 'events'))), 'the database\'s own error comes through as it is');
+    ok(/async function fetchAll\(t\)\{ let data; try\{ data=await readAll\(sb,t\); \}catch\(e\)\{ throw mapErr\(e\); \}/.test(html) && /for\(const r of await readAll\(sb,CT\)\) m\[r\.id\]=r\.data\|\|\{\}; contactsOk=true; return m; \}catch\(e\)\{ contactsOk=false;/.test(html),
+      'every table the page follows, and the promoter contacts, are read through it');
+    ok(!/\.from\((?:t|CT)\)\.select\('id,data'\)/.test(html), 'and nothing reads a whole table the old way');
+  });
+
+  await section('index.html: Open shifts follows the picking season by itself (2026-12-24)', async () => {
+    // the dates were typed in for spring 2027 and the list would have gone empty on June 1. SUNNY has the same rule and the
+    // same table (sunny-bot scripts/my-shows/test-season.js): the two must answer alike
+    const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
+    const m = html.match(/\/\* season:start[\s\S]*?\*\/([\s\S]*?)\/\* season:end \*\//);
+    ok(!!m, 'the season block is there');
+    if (!m) return;
+    const pickSeason = new Function(m[1] + '\nreturn pickSeason;')(), at = d => { const s = pickSeason(d); return s.from + ' ' + s.until; };
+    const spring = '2027-01-13 2027-05-31', summer = '2027-06-01 2027-08-31', fall = '2027-09-01 2027-12-31', next = '2028-01-01 2028-05-31';
+    const table = [['2026-12-24', spring], ['2027-01-01', spring], ['2027-01-13', spring], ['2027-04-28', spring], ['2027-05-31', spring], ['2027-06-01', summer], ['2027-08-31', summer],
+      ['2027-09-01', fall], ['2027-12-24', fall], ['2027-12-31', fall], ['2028-01-01', next], ['2028-01-13', next], ['2028-05-31', next], ['2028-06-01', '2028-06-01 2028-08-31'], ['2031-10-05', '2031-09-01 2031-12-31']];
+    for (const [d, want] of table) ok(at(d) === want, `on ${d}: ${want.replace(' ', ' to ')} (${at(d)})`);
+    const same = [], gone = []; for (let t = Date.UTC(2026, 11, 24); t <= Date.UTC(2030, 0, 1); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10), s = pickSeason(d); if (d <= '2027-05-31' && at(d) !== spring) same.push(d); if (s.until < d || s.from.slice(0, 4) !== s.until.slice(0, 4)) gone.push(d); }
+    ok(!same.length, 'every day through May 31, 2027: exactly the dates that were typed in: ' + same.slice(0, 3)); ok(!gone.length, 'no day has a season that is over, and each sits in one season tab: ' + gone.slice(0, 3));
+    const page = (today, sunnyMode) => { const store = { year: 2020 }, el = {}; const f = new Function('store', 'sunnyMode', 'TODAY', 'iso', 'fromISO', 'document',
+      m[1] + html.match(/let seasonFrom='';\nfunction seasonNow\(\)\{[\s\S]*?\n\}/)[0] + '\nreturn seasonNow;')(store, sunnyMode, today, x => x, s => { const [y, mo, d] = s.split('-').map(Number); return new Date(y, mo - 1, d); }, { getElementById: () => el }); return { store, el, f }; };
+    let p = page('2026-12-24', true); p.f(); ok(p.store.year === 2027 && p.el.textContent === 'Open shifts · Jan 13 – May 31, 2027' && html.includes('<span id="sunnyDates">Open shifts · Jan 13 – May 31, 2027</span>'), 'today it says and shows what it did: ' + p.el.textContent);
+    p.store.year = 2028; p.f(); ok(p.store.year === 2028, 'a season tab someone presses stays pressed');
+    p = page('2028-01-01', true); p.f(); ok(p.store.year === 2028 && p.el.textContent === 'Open shifts · Jan 1 – May 31, 2028', 'on January 1, 2028 it opens the 2028 tab: ' + p.el.textContent);
+    p = page('2028-01-01', false); p.f(); ok(p.store.year === 2020, 'the board itself keeps the tab each phone picked');
+    ok(/function build\(\)\{\n  seasonNow\(\);/.test(html) && !/store\.year=2027/.test(html) && !/day>='2027/.test(html), 'read again at every draw, so a page left open overnight moves on too; no typed-in dates left');
+  });
+
+  await section('board history fill: last year\'s results from the Event Analyzer\'s file (2026-12-24)', async () => {
+    const held = {}; for (const t of ['events', 'history']) { held[t] = new Map(T(t)); T(t).clear(); }
+    const show = (id, name, vc, dates, extra = {}) => T('events').set(id, { year: +id.slice(0, 4), name, vcNumber: vc, startDate: dates[0], endDate: dates.at(-1), dates, booths: [{ label: '', days: [], dates, shifts: [{ label: 'Shift 1', slots: dates.map(() => ({ rep: 'Eli', ft: [] })) }] }], ...extra });
+    const sale = (raw, start, end, total, orders) => ({ eventRaw: raw, startDate: start + 'T00:00:00.000Z', endDate: end + 'T00:00:00.000Z', year: +start.slice(0, 4), total, orders });
+    show('2026-corn', 'Corn Fest', '00101573', ['2026-09-12', '2026-09-13']);
+    show('2026-pie', 'Pie Days', '101574', ['2026-09-19', '2026-09-20']);
+    show('2026-half', 'Half Known', '00101575', ['2026-10-02', '2026-10-04']);
+    show('2026-swap-1', 'Swap Meet WK 1', '00101576', ['2026-10-02', '2026-10-04']); show('2026-swap-2', 'Swap Meet WK 2', '00101576', ['2026-10-09', '2026-10-11']);
+    show('2026-moved', 'Moved Fair', '00101577', ['2026-09-11', '2026-09-13']);
+    show('2026-quiet', 'Quiet Fair', '00101578', ['2026-11-06', '2026-11-08']);
+    T('events').set('2026-idle', { year: 2026, name: 'Nobody Went', startDate: '2026-10-09', endDate: '2026-10-09', booths: [{ days: ['Friday'], dates: ['2026-10-09'], shifts: [{ slots: [{ rep: '', ft: [] }] }] }] });
+    show('2026-late', 'Late Fair', '00101579', ['2026-12-26', '2026-12-27']);
+    show('2026-plain', 'No Number Fair', '', ['2026-11-13', '2026-11-15']);
+    show('2027-rodeo', 'Spring Rodeo', '', ['2027-04-16', '2027-04-18']);
+    T('history').set('corn', { name: 'Corn Fest', source: 'export', years: { 2025: { cpo: 4100, orders: 12, date: '2025-09-13', vc: '00090001' } } });
+    T('history').set('pie', { name: 'Pie Days', years: { 2026: { cpo: 500, orders: 2 } } });
+    T('history').set('half', { name: 'Half Known', years: { 2026: { cpo: null, orders: 7 } } });
+    T('history').set('gems', { name: 'Gem Show', years: { 2026: { cpo: 2374, orders: 8, vc: '00090355' } } });
+    const feed = { lastUpdated: '2026-12-20', events: [
+      sale('00101573 - Corn Fest', '2026-09-12', '2026-09-14', 3250.4, 11), sale('00101574 - Pie Days', '2026-09-19', '2026-09-20', 612, 3), sale('00101575 - Half Known', '2026-10-02', '2026-10-04', 900, 4),
+      sale('00101576 - Swap Meet Oct', '2026-10-01', '2026-10-31', 8000, 30), sale('00101577 - Moved Fair', '2026-10-16', '2026-10-18', 700, 2), sale('00101578 - Quiet Fair', '2026-11-06', '2026-11-08', 0, 0),
+      sale('00101579 - Late Fair', '2026-12-26', '2026-12-27', 100, 1), sale('00102000 - Spring Rodeo', '2026-04-17', '2026-04-19', 5400, 19), sale('00090355 - Gem Show', '2026-01-02', '2026-01-11', 2374, 8),
+      sale('No number here', '2026-05-01', '2026-05-02', 50, 1), sale('00080000 - Corn Fest', '2025-09-13', '2025-09-14', 4100, 12)] };
+    const f = path.join(home, 'sales.json'); fs.writeFileSync(f, JSON.stringify(feed));
+    const fill = (...a) => board(['history', 'fill', '--year', '2026', '--from', f, '--date', '2026-12-24', ...a]);
+    try {
+      const before = JSON.stringify([...T('history')]);
+      r = await fill('--json'); let j = JSON.parse(r.stdout || '{}'); const why = vc => ((j.unmatched || []).find(x => x.vc === vc) || {}).why || '';
+      ok(r.code === 0 && JSON.stringify([...T('history')]) === before && j.applied === 0, 'dry by default: nothing written: ' + r.stderr);
+      ok(JSON.stringify((j.fill || []).map(x => [x.base, x.cpo, x.orders, x.date, x.vc])) === JSON.stringify([['corn', 3250, 11, '2026-09-12', '00101573'], ['half', 900, 7, '2026-10-02', '00101575']]),
+        'matched: the number and the dates agree (a tear-down day apart is fine), whole dollars: ' + JSON.stringify(j.fill));
+      ok(JSON.stringify((j.already || []).map(x => [x.base, x.board, x.cpo])) === JSON.stringify([['pie', 500, 612], ['gems', 2374, 2374]]), 'already there: a number with or without its zeros, and a result kept under next year\'s show: ' + JSON.stringify(j.already));
+      ok((j.unmatched || []).length === 6 && /2 shows on the board share this number/.test(why('00101576')) && /October 16-18, 2026.*September 11-13, 2026/.test(why('00101577')) && /\$0 on 0 orders/.test(why('00101578')) && /not over/.test(why('00101579')) && /no 2026 show on the board has this number/.test(why('00102000')) && j.unmatched.some(x => !x.vc && /no event number/.test(x.why)),
+        'could not match, each with why: ' + JSON.stringify((j.unmatched || []).map(x => x.why)));
+      ok(j.unmatched.find(x => x.vc === '00102000').hint === 'history set rodeo 2026 5400 19' && j.unmatched.filter(x => x.hint).length === 1, 'a 2027 show of the same name a year on is offered as a command to run, never filled');
+      ok(j.missing === 5, 'and how many finished 2026 shows someone worked would still have no result: ' + j.missing);
+      r = await fill();
+      ok(/would fill 2 .*dry; --apply writes/.test(r.stdout) && /Corn Fest: \$3,250 on 11 orders/.test(r.stdout) && /already there.*2/i.test(r.stdout) && /the board says \$500, the file \$612: kept/.test(r.stdout) && /could not match.*6/i.test(r.stdout) && /board history set rodeo 2026 5400 19/.test(r.stdout), 'and it reads plainly: ' + r.stdout);
+      r = await fill('--apply'); const corn = T('history').get('corn');
+      ok(r.code === 0 && JSON.stringify(corn.years) === JSON.stringify({ 2025: { cpo: 4100, orders: 12, date: '2025-09-13', vc: '00090001' }, 2026: { cpo: 3250, orders: 11, date: '2026-09-12', vc: '00101573' } }) && corn.source === 'export' && !('id' in corn), '--apply: 2026 filled, 2025 and the rest as they were: ' + r.stderr);
+      ok(T('history').get('pie').years[2026].cpo === 500 && T('history').get('half').years[2026].orders === 7 && T('history').get('half').years[2026].cpo === 900 && T('history').size === 4, 'a result someone entered is never overwritten, nor an order count already there');
+      r = await fill('--apply', '--json'); j = JSON.parse(r.stdout); ok(j.fill.length === 0 && j.applied === 0 && j.already.length === 4, 'a second run finds nothing to do');
+      r = await board(['history', 'fill', '--year', '2026']); ok(r.code === 1 && /--from/.test(r.stderr), 'no file: says so');
+      r = await board(['history', 'fill', '--from', f]); ok(r.code === 1 && /--year/.test(r.stderr), 'no year: says so');
+      fs.writeFileSync(f, JSON.stringify({ events: [['Corn Fest', '2026-09-12', '2026-09-14', 3250, 11]] })); r = await fill();
+      ok(r.code === 1 && /eventRaw/.test(r.stderr) && /data\.json/.test(r.stderr), 'a file of another shape (rsd-shift-picking\'s sales list has no event numbers) is refused, and it names the right one: ' + r.stderr);
+      fs.writeFileSync(f, JSON.stringify({ events: feed.events.filter(e => e.year === 2025) })); r = await fill(); ok(r.code === 1 && /no 2026/.test(r.stderr), 'a file with nothing for that year is an error, not "nothing to fill"');
+      r = await board(['--help']); ok(/board history fill --year 2026 --from <data\.json> \[--apply\]/.test(r.stdout) && /eventRaw/.test(r.stdout) && /rsd-event-analyzer\/pages\/data\.json/.test(r.stdout), 'the help gives the shape and the file on the mini');
+    } finally { for (const t of Object.keys(held)) db[t] = held[t]; }
   });
 
   await section('no env', async () => {

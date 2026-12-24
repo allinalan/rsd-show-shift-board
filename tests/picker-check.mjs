@@ -32,7 +32,7 @@ const rows=()=>({ events:[
 const CONFIG=`window.BOARD_CONFIG={supabaseUrl:'http://fake',supabaseAnonKey:'x'};(()=>{const T=window.__T=${JSON.stringify(rows())},subs=[];window.__log=[];const C=x=>JSON.parse(JSON.stringify(x)),J=JSON.stringify;
 window.__fire=t=>subs.filter(s=>s.t===t).forEach(s=>s.cb({new:{}}));
 const user={email:'a@test'},q=t=>{let f=null,one=false;const o={select:()=>o,order:()=>o,limit:()=>o,in:()=>o,gt:()=>o,eq:(k,v)=>{f=[k,v];return o},maybeSingle:()=>{one=true;return o},single:()=>{one=true;return o},
- then:(a,b)=>{let r=C(T[t]||[]);if(t==='editors')r=[{role:'owner',name:'Tester'}];else if(f)r=r.filter(x=>x[f[0]]===f[1]);return Promise.resolve({data:one?(r[0]||null):r,error:null}).then(a,b)}};return o};
+ then:(a,b)=>{let r=C(T[t]||[]);if(t==='editors')r=[{role:'owner',name:'Tester'}];else if(f)r=r.filter(x=>x[f[0]]===f[1]);return Promise.resolve({data:one?(r[0]||null):r,error:null,count:r.length}).then(a,b)}};return o};
 window.supabase={createClient:()=>({from:q,removeChannel(){},channel:()=>{const c={on:(_,o,cb)=>{subs.push({t:o.table,cb});return c},subscribe:()=>c};return c},
  auth:{onAuthStateChange:cb=>{setTimeout(()=>cb('INITIAL_SESSION',{user}),0);return{data:{subscription:{unsubscribe(){}}}}},getSession:async()=>({data:{session:{user}}})},
  rpc:async(n,a)=>{ if(window.__before){const f=window.__before;window.__before=null;f();} window.__log.push(n); await new Promise(r=>setTimeout(r,30));
