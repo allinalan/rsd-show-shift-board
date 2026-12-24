@@ -6,7 +6,7 @@ import { seriesKey } from './series.mjs';
 
 const NUMBER = /^\s*([A-Za-z]{0,2}\d{1,10})\s*[-–—]\s*(.*)$/;      // "00090355 - Tyson Wells Show": the analyzer's own rule (its lib/merge.js idOf)
 const DAY = /^\d{4}-\d{2}-\d{2}/;
-const SLACK_DAYS = 3;                                              // VectorConnect's days include set-up or tear-down (0 to 2 apart on 2026's 60 matches)
+const SLACK_DAYS = 3;                                              // VectorConnect's days include set-up or tear-down (0 to 2 apart on 2026's 61 matches)
 const key = n => String(n ?? '').trim().replace(/^0+/, '').toUpperCase();
 const apart = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5;
 const yearOf = e => +(e.year || e.season || 0);

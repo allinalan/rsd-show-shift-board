@@ -3336,6 +3336,9 @@ def post(route, text, mention=None, fallback=True, **k):
         'a tab saved in a year that is over is let go; this year\'s, next year\'s and Kiosks are kept');
       ok(/const year=\(\)=>\+store\.year\|\|TODAY\.getFullYear\(\);/.test(html), 'with no tab saved the board opens on this year');
     }
+    { const y = html.match(/const BASE_YEARS=[^\n]+/)[0] + '\n' + html.match(/const years=\(\)=>\{[\s\S]*?\.sort\(\);\};/)[0];
+      const tabs = at => new Function('TODAY', 'D', 'boardEvents', 'yearOf', y + '\nreturn years();')(new Date(at, 0, 5), { events: [] }, [{ year: 2026 }], e => e.year).join();
+      ok(tabs(2026) === '2026,2027,2028' && tabs(2027) === '2026,2027,2028' && tabs(2028) === '2026,2027,2028,2029', 'the season tabs always reach next year, with nothing typed in: ' + tabs(2028)); }
     // The opt-in view must never restore editing or offer a date beyond the meeting.
     const seasonSrc = html.match(/\/\* season:start[\s\S]*?\*\/([\s\S]*?)\/\* season:end \*\//) || ['', ''];
     const meeting = html.match(/function inMeeting\(day,slot\)\{[^}]+\}/);

@@ -2001,7 +2001,8 @@ const viewKiosk=()=>store.year==='kiosk';
 const gridView=()=>store.view==='grid';
 const year=()=>+store.year||TODAY.getFullYear();
 const yearOf=e=>+(e.year||e.season||0);
-const years=()=>{const s=new Set(BASE_YEARS); D.events.forEach(e=>s.add(yearOf(e))); boardEvents.forEach(e=>{if(yearOf(e))s.add(yearOf(e));}); return [...s].sort();};
+const years=()=>{const s=new Set([...BASE_YEARS,TODAY.getFullYear()+1]);   // next year always has its (empty) tab to roll into
+  D.events.forEach(e=>s.add(yearOf(e))); boardEvents.forEach(e=>{if(yearOf(e))s.add(yearOf(e));}); return [...s].sort();};
 const ROSTER=()=>settings.roster||D.roster;
 const baseId=id=>String(id).replace(/^\d{4}-/,'');
 
