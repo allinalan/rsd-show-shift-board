@@ -1,5 +1,5 @@
-// Column C on the Sheet (`sheetStatus` on the board) after the January 13, 2027 meeting (stage 3, Alan 2026-10-27,
-// default 4): the board's own status takes its place, and what the team wrote there that is more than a status word moves
+// Column C on the Sheet (`sheetStatus` on the board) from the April 28, 2027 meeting on (stage 3, Alan 2026-10-27,
+// default 4; the date moved from January 13 on 2026-12-24): the board's own status takes its place, and what the team wrote there that is more than a status word moves
 // once into the show's team notes ("expensive, maybe 2027, not working", "vendors not allowed", "no dates 2026"). This
 // file decides which; `board sheet-notes` reads the board and writes. Pure.
 export const STATUS_WORD = /^(booked|prospective|pending( promoter( acceptance)?| acceptance| coordinator)?|in progress|ok to book( - need contract)?|(show )?full|submitted|booking request (submitted|needed)|request to book|cancell?ed)$/i;

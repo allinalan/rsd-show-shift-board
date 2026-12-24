@@ -113,7 +113,7 @@ The opt-in `?sunny=1` link keeps the real grid and cards, with open shifts for t
   The only show in the three books it changed.
 - **The May-Sept 2026 roll-in** (Alan, 2026-10-24: "upload also events from this link without names to 2027"; config
   `rollIns`). The May-Sept book's newest tab is last summer's (May 1 - Sept 25, 2026), so it was rolled into 2027
-  **once** and is **not synced** (the 2027 summer schedule goes on the board at the May 2027 meeting, stage 3):
+  **once** and is **not synced** (the 2027 summer schedule goes on the board at the April 28, 2027 meeting, stage 3):
   `node scripts/sheet-sync.mjs --roll-in may-sept-2026` (dry), then `--apply`, after the Jan-May first load (it refuses
   before). Same rules as the March-May load: Prospective 2027 shows with no names, days a year on marked estimated,
   rows marked out (adds "do not work again") Cancelled, Elite kept, "moved to ..." rows skipped. Left alone: shows the
@@ -191,8 +191,8 @@ The opt-in `?sunny=1` link keeps the real grid and cards, with open shifts for t
   the Wednesday report the event check reads is never overwritten. `--via button|auto` makes the actor
   `service:sheet-sync:button` / `:auto` in the changelog and the record.
 - **The board -> Sheet mirror** (stage 3, Alan 2026-10-27; `docs/stage-3-january.md` "The mirror"). Being built: until the
-  January 13 cutover it writes only its own copies of the two books, never the team's. `scripts/lib/mirror-render.mjs` lays the
-  board out in the Sheet's grammar over each book's weekends from `config.stage3.mirrorFrom` to `stage3.mirror[].to` (a banner
+  April 28, 2027 cutover it writes only its own copies of the two books, never the team's. `scripts/lib/mirror-render.mjs` lays the
+  board out in the Sheet's grammar over each book's weekends from `config.stage3.copiesFrom` (`mirrorFrom` is for the real books, from the cutover) to `stage3.mirror[].to` (a banner
   every weekend, "Weekend 01/15" in B; event row, "Booth #N" rows, "Shift N" rows; Mesa back to its A Row / B Row rows; every cell
   of a show in its tier's color, a "didn't work" name red). `scripts/sheet-mirror.mjs`: `compare` (no Google: renders over each
   book's tab from the Picking Feed's last pull and reads both with rsd-shift-picking's own parser and this repo's; every
@@ -203,8 +203,8 @@ The opt-in `?sunny=1` link keeps the real grid and cards, with open shifts for t
   fetch, a code allow-list: reads the books and its copies, writes only its copies), key `~/.rsd/sheets-mirror.json` (600, the
   refresh token only) made once by Alan with `node scripts/authorize-sheets.mjs` (scope spreadsheets, the shared OAuth client in
   csp-autopilot; the Google Sheets API is on in its project 186079605388 since 2026-10-27). The copies exist and were first
-  written 2026-10-27, read back. Not yet: scheduled runs (from December 1, after each hourly sync), the readers' comparison read from the copy,
-  the January 13 switch onto the real books.
+  written 2026-10-27, read back. Not yet: scheduled runs (from March 16, after each hourly sync), the readers' comparison read from the copy,
+  the April 28 switch onto the real books.
 - `scripts/sync-requests.mjs` — the mini's half of the board's **Sync from the Sheet** button (the button left the page on
   2026-12-17, Coordinator mode above; the hourly sync below still runs; Plan mode, editors
   only; Alan, 2026-09-28: the team re-staffs on the Sheet and wants the board to show it now). launchd
@@ -352,7 +352,7 @@ The opt-in `?sunny=1` link keeps the real grid and cards, with open shifts for t
   - **The name.** Plan mode is called Coordinator mode wherever a person reads it. The code still says `plan()`, `store.plan`,
     `#planMode`, `body.plan`, and older notes in this file still say Plan mode: they are the same thing.
   - **Sync from the Sheet is off the page** (the button, its status line, its "what it did" panel, and the page's reads of
-    `sheet_syncs`). The mini's hourly sync (`scripts/sync-requests.mjs`) still runs until the January 13 cutover and still records
+    `sheet_syncs`). The mini's hourly sync (`scripts/sync-requests.mjs`) still runs until the April 28, 2027 cutover and still records
     each run in `sheet_syncs`; nothing on the page asks for a sync now. "Open the Sheet" stays. Look it up starts from the sign-in
     on its own (`lookupInit`; it used to ride on the sync's start).
   - **A facts line under every show** (`coordFacts`): Grid has the booking status, the application deadline, the record (best ever
@@ -524,8 +524,8 @@ The opt-in `?sunny=1` link keeps the real grid and cards, with open shifts for t
   Playwright (found at ~/.local/share/playwright on the mini); exit 2 = couldn't run. `--shots` saves every view to
   out/phone-check/; `--only=1366` runs one size, so the four can run side by side. Run it after any change to the page's look. Not in run-all.mjs (that suite needs no browser). Added
   2026-11-21; its first run found the Grid's show names were 20px tap targets on a phone (now 36px, nothing moved).
-- `docs/ROADMAP.md` — the staged plan to replace the Sheet by Fall 2027. `docs/stage-3-january.md` — stage 3 moved to the
-  January 13, 2027 meeting (Alan, 2026-10-27): what the board still needs, the board → Sheet mirror, the parallel run, the
+- `docs/ROADMAP.md` — the staged plan to replace the Sheet by Fall 2027. `docs/stage-3-january.md` — stage 3, the
+  April 28, 2027 meeting (Alan, 2026-12-24; January 13 is the dress rehearsal and the Sheet stays the record): what must be true first, by date, what the board still needs, the board → Sheet mirror, the parallel run, the
   cutover. `docs/HANDOFF.md` — go-live steps.
 - `.claude/skills/` — the routines: `board-tick` (daily), `board-preflight` (the hand-run fallback for the show
   research's first pass and final check) and `board-booking-sweep` (hand-run fallback),
@@ -547,7 +547,7 @@ refuses it on an empty or no-shift slot and drops it when a different person goe
 keeps it on a show it rebuilds where the same person still sits (`keepNotWorked`). Board readers that count shifts worked
 skip it (ALMA Stats, rsd-event-analyzer). `flag` ("MF" or empty, column A on the Sheet, meaning not written down yet) is a
 tick beside Tier / Access / Booking in Plan mode and a pill on the card. `sheetStatus` (column C) stays what the sync carries
-until January 13; that morning `board sheet-notes --apply` moves what is more than a status word into each show's team
+until April 28, 2027; that morning `board sheet-notes --apply` moves what is more than a status word into each show's team
 notes, once, appended (`scripts/lib/sheet-notes.mjs`; dry before then, `--apply` refused before `config.stage3.cutover`).
 On 2026-10-27 the dry run listed 24 such notes from January 15 on (and 160 plain status words).
 `source` says what made the row (`board`, `sheet-sync`); the page treats every database row as a board show whatever it
@@ -813,7 +813,7 @@ their place. Never `__X__` (a mall closed is Alan's to set). The page's own kios
   button until the mini publishes `drop: true`, and that config change waits for this and SUNNY's drop-v2 deploy.
 - **Nothing here writes the team's Sheet** (Alan, 2026-09-23: VC status lives on the board now; the Sheet's
   Z/AA columns froze "as of 9/9"). The sync only reads it; the team keeps editing it until stage 3. The mirror
-  (`scripts/sheet-mirror.mjs`) writes only its own copies until the January 13 cutover; `scripts/lib/sheets-api.mjs` refuses any
+  (`scripts/sheet-mirror.mjs`) writes only its own copies until the April 28, 2027 cutover; `scripts/lib/sheets-api.mjs` refuses any
   other spreadsheet.
 - `state/` and `out/` hold private data (the baselines can carry promoter contacts; reports and the stale-cell files
   name reps). Both are gitignored. Tests point `BOARD_STATE_DIR` / `BOARD_OUT_DIR` at temp dirs. The sync's files there:

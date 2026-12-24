@@ -26,7 +26,7 @@ From changes merged later on 2026-11-13:
   Where: index.html offline block; sw.js
 - In Plan mode, Add event can look a show up online from a few words ("NHRA 2027, last week of February") and fill the form, only from the show's own pages, at most $10 a week; nothing is added until a coordinator presses Add event, and a show already on the board is offered instead of a copy. (2026-11-25, PR 50)
   Where: index.html show-lookup block; scripts/lib/show-lookup.mjs; scripts/sync-requests.mjs; rsd-shift-picking lookup-show.js
-- Coordinator mode (it was Plan mode) shows under every show its booking status, application deadline, best and last year, cost and VC number; a deadline turns amber 30 days out and red 7 days out or once passed on a show not booked, and Needs action and Deadlines filter to those shows. The page has no Sync from the Sheet button; the hourly sync still runs until January 13. (2026-12-17)
+- Coordinator mode (it was Plan mode) shows under every show its booking status, application deadline, best and last year, cost and VC number; a deadline turns amber 30 days out and red 7 days out or once passed on a show not booked, and Needs action and Deadlines filter to those shows. The page has no Sync from the Sheet button; the hourly sync still runs until April 28, 2027, when the board takes over from the Sheet (it was January 13; Alan, 2026-12-24). (2026-12-17)
   Where: index.html coord-facts block, coordFacts, matches()
 
 Left out of this book: Which book feeds which weekends and the handover morning (config `sheets`, `handover.on`) and the name aliases were seen in settings but not read through.

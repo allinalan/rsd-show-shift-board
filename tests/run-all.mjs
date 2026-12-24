@@ -3016,20 +3016,28 @@ def post(route, text, mention=None, fallback=True, **k):
     const plan = N.planSheetNotes(evs, { from: '2027-01-15', on: '2027-01-13' });
     ok(plan.move.length === 1 && plan.move[0].id === 'a' && plan.move[0].notes === 'call first\nSheet column C (moved 2027-01-13): vendors not allowed' && plan.words === 1 && plan.already === 1,
       'planSheetNotes: only the mirror\'s weekends, appended under what is there, never twice, status words and blanks left out');
-    T('events').set('sn-1', { name: 'Notes Fair', weekend: '2027-03-12', sheetStatus: 'expensive, maybe 2027, not working', notes: 'Team note' });
-    T('events').set('sn-2', { name: 'Word Fair', weekend: '2027-03-12', sheetStatus: 'Booked' });
+    T('events').set('sn-1', { name: 'Notes Fair', weekend: '2027-05-07', sheetStatus: 'expensive, maybe 2027, not working', notes: 'Team note' });
+    T('events').set('sn-3', { name: 'March Fair', weekend: '2027-03-12', sheetStatus: 'expensive, maybe 2027, not working', notes: '' });   // before the mirror's first weekend: the Sheet keeps it
+    T('events').set('sn-2', { name: 'Word Fair', weekend: '2027-05-07', sheetStatus: 'Booked' });
     try {
       r = await board(['sheet-notes', '--json']); let j = JSON.parse(r.stdout);
-      ok(r.code === 0 && j.move.some(x => x.id === 'sn-1') && !j.move.some(x => x.id === 'sn-2') && T('events').get('sn-1').notes === 'Team note', 'board sheet-notes: dry by default, lists what would move, writes nothing');
+      ok(r.code === 0 && j.move.some(x => x.id === 'sn-1') && !j.move.some(x => x.id === 'sn-2' || x.id === 'sn-3') && T('events').get('sn-1').notes === 'Team note', 'board sheet-notes: dry by default, lists what would move, writes nothing');
       r = await board(['sheet-notes', '--apply']);
-      ok(r.code === 3 && /REFUSED: column C is still the team's until 2027-01-13/.test(r.stderr) && T('events').get('sn-1').notes === 'Team note', 'board sheet-notes --apply before January 13: refused (exit 3), nothing written');
+      ok(r.code === 3 && /REFUSED: column C is still the team's until 2027-04-28/.test(r.stderr) && T('events').get('sn-1').notes === 'Team note', 'board sheet-notes --apply before the switch: refused (exit 3), nothing written');
       r = await board(['sheet-notes', '--apply', '--force', '--json']); j = JSON.parse(r.stdout);
       ok(r.code === 0 && j.applied >= 1 && /^Team note\nSheet column C \(moved \d{4}-\d{2}-\d{2}\): expensive, maybe 2027, not working$/.test(T('events').get('sn-1').notes), 'board sheet-notes --apply --force: appended under the team\'s note and read back');
       r = await board(['sheet-notes', '--json']); j = JSON.parse(r.stdout);
       ok(!j.move.some(x => x.id === 'sn-1') && j.already >= 1, 'a second run moves nothing again');
-    } finally { T('events').delete('sn-1'); T('events').delete('sn-2'); }
+    } finally { for (const k of ['sn-1', 'sn-2', 'sn-3']) T('events').delete(k); }
     const cfg = JSON.parse(fs.readFileSync(path.join(REPO, 'config', 'event-check.json'), 'utf8'));
-    ok(cfg.stage3 && cfg.stage3.cutover === '2027-01-13' && cfg.stage3.mirrorFrom === '2027-01-15', 'config: the one cutover date and the first weekend the mirror owns');
+    ok(cfg.stage3 && cfg.stage3.cutover === '2027-04-28' && cfg.stage3.mirrorFrom === '2027-04-30', 'config: the one cutover date (Alan, 2026-12-24: the April 28 meeting, not January 13) and the first weekend the mirror owns');
+    ok(cfg.stage3.copiesFrom === '2027-01-15' && cfg.sheets.every(b => b.handover.on === '2027-01-13'), 'config: until then the mirror\'s copies still start January 15, and the two books still hand over on January 13 (the Sheet stays the record)');
+    // one date, said the same everywhere: nobody reads "January 13" as the day the board takes over
+    const said = ['CLAUDE.md', 'docs/ROADMAP.md', 'docs/stage-3-january.md', 'docs/rulebook/schedule-board.md', 'index.html', 'config/event-check.json', ...['', 'lib/'].flatMap(d => fs.readdirSync(path.join(REPO, 'scripts', d)).filter(f => f.endsWith('.mjs')).map(f => 'scripts/' + d + f))];
+    const stale = said.filter(f => /(until|from|the) January 13(, 2027)?[\s/*#]+(cutover|switch\b)|sync still runs until[\s/*#]+(the )?January 13|of the two books until January 13/.test(fs.readFileSync(path.join(REPO, f), 'utf8')));
+    ok(!stale.length, 'nothing still says the board takes over on January 13: ' + stale.join(', '));
+    const doc = fs.readFileSync(path.join(REPO, 'docs', 'stage-3-january.md'), 'utf8');
+    ok(/## What must be true before April 28/.test(doc) && ['February 21', 'March 14', 'March 16', 'April 8', 'April 21', 'April 27'].every(d => doc.includes(d)), 'the stage 3 doc lists what must be true first, with dates');
   });
 
   await section('sheet mirror (stage 3): the layout, the comparison, the copies and the write', async () => {

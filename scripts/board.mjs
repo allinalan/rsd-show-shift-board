@@ -369,7 +369,7 @@ const commands = {
     if (plan.problems.length) process.exit(3);
   },
   async 'sheet-notes'() {
-    // Alan 2026-10-27 (stage 3, default 4): from January 13 column C is the board's status; the team's words there go once
+    // Alan 2026-10-27 (stage 3, default 4): from the cutover (config stage3) column C is the board's status; the team's words there go once
     // into the show's team notes, appended, never over what is there. Only the weekends the mirror owns. Exit 3 = refused.
     const { planSheetNotes } = await import('./lib/sheet-notes.mjs');
     const cfg = JSON.parse(fs.readFileSync(path.join(REPO, 'config', 'event-check.json'), 'utf8')).stage3 || {};

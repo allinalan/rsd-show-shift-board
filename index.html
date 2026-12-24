@@ -4390,7 +4390,7 @@ P('siEmail').addEventListener('keydown',ev=>{ if(ev.key==='Enter'){ ev.preventDe
 /* this device only: Supabase's default scope ends the sign-in on every device at once */
 document.addEventListener('click',async ev=>{ if(ev.target.closest('#signOut')&&db&&db.auth){ store.plan=false; P('planMode').checked=false; save(); await db.auth.signOut({scope:'local'}); } });
 /* Sync from the Sheet: the button is gone (Alan, 2026-12-17: "we're just going to be operating out of this new event schedule").
-   The mini's hourly sync still runs until the January 13 cutover and still records each run in the database; the page no longer reads them. */
+   The mini's hourly sync still runs until the April 28, 2027 cutover and still records each run in the database; the page no longer reads them. */
 /* show-lookup:start
    Look it up (Alan, 2026-11-25: "add NHRA to 2027 Show shift board I believe its in the last week of February ... look it
    up via AI web search and pull as much as info as it can"; all his defaults). The words go in show_lookups; the Mac

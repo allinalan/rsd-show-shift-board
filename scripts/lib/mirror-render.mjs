@@ -1,4 +1,4 @@
-// The board -> Sheet mirror's layout (stage 3, docs/stage-3-january.md "The mirror"; Alan 2026-10-27: the January 13, 2027
+// The board -> Sheet mirror's layout (stage 3, docs/stage-3-january.md "The mirror"; Alan 2026-12-24: the April 28, 2027
 // meeting is the first one run on the board, and a script writes the Sheet from the board so everything that still reads
 // the Sheet keeps working). Pure: board shows in, a grid out. Nothing here talks to Google or the board.
 //
