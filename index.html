@@ -4741,15 +4741,15 @@ build();
    page holds every row the server says is left. Rows that stop coming before that are an error, never a shorter board. The
    routines' copy is scripts/lib/pages.mjs. */
 async function readAll(sb,t){
-  const rows=[];
+  const rows=[]; let total=0;
   for(let last=null;;){
     let q=sb.from(t).select('id,data',{count:'exact'}).order('id').limit(1000); if(last!==null) q=q.gt('id',last);
     const {data,error,count}=await q; if(error) throw error;
     if(!data||!Number.isInteger(count)) throw new Error(t+': the board did not say how many rows it has');
-    const total=rows.length+count; rows.push(...data);
-    if(data.length>=count) return rows;
-    if(!data.length) throw new Error(t+': the board has '+total+' rows and only '+rows.length+' came back');
-    last=data[data.length-1].id;
+    total=Math.max(total,rows.length+count); rows.push(...data);
+    if(data.length&&data.length<count){ last=data[data.length-1].id; continue; }
+    if(rows.length<total) throw new Error(t+': the board has '+total+' rows and only '+rows.length+' came back');
+    return rows;
   }
 }
 /* read-all:end */

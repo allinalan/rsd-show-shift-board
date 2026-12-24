@@ -23,7 +23,7 @@ const T = t => (db[t] = db[t] || new Map());
 const FLAT = new Set(['sheet_syncs']); let flatId = 0, flatReads = 0;   // flatReads: GETs on a plain table (did the listener ask at all?)
 let flatDrop = 0;                                // answer this many reads of a plain table with a 503 (a blip), then recover
 const actors = new Set();                        // who merge_doc was told did the write (the changelog's actor)
-const gets = []; let faulty = null;               // every GET on a document table · a server that stops short: { table } gives no second page, { noCount } never says how many
+const gets = []; let faulty = null;               // every GET on a document table · a server that stops short: { table } gives no second page (and with `denies` says nothing is left), { noCount } never says how many
 let failMerge = null;                            // a doc id whose merge_doc write fails with a 500 (a run that dies mid-write)
 const pgMatch = (row, u) => {
   for (const [k, v] of u.searchParams) {
@@ -74,6 +74,7 @@ const server = http.createServer((req, res) => {
     if (req.method === 'GET') {                  // as Supabase answers: never more than 1,000 rows, and nothing said about the rest unless the count is asked for
       let r = [...T(p)].map(([i, data]) => ({ id: i, data, updated_at: 'now' })); if (id !== null) r = r.filter(x => x.id === id); r.sort((a, b) => a.id.localeCompare(b.id));
       const after = eq && eq.startsWith('gt.') ? eq.slice(3) : null; if (after !== null) r = r.filter(x => x.id.localeCompare(after) > 0);
+      if (faulty && faulty.denies && faulty.table === p && after !== null) r = [];
       const all = r.length, counted = /count=exact/.test(req.headers.prefer || '') && !(faulty && faulty.noCount);
       r = r.slice(0, Math.min(+u.searchParams.get('limit') || 1000, 1000)); if (faulty && faulty.table === p && after !== null) r = [];
       gets.push({ table: p, rows: r.length });
@@ -3806,6 +3807,8 @@ def post(route, text, mention=None, fallback=True, **k):
       ok(/events: the board has 1500 rows and only 1000 came back/.test(m), 'board-api: 1,000 of 1,500 is an error that says so: ' + m);
       r = await board(['list', '--json']);
       ok(r.code === 1 && /events: the board has 1500 rows and only 1000 came back/.test(r.stderr) && r.stdout === '', 'board list: the same, exit 1, nothing printed: ' + r.stderr);
+      faulty = { table: 'events', denies: true }; m = await fails(() => api.events());
+      ok(/events: the board has 1500 rows and only 1000 came back/.test(m), 'and when the next page says nothing is left: held against the first total, still an error: ' + m);
       faulty = { table: 'event_contacts' }; r = await board(['list', '--json', '--full']);
       ok(r.code === 1 && /event_contacts: the board has 1500 rows/.test(r.stderr), 'board list --full: contacts cut short stop it too: ' + r.stderr);
       faulty = { noCount: true }; m = await fails(() => api.events());
@@ -3827,9 +3830,9 @@ def post(route, text, mention=None, fallback=True, **k):
     const readAll = new Function(m[1] + '\nreturn readAll;')();
     const ids = n => Array.from({ length: n }, (_, i) => 'e' + String(i + 1).padStart(5, '0'));
     // the client as the page uses it: from().select(cols, {count}).order().limit().gt()
-    const client = (all, { stop = false, noCount = false, error = null } = {}) => { const asked = [];
+    const client = (all, { stop = false, denies = false, noCount = false, error = null } = {}) => { const asked = [];
       return { asked, from: t => { const q = { after: '', lim: 1000 }; const o = { select: (_c, x) => { q.count = !!x && x.count === 'exact'; return o; }, order: c => { q.order = c; return o; }, limit: n => { q.lim = Math.min(n, 1000); return o; },
-        gt: (_c, v) => { q.after = v; return o; }, then: (a, b) => { asked.push(q); const left = all.filter(i => i > q.after);
+        gt: (_c, v) => { q.after = v; return o; }, then: (a, b) => { asked.push(q); const left = denies && q.after ? [] : all.filter(i => i > q.after);
           return Promise.resolve(error ? { data: null, error } : { data: (stop && q.after ? [] : left.slice(0, q.lim)).map(id => ({ id, data: { n: id } })), error: null, count: q.count && !noCount ? left.length : null }).then(a, b); } }; return o; } }; };
     const fails = async f => { try { await f(); return ''; } catch (e) { return e.message; } };
     let c = client(ids(2345)), got = await readAll(c, 'events');
@@ -3838,6 +3841,7 @@ def post(route, text, mention=None, fallback=True, **k):
     ok(got.length === 942 && c.asked.length === 1, 'today\'s 942 shows: one request, as before');
     ok((await readAll(client(ids(1000)), 'events')).length === 1000 && (await readAll(client([]), 'events')).length === 0, 'exactly 1,000, and none');
     ok(/events: the board has 1500 rows and only 1000 came back/.test(await fails(() => readAll(client(ids(1500), { stop: true }), 'events'))), 'a list cut short is an error, never a shorter board');
+    ok(/events: the board has 1500 rows and only 1000 came back/.test(await fails(() => readAll(client(ids(1500), { denies: true }), 'events'))), 'and when the next page says nothing is left');
     ok(/did not say how many rows/.test(await fails(() => readAll(client(ids(5), { noCount: true }), 'events'))), 'no count: an error');
     ok(/no signal/.test(await fails(() => readAll(client([], { error: { message: 'no signal' } }), 'events'))), 'the database\'s own error comes through as it is');
     ok(/async function fetchAll\(t\)\{ let data; try\{ data=await readAll\(sb,t\); \}catch\(e\)\{ throw mapErr\(e\); \}/.test(html) && /for\(const r of await readAll\(sb,CT\)\) m\[r\.id\]=r\.data\|\|\{\}; contactsOk=true; return m; \}catch\(e\)\{ contactsOk=false;/.test(html),
