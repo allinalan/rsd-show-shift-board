@@ -1364,7 +1364,7 @@ body:has(#sunnyRanks[open]){overflow:hidden}
 <section id="sunnyPair" aria-label="SUNNY favorites" hidden>
   <img id="sunnyQR" width="156" height="156" alt="Scan to connect this board to SUNNY" hidden>
   <div class="sunny-copy">
-    <span>Open shifts · Jan 13 – May 31, 2027</span>
+    <span id="sunnyDates">Open shifts · Jan 13 – May 31, 2027</span>
     <strong id="sunnyTitle" aria-live="polite"></strong>
     <p id="sunnyMessage" role="status"></p>
     <a id="sunnyLink" target="_blank" rel="noopener noreferrer" hidden></a>
@@ -1595,6 +1595,19 @@ const LS='rsd-shift-board-v4';
 const sunnyEntry=typeof location!=='undefined' && new URLSearchParams(location.search).get('sunny');
 const inSunny=sunnyEntry==='app';
 const sunnyMode=inSunny||sunnyEntry==='1';
+/* season:start  tests/run-all.mjs runs this block by itself: it may use nothing else from the page
+   The picking season Open shifts shows on a day (YYYY-MM-DD). Three meetings a year each staff one: January → Jan-May,
+   late April → May-Sep, August → Sep-Feb (.claude/skills/board-preflight/SKILL.md). Each stays until its last day, then the
+   next one starts by itself. Where two share a month it goes one way: May to spring and September to fall, and from January 1
+   on to the next spring (the Jan-May book's weekends, config `handover`). Spring 2027 starts at its meeting, January 13, and
+   is what shows until then. SUNNY's copy is sunny-bot lib/season.js: change both, or a star is offered on one and refused on the other. */
+function pickSeason(day){
+  if(day<='2027-05-31') return {from:'2027-01-13',until:'2027-05-31'};
+  const y=day.slice(0,4), md=day.slice(5);
+  const [from,until]=md<='05-31'?['01-01','05-31']:md<='08-31'?['06-01','08-31']:['09-01','12-31'];
+  return {from:y+'-'+from,until:y+'-'+until};
+}
+/* season:end */
 const sunnyFavorites=(()=>{
   // The hint alone grants no access. SUNNY also verifies its own HttpOnly
   // cookie, the expiring grant and the current owner on every request.
@@ -1752,7 +1765,7 @@ const sunnyFavorites=(()=>{
   document.getElementById('sunnyDone').onclick=()=>ranks.close();
   ranks.onclose=()=>{dragging=restoreFocus=null;drawn='';order.replaceChildren();schedule();};
   function inMeeting(day,slot){
-    return !!slot&&!slot.notWorked&&day>='2027-01-13'&&day<='2027-05-31'&&day>=iso(TODAY);
+    const s=pickSeason(iso(TODAY)); return !!slot&&!slot.notWorked&&day>=s.from&&day<=s.until&&day>=iso(TODAY);
   }
   function eligible(e){
     if(events&&!events.has(e.id)) return false;
@@ -1949,7 +1962,7 @@ try{const r=localStorage.getItem(LS); if(r) store=Object.assign(store,JSON.parse
 if(!store.sheetFirst){ store.view='grid'; store.sheetFirst=1; }
 if(+store.year<new Date().getFullYear()) delete store.year;
 const save=()=>{if(sunnyMode)return;try{localStorage.setItem(LS,JSON.stringify(store));}catch(e){}};
-if(sunnyMode){store.year=2027;store.plan=false;store.view='grid';delete store.thru;}
+if(sunnyMode){store.plan=false;store.view='grid';delete store.thru;}
 
 let settings=Object.assign({},DEFAULT_SETTINGS);
 const RM=matchMedia('(prefers-reduced-motion: reduce)');   // reduced motion: nothing waits on an animation
@@ -2603,7 +2616,15 @@ function refreshFilters(){
 }
 
 /* ---- board ---- */
+let seasonFrom='';
+function seasonNow(){   // Open shifts opens on its season's tab, and says its dates; a tab pressed since stays
+  const s=pickSeason(iso(TODAY)); if(s.from===seasonFrom) return; seasonFrom=s.from;
+  if(sunnyMode) store.year=+s.from.slice(0,4);
+  const f=d=>fromISO(d).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+  document.getElementById('sunnyDates').textContent='Open shifts · '+f(s.from)+' – '+f(s.until)+', '+s.until.slice(0,4);
+}
 function build(){
+  seasonNow();
   if(sunnyFavorites) sunnyFavorites.displayRanks();
   document.querySelector('.controls').hidden=false;
   renderOffline();
@@ -4713,6 +4734,24 @@ build();
    The page talks to one tiny interface: doc(path).update|set|delete|onSnapshot and
    collection(name).onSnapshot|add. Supabase backs it in production; without config the page
    reads the seed files so GitHub Pages shows something before the database is wired. */
+/* read-all:start  tests/run-all.mjs runs this block by itself: it may use nothing else from the page
+   A whole table. Supabase hands out at most 1,000 rows at a time and says nothing about the rest (2026-12-24: 942 shows, and
+   a new year rolls in about 400), so this reads page after page, each starting after the last id of the one before, until a
+   page holds every row the server says is left. Rows that stop coming before that are an error, never a shorter board. The
+   routines' copy is scripts/lib/pages.mjs. */
+async function readAll(sb,t){
+  const rows=[];
+  for(let last=null;;){
+    let q=sb.from(t).select('id,data',{count:'exact'}).order('id').limit(1000); if(last!==null) q=q.gt('id',last);
+    const {data,error,count}=await q; if(error) throw error;
+    if(!data||!Number.isInteger(count)) throw new Error(t+': the board did not say how many rows it has');
+    const total=rows.length+count; rows.push(...data);
+    if(data.length>=count) return rows;
+    if(!data.length) throw new Error(t+': the board has '+total+' rows and only '+rows.length+' came back');
+    last=data[data.length-1].id;
+  }
+}
+/* read-all:end */
 function makeSupabaseDb(cfg){
   const sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
   const split=p=>{const [t,id]=p.split('/'); return {t,id};};
@@ -4727,10 +4766,10 @@ function makeSupabaseDb(cfg){
   const splitPriv=o=>{ const pub={},priv={}; for(const k in (o||{})){ (PRIVATE.includes(k)?priv:pub)[k]=o[k]; } return {pub,priv}; };
   const some=o=>Object.keys(o).length>0, filled=o=>Object.values(o).some(v=>v!=null&&String(v).trim()!=='');
   let contactsOk=true;   // the last read of event_contacts answered (an empty answer is fine: that is RLS saying no rows)
-  async function contactMap(){ try{ const {data,error}=await sb.from(CT).select('id,data'); contactsOk=!error&&!!data; if(!contactsOk) return {}; const m={}; data.forEach(r=>{m[r.id]=r.data||{};}); return m; }catch(e){ contactsOk=false; return {}; } }
+  async function contactMap(){ try{ const m={}; for(const r of await readAll(sb,CT)) m[r.id]=r.data||{}; contactsOk=true; return m; }catch(e){ contactsOk=false; console.warn('Show Shift Board: promoter contacts not read:',(e&&e.message)||e); return {}; } }
   const pick=c=>{ const o={}; PRIVATE.forEach(k=>{ if(c&&c[k]!=null) o[k]=c[k]; }); return o; };
   const reloaders=[], loaders=[];   // reloaders: the shows, after sign-in/out · loaders: every reader, for the offline mode's retry
-  async function fetchAll(t){ const {data,error}=await sb.from(t).select('id,data').order('id'); if(error) throw mapErr(error);
+  async function fetchAll(t){ let data; try{ data=await readAll(sb,t); }catch(e){ throw mapErr(e); }
     if(t!=='events') return data.map(r=>({id:r.id,data:()=>r.data}));
     const cm=await contactMap(); return data.map(r=>({id:r.id,data:()=>Object.assign({},r.data,pick(cm[r.id]))})); }
   return {
@@ -4754,7 +4793,7 @@ function makeSupabaseDb(cfg){
         load(); loaders.push(load); chan(t,p=>{ const hit=(p.new&&p.new.id===id)||(p.old&&p.old.id===id); if(hit) load(); }); }
     }; },
     collection(t){ return {
-      onSnapshot(cb,err){ const load=async()=>{ try{ cb({docs:await fetchAll(t)}); }catch(e){ err&&err(e); } }; load(); loaders.push(load); chan(t,load); if(t==='events'){ reloaders.push(load); chan(CT,load); } },
+      onSnapshot(cb,err){ const load=async()=>{ try{ cb({docs:await fetchAll(t)}); }catch(e){ console.warn('Show Shift Board: '+t+' not read:',(e&&e.message)||e); err&&err(e); } }; load(); loaders.push(load); chan(t,load); if(t==='events'){ reloaders.push(load); chan(CT,load); } },
       async add(doc){ let priv={}; if(t==='events'){ const sp=splitPriv(doc); doc=sp.pub; priv=sp.priv; }
         const slug=String(doc.name||'event').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40);
         const id=(doc.year||'x')+'-'+slug+'-'+Math.random().toString(36).slice(2,7);

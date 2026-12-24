@@ -57,6 +57,7 @@ import os from 'os';
 import { fileURLToPath } from 'url';
 import { listRates } from './lib/kiosk-rates.mjs';
 import { seriesKey } from './lib/series.mjs';
+import { readAll, PAGE } from './lib/pages.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(__dirname, '..');
@@ -80,7 +81,7 @@ const splitPriv = o => { const pub = {}, priv = {}; for (const k of Object.keys(
 const hasKeys = o => Object.keys(o).length > 0, hasValue = o => Object.values(o).some(v => v != null && String(v).trim() !== '');
 const pickPriv = c => { const o = {}; for (const k of PRIVATE) if (c && c[k] != null) o[k] = c[k]; return o; };
 let ENV = null;
-async function rest(method, pathq, body, extraHeaders = {}) {
+async function send(method, pathq, body, extraHeaders = {}) {
   ENV = ENV || loadEnv();
   const r = await fetch(ENV.url + '/rest/v1/' + pathq, {
     method, headers: { apikey: ENV.key, Authorization: 'Bearer ' + ENV.key, 'Content-Type': 'application/json', ...extraHeaders },
@@ -88,16 +89,18 @@ async function rest(method, pathq, body, extraHeaders = {}) {
   });
   const text = await r.text();
   if (!r.ok) die(`${method} ${pathq} → ${r.status} ${text.slice(0, 300)}`);
-  return text ? JSON.parse(text) : null;
+  return { data: text ? JSON.parse(text) : null, range: r.headers.get('content-range') };
 }
-const rows = async (t, q = '') => (await rest('GET', `${t}?select=id,data,updated_at${q ? '&' + q : ''}&order=id`)).map(r => ({ id: r.id, ...r.data, _updated: r.updated_at }));
+const rest = async (...a) => (await send(...a)).data;
+const all = (t, query) => readAll((q, h) => send('GET', q, undefined, h), t, query);   // the whole table, past 1,000 rows (lib/pages.mjs)
+const rows = async t => (await all(t, 'select=id,data,updated_at')).map(r => ({ id: r.id, ...r.data, _updated: r.updated_at }));
 const getDoc = async (t, id) => { const r = await rest('GET', `${t}?select=id,data&id=eq.${encodeURIComponent(id)}`); return r[0] ? { id: r[0].id, ...r[0].data } : null; };
 const setDoc = (t, id, data) => rest('POST', `${t}?on_conflict=id`, [{ id, data }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
 const mergeDoc = (t, id, patch, actor) => rest('POST', 'rpc/merge_doc', { tbl: t, doc_id: id, patch, actor: actor || ACTOR });
 const delDoc = (t, id) => rest('DELETE', `${t}?id=eq.${encodeURIComponent(id)}`, undefined, { Prefer: 'return=minimal' });
 const ACTOR = process.env.BOARD_ACTOR || 'service:board-cli';
-const contactMap = async () => { const m = {}; for (const r of await rest('GET', `${CONTACTS}?select=id,data`)) m[r.id] = r.data || {}; return m; };
-const liveDocs = async t => { const m = {}; for (const r of await rest('GET', `${t}?select=id,data`)) m[r.id] = r.data || {}; return m; };
+const liveDocs = async t => { const m = {}; for (const r of await all(t)) m[r.id] = r.data || {}; return m; };
+const contactMap = () => liveDocs(CONTACTS);
 const emptyish = v => v == null || (typeof v === 'string' && v.trim() === '') || (Array.isArray(v) && v.length === 0) || (typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 0);
 /**
  * A seed must never destroy state the seed file does not carry. `settings` holds `meetings`,
@@ -424,7 +427,10 @@ const commands = {
       due.push({ routine: 'handover-preview', handover: on, note: `tomorrow (${on}) the schedule books hand over their weekends: preview that sync today (node scripts/sheet-sync.mjs --date ${on}, dry) and fix what it would stop on` });
     out(json ? { date: iso(t), due } : (due.length ? due.map(d => `${d.routine}${d.meeting ? ' (meeting ' + d.meeting + ')' : ''} — ${d.note}`).join('\n') : `nothing due on ${iso(t)}`));
   },
-  async changelog() { out(await rest('GET', `changelog?select=at,actor,tbl,doc_id,op,patch&order=at.desc&limit=${+flags.limit || 50}`)); },
+  async changelog() {
+    if (+flags.limit > PAGE) die(`changelog shows at most 1,000 lines (the database hands out no more at once): --limit ${PAGE} or less`);
+    out(await rest('GET', `changelog?select=at,actor,tbl,doc_id,op,patch&order=at.desc&limit=${+flags.limit || 50}`));
+  },
   async seed() {
     const existing = await rest('GET', 'events?select=id&limit=1');
     if (existing.length && !flags.force) die('events already has rows — pass --force to upsert the seed over them');

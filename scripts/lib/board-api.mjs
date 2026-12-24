@@ -10,6 +10,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { readAll } from './pages.mjs';
 
 export const PRIVATE = ['contact', 'phone', 'email'];
 export const splitPriv = o => {
@@ -32,7 +33,7 @@ export function loadEnv() {
 export function boardApi({ actor } = {}) {
   const env = loadEnv();
   const who = actor || process.env.BOARD_ACTOR || 'service:board-api';
-  async function rest(method, pathq, body, extra = {}) {
+  async function send(method, pathq, body, extra = {}) {
     const r = await fetch(env.url + '/rest/v1/' + pathq, {
       method,
       headers: { apikey: env.key, Authorization: 'Bearer ' + env.key, 'Content-Type': 'application/json', ...extra },
@@ -40,14 +41,15 @@ export function boardApi({ actor } = {}) {
     });
     const text = await r.text();
     if (!r.ok) throw new Error(`${method} ${pathq.split('?')[0]} -> ${r.status} ${text.slice(0, 300)}`);
-    return text ? JSON.parse(text) : null;
+    return { data: text ? JSON.parse(text) : null, range: r.headers.get('content-range') };
   }
-  const rows = async t => (await rest('GET', `${t}?select=id,data&order=id`)).map(r => ({ id: r.id, ...(r.data || {}) }));
+  const rest = async (...a) => (await send(...a)).data;
+  const rows = async (t, query) => (await readAll((q, h) => send('GET', q, undefined, h), t, query)).map(r => ({ id: r.id, ...(r.data || {}) }));   // the whole table, past 1,000 rows (lib/pages.mjs)
   const merge = (t, id, patch) => rest('POST', 'rpc/merge_doc', { tbl: t, doc_id: id, patch, actor: who });
   const upsert = (t, id, data) => rest('POST', `${t}?on_conflict=id`, [{ id, data }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
   return {
     actor: who,
-    rows,
+    rows: t => rows(t),
     /** Every event, with its promoter contacts merged back in as plain fields. */
     async events() {
       const [ev, contacts] = await Promise.all([rows('events'), rows('event_contacts')]);
@@ -96,7 +98,7 @@ export function boardApi({ actor } = {}) {
     /** Reps' coverage requests (schema.sql `coverage`; rsd-shift-picking's coverage agent is the only writer past "new"). */
     coverage: {
       all: () => rows('coverage'),
-      byStatus: sts => rest('GET', `coverage?select=id,data&data->>status=in.(${sts.join(',')})&order=id`).then(rs => rs.map(r => ({ id: r.id, ...(r.data || {}) }))),
+      byStatus: sts => rows('coverage', `select=id,data&data->>status=in.(${sts.join(',')})`),
       patch: (id, patch) => merge('coverage', id, patch),
     },
     /** sheet_syncs: the page's "Sync from the Sheet" requests and every sync run's result (schema.sql). */

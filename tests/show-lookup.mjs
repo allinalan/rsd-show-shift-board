@@ -155,7 +155,7 @@ export async function showLookupTests({ ok, REPO = path.resolve(HERE, '..') }) {
     const calls = [], home = fs.mkdtempSync(path.join(os.tmpdir(), 'board-lookup-home-'));
     // HOME at a temp dir: the machine's own ~/.rsd/board.env is never read by a test
     process.env.HOME = home; process.env.BOARD_SUPABASE_URL = 'https://board.example'; process.env.BOARD_SERVICE_KEY = 'test';
-    globalThis.fetch = async (url, o) => { calls.push({ url, method: o.method, body: o.body, prefer: o.headers.Prefer }); return { ok: true, text: async () => '[]' }; };
+    globalThis.fetch = async (url, o) => { calls.push({ url, method: o.method, body: o.body, prefer: o.headers.Prefer }); return { ok: true, headers: new Headers(), text: async () => '[]' }; };
     try {
       const api = boardApi({ actor: 'service:show-lookup' });
       await api.lookups.open(); await api.lookups.move([3, 4], 'running', { status: 'done' });
